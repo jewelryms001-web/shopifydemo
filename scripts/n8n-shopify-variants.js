@@ -81,6 +81,18 @@ VARIANTS.parseScrapedVariants = function parseScrapedVariants(row) {
   }
 };
 
+/** User sell-colors picker (Colors column). Limits variant matrix to selected colors only. */
+VARIANTS.applySellColors = function applySellColors(options, row) {
+  const sell = VARIANTS.parseList(row.Colors || row['Sell colors'] || '');
+  if (!sell.length) return options;
+  const sellSet = new Set(sell.map((c) => c.toLowerCase()));
+  return options.map((opt) => {
+    if (!/^colou?r$/i.test(opt.name)) return opt;
+    const filtered = opt.values.filter((v) => sellSet.has(String(v).toLowerCase()));
+    return { ...opt, values: filtered.length > 0 ? filtered : sell };
+  });
+};
+
 /** Read Shopify option config from VariantLibrary columns on the product row. */
 VARIANTS.parseOptionConfig = function parseOptionConfig(row) {
   const options = [];
@@ -89,7 +101,7 @@ VARIANTS.parseOptionConfig = function parseOptionConfig(row) {
     const values = VARIANTS.parseList(row[`Option ${i} values`]);
     if (name && values.length > 0) options.push({ name, values });
   }
-  return options;
+  return VARIANTS.applySellColors(options, row);
 };
 
 /** Legacy Sizes / Colors / Lengths columns merged into named options when Option columns empty. */
@@ -111,7 +123,7 @@ VARIANTS.legacyOptionConfig = function legacyOptionConfig(row) {
   if (colors.length > 0) {
     options.push({ name: 'Color', values: colors });
   }
-  return options;
+  return VARIANTS.applySellColors(options, row);
 };
 
 VARIANTS.cartesian = function cartesian(options) {

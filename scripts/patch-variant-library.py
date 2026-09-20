@@ -14,12 +14,10 @@ def patch_prepare_scrape_write(data: dict) -> None:
         if node.get("name") != "Prepare sheet scrape write":
             continue
         js = node["parameters"]["jsCode"]
-        for line in ["    'Colors': s.Colors || '',\n", "    'Lengths': s.Lengths || '',\n"]:
-            js = js.replace(line, "")
-        if "// Colors: lookup formula" not in js and "// VariantLibrary formulas" not in js:
+        if "'Colors': s.Colors || ''" not in js:
             js = js.replace(
                 "    'Sizes': s.Sizes || '',\n",
-                "    'Sizes': s.Sizes || '',\n    // VariantLibrary formulas — do not write Colors/Lengths/Options\n",
+                "    'Sizes': s.Sizes || '',\n    'Colors': s.Colors || '',\n",
             )
         node["parameters"]["jsCode"] = js
 

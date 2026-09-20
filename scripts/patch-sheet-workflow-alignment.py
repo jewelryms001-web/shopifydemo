@@ -8,8 +8,9 @@ ROOT = Path(__file__).resolve().parent.parent
 WORKFLOW = ROOT / "ShopifyProductAdd.V2.json"
 SHEET_CSV = ROOT / "sheet-products.csv"
 
-SHEET_ID = "1iV7qRLtQ0hLrDUd6MA8cJCLz36kliDB28C3Y1rvX8JQ"
-SHEET_GID = "2126173338"
+import sys
+sys.path.insert(0, str(ROOT / "scripts"))
+from sheet_config import SHEET_GID, SPREADSHEET_ID as SHEET_ID
 
 # Columns with sheet formulas — n8n must never write these.
 FORMULA_COLUMNS = {

@@ -24,8 +24,10 @@ FORMULA_COLUMNS = {
 }
 
 REQUIRED_REFRESH_KEYS = FORMULA_COLUMNS | {"Prompt ID"}
-SHEET_ID = "1iV7qRLtQ0hLrDUd6MA8cJCLz36kliDB28C3Y1rvX8JQ"
-SHEET_GID = "2126173338"
+import sys
+sys.path.insert(0, str(ROOT / "scripts"))
+from sheet_config import SHEET_GID as SHEET_GID_EXPECTED
+from sheet_config import SPREADSHEET_ID as SHEET_ID
 
 
 def main() -> int:
@@ -57,7 +59,7 @@ def main() -> int:
         sheet = params.get("sheetName", {}).get("value")
         if doc and doc != SHEET_ID:
             errors.append(f"{node['name']} wrong spreadsheet id: {doc}")
-        if sheet and sheet != SHEET_GID and params.get("operation") in {"read", "update"}:
+        if sheet and sheet != SHEET_GID_EXPECTED and params.get("operation") in {"read", "update"}:
             errors.append(f"{node['name']} wrong sheet gid: {sheet}")
 
     merge = next(n for n in data["nodes"] if n.get("name") == "Merge refreshed lookup")

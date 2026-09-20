@@ -44,6 +44,14 @@ const usShoesRow = {
 const shoesBuilt = VARIANTS.buildVariantRows(usShoesRow);
 assert(shoesBuilt.rows.length === 6, `us-shoes 3×2 = 6 (got ${shoesBuilt.rows.length})`);
 
+// Sell colors picker limits library matrix
+const sellColorsRow = {
+  ...ukShirtRow,
+  Colors: 'Black,Navy',
+};
+const sellBuilt = VARIANTS.buildVariantRows(sellColorsRow);
+assert(sellBuilt.rows.length === 12, `sell colors 6×2 = 12 (got ${sellBuilt.rows.length})`);
+
 // Scraped variants beat library
 const scrapedRow = {
   'Option 1 name': 'Size',
