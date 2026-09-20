@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parent.parent
 WORKFLOW = ROOT / "ShopifyProductAdd.V2.json"
 
 KEY_INSERT = "  'Prompt Category',\n"
-KEY_ADD = "  'Prompt Category',\n  'Disclosures',\n"
+KEY_ADD = "  'Prompt Category',\n  'Disclosure preset ID',\n  'Disclosures',\n"
 
 
 def main():

@@ -178,35 +178,33 @@ def lengths_display_formula(r: int) -> str:
     return f'=IF($A{r}="","",IF($I{r}="Length",$J{r},IF($K{r}="Length",$L{r},"")))'
 
 
-def _disclosure_preset_id_expr(r: int) -> str:
-    """Expression (no leading =) for matched preset_id — column AH."""
-    search = f'LOWER($D{r}&" "&$N{r}&" "&$O{r})'
-    by_keyword = (
-        f'IFERROR(INDEX(SORT(FILTER({{'
-        f'{DISCLOSURES}!$A$2:$A$500,{DISCLOSURES}!$D$2:$D$500}},'
-        f'({DISCLOSURES}!$C$2:$C$500<>"")*'
-        f'ISNUMBER(SEARCH({DISCLOSURES}!$C$2:$C$500,{search})),'
-        f'2,TRUE),1,1),"")'
-    )
-    by_profile = (
-        f'IFERROR(INDEX(FILTER({DISCLOSURES}!$A$2:$A$500,'
-        f'{DISCLOSURES}!$B$2:$B$500=$E{r}),1),"")'
-    )
-    return f'IF({by_keyword}<>"",{by_keyword},IF({by_profile}<>"",{by_profile},"uk-general"))'
+def _disclosure_search_text(r: int) -> str:
+    """URL + category + title + description — keyword match source."""
+    return f'LOWER($A{r}&" "&$D{r}&" "&$N{r}&" "&$O{r})'
 
 
 def disclosure_preset_id_formula(r: int) -> str:
     """AH — auto preset id (shirt/jean/shoe). Type here to override."""
-    inner = _disclosure_preset_id_expr(r)
-    return f'=IF($A{r}="","",IFERROR({inner},""))'
+    search = _disclosure_search_text(r)
+    return (
+        f'=IF($A{r}="","",LET('
+        f'search,{search},'
+        f'by_kw,IFERROR(INDEX(SORT(FILTER({{'
+        f'{DISCLOSURES}!$A$2:$A$500,{DISCLOSURES}!$D$2:$D$500}},'
+        f'({DISCLOSURES}!$C$2:$C$500<>"")*'
+        f'ISNUMBER(SEARCH({DISCLOSURES}!$C$2:$C$500,search))),'
+        f'2,TRUE),1,1),""),'
+        f'by_pf,IFERROR(INDEX(FILTER({DISCLOSURES}!$A$2:$A$500,'
+        f'{DISCLOSURES}!$B$2:$B$500=$E{r}),1),""),'
+        f'IF(by_kw<>"",by_kw,IF(by_pf<>"",by_pf,"uk-general"))))'
+    )
 
 
 def disclosure_formula(r: int) -> str:
     """AJ — disclosure text from DisclosureLibrary via preset id in AH."""
-    inner = _disclosure_preset_id_expr(r)
     return (
         f'=IF($A{r}="","",IFERROR(INDEX(FILTER({DISCLOSURES}!$E$2:$E$500,'
-        f'{DISCLOSURES}!$A$2:$A$500=IF($AH{r}<>"",$AH{r},{inner})),1),""))'
+        f'{DISCLOSURES}!$A$2:$A$500=$AH{r}),1),""))'
     )
 
 
@@ -236,12 +234,27 @@ def build_row(sheet_row: int, url: str = "", preset_id: str = "", prompt_id: str
     return row
 
 
+def _assert_balanced_formulas(rows: list[list[str]]) -> None:
+    for i, row in enumerate(rows[1:], start=2):
+        for col in ("Disclosure preset ID", "Disclosures"):
+            formula = row[HEADER.index(col)]
+            if not formula.startswith("="):
+                continue
+            opens, closes = formula.count("("), formula.count(")")
+            if opens != closes:
+                raise ValueError(
+                    f"Row {i} {col}: unbalanced parens ({opens} open, {closes} close)"
+                )
+
+
 def main():
     rows = [HEADER]
     mango = "https://shop.mango.com/us/en/p/men/shirts/linen/regular-fit-100-linen-shirt/37031400/51/00"
     rows.append(build_row(2, mango, preset_id="", prompt_id="mango-linen-qa90"))
     for i in range(3, ROWS + 2):
         rows.append(build_row(i))
+
+    _assert_balanced_formulas(rows)
 
     with OUT.open("w", newline="", encoding="utf-8") as f:
         csv.writer(f).writerows(rows)
