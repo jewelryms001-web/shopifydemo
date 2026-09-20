@@ -46,6 +46,8 @@ HEADER = [
     "Prompt SEO description",
     "Prompt Image alt",
     "Prompt Category",
+    "Shopify Category",
+    "Disclosures",
     "Status",
     "Tags",
     "SEO title",
