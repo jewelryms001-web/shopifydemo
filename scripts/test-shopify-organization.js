@@ -33,14 +33,14 @@ const mangoListing = {
   tags: "men's shirt, linen weave, summer layering",
 };
 const mangoGid = ORG.resolveTaxonomyGid(mangoRow, mangoListing);
-assert(mangoGid.endsWith('aa-1-13-8'), `linen shirt maps to Shirts, got ${mangoGid}`);
+assert(mangoGid.endsWith('aa-1-13-7'), `linen shirt maps to Shirts, got ${mangoGid}`);
 
 // t-shirt in tags must map to T-Shirts
 const teeRow = { 'Product category': 'Men > Tops', tags: 'casual t-shirt' };
-assert(ORG.resolveTaxonomyGid(teeRow, {}).endsWith('aa-1-13-7'), 't-shirt maps to T-Shirts');
+assert(ORG.resolveTaxonomyGid(teeRow, {}).endsWith('aa-1-13-8'), 't-shirt maps to T-Shirts');
 
 // "shirt" substring inside "t-shirt" must not force Shirts when t-shirt present
 const teeHay = ORG.buildTaxonomyHaystack({ tags: 'organic t-shirt' }, {});
-assert(ORG.resolveTaxonomyGid({ tags: 'organic t-shirt' }, {}).endsWith('aa-1-13-7'), 't-shirt hay');
+assert(ORG.resolveTaxonomyGid({ tags: 'organic t-shirt' }, {}).endsWith('aa-1-13-8'), 't-shirt hay');
 
 console.log('All shopify-organization tests passed');

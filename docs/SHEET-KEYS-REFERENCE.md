@@ -7,7 +7,7 @@
 | **Product URL** | Start here | Triggers scrape | No (reference only) |
 | **Price** | Reference only | Your planned sell price — **set manually in Shopify admin after QA PASS** | No (workflow leaves £0.00) |
 | **Inventory quantity** | Optional | Stock — applied to variants if &gt; 0 | Yes — if filled |
-| **Shopify Category** | Optional | Full taxonomy GID e.g. `gid://shopify/TaxonomyCategory/aa-1-13-8` — leave blank = auto-map from Product category | Yes — GraphQL after create |
+| **Shopify Category** | Optional | Full taxonomy GID e.g. `gid://shopify/TaxonomyCategory/aa-1-13-7` (Shirts) — leave blank = auto-map from Product category | Yes — GraphQL after create |
 | **Disclosure preset ID** | Optional | e.g. `uk-shirts`, `uk-shoes` — override auto disclosure | Via **Disclosures** formula |
 | **Disclosures** | Formula | Auto from **DisclosureLibrary** (keyword + profile). Type to override one row | Yes — GraphQL metafield |
 | **Collection** | Optional | Collection handle e.g. `mens-shirts` | Yes — if collection exists in store |
