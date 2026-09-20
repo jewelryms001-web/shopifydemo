@@ -628,7 +628,8 @@
             "Generated Image URL": "={{ $('Resolve product image').item.json.data.image.url || $('Resolve product image').item.json.data.url || $('Resolve product image').item.json.data.display_url || '' }}",
             "Status": "LIVE_DRAFT",
             "Price": "={{ $('Build Shopify product').item.json.shopify_payload.product.variants[0].price || '' }}",
-            "Inventory quantity": "={{ $('Build Shopify product').item.json.inventory_updates[0].inventory_quantity || '' }}"
+            "Inventory quantity": "={{ $('Build Shopify product').item.json.inventory_updates[0].inventory_quantity || '' }}",
+            "QA Issues": "={{ (() => {\n  const parts = [];\n  try {\n    const g = $('Parse GraphQL enrich result').first().json;\n    if (g?.graphql_errors) parts.push('Shopify enrich: ' + g.graphql_errors);\n    else if (g?.graphql_ok === false) parts.push('Shopify enrich: unknown error');\n    else if (g?.category_gid && g.graphql_ok) parts.push('Category set: ' + g.category_gid);\n  } catch {}\n  return parts.join(' | ');\n})() }}"
           },
           "matchingColumns": [
             "SKU"
