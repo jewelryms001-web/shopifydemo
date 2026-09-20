@@ -44,6 +44,15 @@ assert(parsed.lengths.some((l) => l.includes('27.5')), 'lengths from options');
 assert(parsed.sizes.includes('26'), 'sizes from options');
 assert(parsed.variants[0].color === 'Dark Indigo', 'variant color mapped');
 
+// ── Browserless /unblock JSON unwrap ──
+const luluHtml = '<html><meta property="og:image" content="https://images.lululemon.com/is/image/lululemon/abc123"><title>Wunder Puff</title></html>';
+const unblockPayload = JSON.stringify({ content: luluHtml, cookies: [], screenshot: null });
+assert(SCRAPE.parseBrowserlessHtml({ data: unblockPayload }).includes('Wunder Puff'), 'unwrap n8n data JSON string');
+assert(SCRAPE.parseBrowserlessHtml({ content: luluHtml }).includes('Wunder Puff'), 'unwrap direct content field');
+const fromWrapped = SCRAPE.buildStructuredProduct(unblockPayload, 'https://shop.lululemon.com/p/hoodie');
+assert(SCRAPE.isDirectImageUrl(fromWrapped.image_url), 'image from unwrapped JSON payload');
+assert(fromWrapped.image_url.includes('abc123'), 'full Scene7 URL preserved after unwrap');
+
 // ── srcset in HTML ──
 const html = `
   <picture>

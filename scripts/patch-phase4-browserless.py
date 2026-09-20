@@ -42,14 +42,28 @@ return [{
 }];
 """
 
-WRAP_BROWSER_JS = r"""const raw = $input.first().json;
-let body = '';
-if (typeof raw === 'string') body = raw;
-else body = raw.data ?? raw.body ?? raw.content ?? '';
-if (typeof body !== 'string') {
-  try { body = JSON.stringify(body); } catch { body = String(body); }
+WRAP_BROWSER_JS = r"""function parseBrowserlessHtml(raw) {
+  function unwrap(payload) {
+    if (payload === null || payload === undefined) return '';
+    if (typeof payload === 'string') {
+      const trimmed = payload.trim();
+      if (!trimmed) return '';
+      if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+        try { return unwrap(JSON.parse(trimmed)); } catch { return trimmed; }
+      }
+      return trimmed;
+    }
+    if (typeof payload === 'object') {
+      if (typeof payload.content === 'string' && payload.content.trim()) return payload.content;
+      if (typeof payload.data === 'string' && payload.data.trim()) return unwrap(payload.data);
+      if (typeof payload.body === 'string' && payload.body.trim()) return unwrap(payload.body);
+    }
+    return '';
+  }
+  return unwrap(raw);
 }
-const route = $('Route scrape method').first().json;
+const raw = $input.first().json;
+const body = parseBrowserlessHtml(raw);
 return [{
   json: {
     data: body,
@@ -139,12 +153,13 @@ def main():
                 "={{ JSON.stringify({ "
                 "url: $('Route scrape method').first().json.source_product_url "
                 "|| $('Route scrape method').first().json['Product URL'], "
+                "content: true, cookies: false, screenshot: false, browserWSEndpoint: false, "
                 "gotoOptions: { waitUntil: 'networkidle2', timeout: 45000 } "
                 "}) }}"
             ),
             "options": {
                 "timeout": 90000,
-                "response": {"response": {"responseFormat": "text"}},
+                "response": {"response": {"responseFormat": "json"}},
             },
         },
         "type": "n8n-nodes-base.httpRequest",
