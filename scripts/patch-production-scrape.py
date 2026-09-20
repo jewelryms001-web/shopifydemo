@@ -14,10 +14,12 @@ PREPARE_WRAPPER = r"""
 const row = $('Validate sheet row').first().json;
 const http = $input.first().json;
 const productUrl = row.source_product_url || row['Product URL'] || '';
-let body = http.data ?? http.body ?? '';
-
-if (typeof body !== 'string') {
-  try { body = JSON.stringify(body); } catch { body = String(body); }
+let body = SCRAPE.parseBrowserlessHtml(http.data ?? http.body ?? http.content ?? http);
+if (!body) {
+  body = http.data ?? http.body ?? '';
+  if (typeof body !== 'string') {
+    try { body = JSON.stringify(body); } catch { body = String(body); }
+  }
 }
 
 async function tryShopifyJson(url) {

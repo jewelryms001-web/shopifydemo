@@ -590,12 +590,13 @@ SCRAPE_EXTRACTORS.mergeExtractions = function mergeExtractions(layers, baseUrl) 
 };
 
 SCRAPE_EXTRACTORS.buildStructuredProduct = function buildStructuredProduct(html, baseUrl, shopifyLayer) {
-  const candidateImages = SCRAPE_EXTRACTORS.extractProductImages(html, baseUrl);
-  const priceHint = SCRAPE_EXTRACTORS.extractPriceHeuristic(html);
+  const body = SCRAPE_EXTRACTORS.parseBrowserlessHtml(html) || String(html || '');
+  const candidateImages = SCRAPE_EXTRACTORS.extractProductImages(body, baseUrl);
+  const priceHint = SCRAPE_EXTRACTORS.extractPriceHeuristic(body);
   const heuristic = {
     source: 'heuristic',
     confidence: 0.5,
-    title: SCRAPE_EXTRACTORS.extractHtmlTitle(html),
+    title: SCRAPE_EXTRACTORS.extractHtmlTitle(body),
     description: '',
     image_url: candidateImages[0] || '',
     competitor_price: priceHint.price,
@@ -608,9 +609,9 @@ SCRAPE_EXTRACTORS.buildStructuredProduct = function buildStructuredProduct(html,
 
   const structured = SCRAPE_EXTRACTORS.mergeExtractions([
     shopifyLayer,
-    SCRAPE_EXTRACTORS.extractSchemaOrgProduct(html, baseUrl),
-    SCRAPE_EXTRACTORS.extractOpenGraph(html, baseUrl),
-    SCRAPE_EXTRACTORS.extractNextData(html, baseUrl),
+    SCRAPE_EXTRACTORS.extractSchemaOrgProduct(body, baseUrl),
+    SCRAPE_EXTRACTORS.extractOpenGraph(body, baseUrl),
+    SCRAPE_EXTRACTORS.extractNextData(body, baseUrl),
     heuristic,
   ], baseUrl);
 
@@ -671,6 +672,36 @@ SCRAPE_EXTRACTORS.hostname = function hostname(url) {
 
 SCRAPE_EXTRACTORS.isShopifyProductUrl = function isShopifyProductUrl(url) {
   return /\/products\/[^/?#]+/.test(String(url || ''));
+};
+
+/**
+ * Browserless /unblock returns JSON { content: "<html>..." }.
+ * n8n HTTP (text mode) stores that JSON string in data/body — not the HTML itself.
+ */
+SCRAPE_EXTRACTORS.parseBrowserlessHtml = function parseBrowserlessHtml(raw) {
+  function unwrap(payload) {
+    if (payload === null || payload === undefined) return '';
+    if (typeof payload === 'string') {
+      const trimmed = payload.trim();
+      if (!trimmed) return '';
+      if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+        try {
+          return unwrap(JSON.parse(trimmed));
+        } catch {
+          return trimmed;
+        }
+      }
+      return trimmed;
+    }
+    if (typeof payload === 'object') {
+      if (typeof payload.content === 'string' && payload.content.trim()) return payload.content;
+      if (typeof payload.data === 'string' && payload.data.trim()) return unwrap(payload.data);
+      if (typeof payload.body === 'string' && payload.body.trim()) return unwrap(payload.body);
+    }
+    return '';
+  }
+
+  return unwrap(raw);
 };
 
 SCRAPE_EXTRACTORS.isBotBlocked = function isBotBlocked(html) {
