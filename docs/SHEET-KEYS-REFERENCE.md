@@ -77,7 +77,7 @@
 | `variants[].price` | Always `0.00` at create — **client sets in Shopify admin** |
 | `variants[].inventory_quantity` | Split from sheet **Inventory quantity** (if &gt; 0) |
 | `category` | **Shopify Category** GID or auto-mapped (GraphQL `productSet` after REST create) |
-| `metafield custom.disclosures` | **Disclosures** column (GraphQL `metafieldsSet`) |
+| `metafield custom.disclosures` | **Disclosures** column (GraphQL `metafieldsSet`) — **not** `shopify.disclosure`; see [SHOPIFY-METAFIELDS-SETUP.md](./SHOPIFY-METAFIELDS-SETUP.md) |
 
 ## Set Shopify variant stock (after draft)
 
