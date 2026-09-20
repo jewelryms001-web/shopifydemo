@@ -101,11 +101,22 @@ Or add a new row to **VariantLibrary** with your preset_id and import again.
 
 **Per-color product images** are not automated yet — one **Product image URL** per row today. Multi-image per color is a future phase.
 
+## DisclosureLibrary (Shopify metafield)
+
+Import `sheet-disclosure-library.csv` → tab **DisclosureLibrary**.
+
+| Column on product sheet | Behaviour |
+|-------------------------|-----------|
+| **Disclosures** | Formula — auto-picks care/fit text by URL/title keywords (shirt, jean, shoe, hoodie…) |
+| **Disclosure preset ID** | Optional override e.g. `uk-outerwear` |
+
+Edit disclosure text in **DisclosureLibrary** — not on every product row. To override one product, delete the formula in **Disclosures** and type custom text.
+
 ## Re-import checklist
 
-1. `sheet-variant-library.csv` → **VariantLibrary** tab
-2. `sheet-color-palette.csv` → **ColorPalette** tab (dropdown source)
-3. `sheet-lookup-tables.csv` → **LookupTables**
-4. `sheet-products.csv` → **Master_Sheetv1** (gid `736825037`)
-5. `ShopifyProductAdd.V2.json` → n8n
-6. Run `python3 scripts/patch-sync-sheet-config.py` after workflow edits to keep sheet nodes consistent
+1. `sheet-disclosure-library.csv` → **DisclosureLibrary** tab
+2. `sheet-variant-library.csv` → **VariantLibrary** tab
+3. `sheet-color-palette.csv` → **ColorPalette** tab (dropdown source)
+4. `sheet-lookup-tables.csv` → **LookupTables**
+5. `sheet-products.csv` → **Master_Sheetv1** (gid `736825037`)
+6. `ShopifyProductAdd.V2.json` → n8n
