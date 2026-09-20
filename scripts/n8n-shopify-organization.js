@@ -6,10 +6,10 @@ const ORG = {};
 
 // Override via sheet column "Shopify Category" (full TaxonomyCategory GID).
 ORG.TAXONOMY_GIDS = {
-  shirt: 'gid://shopify/TaxonomyCategory/aa-1-13-8',
-  shirts: 'gid://shopify/TaxonomyCategory/aa-1-13-8',
-  tshirt: 'gid://shopify/TaxonomyCategory/aa-1-13-7',
-  't-shirt': 'gid://shopify/TaxonomyCategory/aa-1-13-7',
+  shirt: 'gid://shopify/TaxonomyCategory/aa-1-13-7',
+  shirts: 'gid://shopify/TaxonomyCategory/aa-1-13-7',
+  tshirt: 'gid://shopify/TaxonomyCategory/aa-1-13-8',
+  't-shirt': 'gid://shopify/TaxonomyCategory/aa-1-13-8',
   dress: 'gid://shopify/TaxonomyCategory/aa-1-13-1',
   dresses: 'gid://shopify/TaxonomyCategory/aa-1-13-1',
   jean: 'gid://shopify/TaxonomyCategory/aa-1-13-4',
@@ -38,8 +38,9 @@ ORG.TAXONOMY_GIDS = {
   accessory: 'gid://shopify/TaxonomyCategory/aa-1-1',
 };
 
-const SHIRTS = 'gid://shopify/TaxonomyCategory/aa-1-13-8';
-const TSHIRTS = 'gid://shopify/TaxonomyCategory/aa-1-13-7';
+// Shopify product-taxonomy: aa-1-13-7 = Shirts, aa-1-13-8 = T-Shirts
+const SHIRTS = 'gid://shopify/TaxonomyCategory/aa-1-13-7';
+const TSHIRTS = 'gid://shopify/TaxonomyCategory/aa-1-13-8';
 const OUTERWEAR = 'gid://shopify/TaxonomyCategory/aa-1-13-3';
 
 // First match wins — most specific rules at top. Avoids "shirt" matching inside "t-shirt".

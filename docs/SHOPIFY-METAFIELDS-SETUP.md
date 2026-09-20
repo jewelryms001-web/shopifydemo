@@ -80,9 +80,7 @@ Shopify help: [Shopify's Standard Product Taxonomy](https://help.shopify.com/en/
 
 For `Men > Shirts > Linen` + linen shirt URL, maps to:
 
-`gid://shopify/TaxonomyCategory/aa-1-13-8` (**Shirts** — not T-Shirts)
-
-Word-boundary rules prevent `shirt` matching inside `t-shirt`. T-Shirts (`aa-1-13-7`) only when title/URL/tags contain `t-shirt`, `tshirt`, or `tee`.
+`gid://shopify/TaxonomyCategory/aa-1-13-7` (**Shirts** in Clothing Tops). T-Shirts = `aa-1-13-8`.
 
 | Sheet column | Role |
 |--------------|------|
@@ -158,7 +156,7 @@ Disclosure text comes from **DisclosureLibrary** tab formulas — edit the libra
 ## Part D — Fix wrong category (T-Shirts → Shirts)
 
 **Quick fix — sheet + GraphQL only:**  
-Paste in **Shopify Category** (column AI): `gid://shopify/TaxonomyCategory/aa-1-13-8`  
+Paste in **Shopify Category** (column AI): `gid://shopify/TaxonomyCategory/aa-1-13-7`  
 Re-run **Shopify GraphQL enrich** only.
 
 **Or in admin:** Product → **Category** → **Shirts in Clothing Tops** → Save.
