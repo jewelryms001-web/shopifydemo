@@ -1603,41 +1603,6 @@
     },
     {
       "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "loose",
-            "version": 3
-          },
-          "conditions": [
-            {
-              "id": "needs-graphql-enrich",
-              "leftValue": "={{ $json.skip }}",
-              "rightValue": true,
-              "operator": {
-                "type": "boolean",
-                "operation": "false",
-                "singleValue": true
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "looseTypeValidation": true,
-        "options": {}
-      },
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.3,
-      "position": [
-        200,
-        -120
-      ],
-      "id": "1c0f3818-c1c3-4e6a-a5d8-273e264911b2",
-      "name": "Needs GraphQL enrich?"
-    },
-    {
-      "parameters": {
         "method": "POST",
         "url": "https://8kqexi-2j.myshopify.com/admin/api/2025-01/graphql.json",
         "authentication": "predefinedCredentialType",
@@ -1735,6 +1700,20 @@
       ],
       "id": "7592e48e-c4a2-4767-a5c9-0f13312afadc",
       "name": "Resolve product image"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const item = $input.first().json;\nconst shouldSkip = item.skip === true\n  || String(item.skip).toLowerCase() === 'true'\n  || !item.body?.query;\n// Output 0 \u2192 Shopify GraphQL enrich | Output 1 \u2192 skip (no category/disclosures)\nif (shouldSkip) {\n  return [[], [{ json: { ...item, graphql_skipped: true } }]];\n}\nreturn [[{ json: item }], []];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        200,
+        -120
+      ],
+      "id": "c62cd2d2-8157-4a1b-b2a2-218ccbf9840d",
+      "name": "Route GraphQL enrich"
     }
   ],
   "connections": {
@@ -2291,25 +2270,7 @@
       "main": [
         [
           {
-            "node": "Needs GraphQL enrich?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Needs GraphQL enrich?": {
-      "main": [
-        [
-          {
-            "node": "Shopify GraphQL enrich",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Prepare variant stock updates",
+            "node": "Route GraphQL enrich",
             "type": "main",
             "index": 0
           }
@@ -2372,6 +2333,24 @@
         [
           {
             "node": "AI write listing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route GraphQL enrich": {
+      "main": [
+        [
+          {
+            "node": "Shopify GraphQL enrich",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare variant stock updates",
             "type": "main",
             "index": 0
           }

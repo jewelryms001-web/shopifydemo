@@ -91,7 +91,7 @@ GraphQL step in n8n: **Prepare Shopify GraphQL enrich** → **Shopify GraphQL en
 
 ### If Category is still empty
 
-1. In n8n execution, check **Needs GraphQL enrich?** — data must go to the **TRUE** branch (top wire) to **Shopify GraphQL enrich**. If it went to **FALSE** (bottom wire), GraphQL never ran (fixed in latest workflow import).
+1. In n8n execution, check **Route GraphQL enrich** — output **0** (top) must reach **Shopify GraphQL enrich**. Old **Needs GraphQL enrich?** IF nodes often skipped GraphQL even with data — delete that IF and re-import latest workflow.
 2. Open **Parse GraphQL enrich result** → check `graphql_errors` and `graphql_ok`
 3. On latest workflow, **QA Issues** on the sheet row may show `Shopify enrich: …`
 

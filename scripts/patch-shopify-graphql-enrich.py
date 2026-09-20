@@ -25,6 +25,17 @@ const enrich = ORG.buildGraphqlEnrichment(row, product.id, listing);
 return [{ json: enrich }];
 """
 
+ROUTE_JS = (
+    "const item = $input.first().json;\n"
+    "const shouldSkip = item.skip === true\n"
+    "  || String(item.skip).toLowerCase() === 'true'\n"
+    "  || !item.body?.query;\n"
+    "if (shouldSkip) {\n"
+    "  return [[], [{ json: { ...item, graphql_skipped: true } }]];\n"
+    "}\n"
+    "return [[{ json: item }], []];\n"
+)
+
 PARSE_GQL_JS = r"""const res = $input.first().json;
 const prep = $('Prepare Shopify GraphQL enrich').first().json;
 const errors = [];
@@ -64,36 +75,27 @@ def main():
         "id": str(uuid4()),
         "name": "Prepare Shopify GraphQL enrich",
     }
-    if_node = {
+    route_node = {
         "parameters": {
-            "conditions": {
-                "options": {
-                    "caseSensitive": True,
-                    "leftValue": "",
-                    "typeValidation": "loose",
-                    "version": 3,
-                },
-                "conditions": [{
-                    "id": "needs-graphql-enrich",
-                    "leftValue": "={{ $json.skip }}",
-                    "rightValue": True,
-                    "operator": {
-                        "type": "boolean",
-                        "operation": "false",
-                        "singleValue": True,
-                    },
-                }],
-                "combinator": "and",
-            },
-            "looseTypeValidation": True,
-            "options": {},
+            "mode": "runOnceForAllItems",
+            "jsCode": ROUTE_JS,
         },
-        "type": "n8n-nodes-base.if",
-        "typeVersion": 2.3,
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
         "position": [200, -120],
         "id": str(uuid4()),
-        "name": "Needs GraphQL enrich?",
+        "name": "Route GraphQL enrich",
     }
+    ROUTE_JS = (
+        "const item = $input.first().json;\n"
+        "const shouldSkip = item.skip === true\n"
+        "  || String(item.skip).toLowerCase() === 'true'\n"
+        "  || !item.body?.query;\n"
+        "if (shouldSkip) {\n"
+        "  return [[], [{ json: { ...item, graphql_skipped: true } }]];\n"
+        "}\n"
+        "return [[{ json: item }], []];\n"
+    )
     gql_node = {
         "parameters": {
             "method": "POST",
