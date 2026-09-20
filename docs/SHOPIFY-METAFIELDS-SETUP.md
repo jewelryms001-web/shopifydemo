@@ -78,9 +78,11 @@ Shopify help: [Shopify's Standard Product Taxonomy](https://help.shopify.com/en/
 
 ### What the workflow does automatically
 
-For `Men > Shirts > Linen`, the keyword `shirt` maps to:
+For `Men > Shirts > Linen` + linen shirt URL, maps to:
 
-`gid://shopify/TaxonomyCategory/aa-1-13-8` (Shirts)
+`gid://shopify/TaxonomyCategory/aa-1-13-8` (**Shirts** — not T-Shirts)
+
+Word-boundary rules prevent `shirt` matching inside `t-shirt`. T-Shirts (`aa-1-13-7`) only when title/URL/tags contain `t-shirt`, `tshirt`, or `tee`.
 
 | Sheet column | Role |
 |--------------|------|
