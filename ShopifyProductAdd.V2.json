@@ -16,7 +16,7 @@
     },
     {
       "parameters": {
-        "content": "## Sheet tabs\n\n**Master_Sheetv1** \u2014 paste Product URL + optional Variant preset ID + Prompt ID\n\n**VariantLibrary** \u2014 edit presets (UK/US sizes, 10 colors, any Shopify option combo)\n\n**LookupTables** \u2014 vendor, category, collection only (no variant data)\n\n**DisclosureLibrary** \u2014 care/fit disclosures by category (auto \u2192 Shopify metafield)\n\n**PromptLibrary** \u2014 AI prompts by Prompt ID\n\nVariant preset ID examples: `uk-shirts`, `us-jeans`, `uk-shoes`, `bags`, `custom`"
+        "content": "## Sheet tabs\n\n**Master_Sheetv1** \u2014 paste Product URL + optional Variant preset ID + Prompt ID\n\n**VariantLibrary** \u2014 edit presets (UK/US sizes, 10 colors, any Shopify option combo)\n\n**LookupTables** \u2014 vendor, category, collection only (no variant data)\n\n**DisclosureLibrary** \u2014 care/fit disclosures by category (auto \u2192 Shopify metafield)\n\n**PromptLibrary** \u2014 AI prompts by Prompt ID\n\nVariant preset ID examples: `uk-shirts`, `us-jeans`, `uk-shoes`, `bags`, `custom`\n\n**QA retry:** If **Generated Image URL** is filled (ImgBB), Photoroom + ImgBB are skipped \u2014 only AI copy re-runs."
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -254,7 +254,7 @@
               "content": "You are a UK fashion e-commerce copywriter.\nRewrite everything in ORIGINAL words \u2014 competitor/scraped text is FACTS ONLY, never copy phrases.\nCopyright rule: no sentence copied from source. Paraphrase 100%. Same meaning, new wording.\nUse ONLY verified facts from image analysis and sheet data below.\nDo NOT reuse text from any previous product or run. Do NOT invent specifications.\nReturn ONLY valid JSON (no markdown fences):\n{\n  \"title\": \"\",\n  \"description_html\": \"<p></p>\",\n  \"tags\": \"\",\n  \"seo_title\": \"\",\n  \"meta_description\": \"\",\n  \"image_alt_text\": \"\",\n  \"collection\": \"\"\n}"
             },
             {
-              "content": "=RUN ID (unique \u2014 do not reuse other runs): {{ $('Active product row').item.json._run_id }}\nSource URL: {{ $('Active product row').item.json.source_product_url || 'manual row' }}\n\n=== HOW TO GENERATE EACH JSON KEY (follow exactly) ===\n\"title\": {{ $('Active product row').item.json.ai_field_prompts.title }}\n\"description_html\": {{ $('Active product row').item.json.ai_field_prompts.description }}\n\"tags\": {{ $('Active product row').item.json.ai_field_prompts.tags }}\n\"seo_title\": {{ $('Active product row').item.json.ai_field_prompts.seo_title }}\n\"meta_description\": {{ $('Active product row').item.json.ai_field_prompts.seo_description }}\n\"image_alt_text\": {{ $('Active product row').item.json.ai_field_prompts.image_alt_text }}\n\"collection\": {{ $('Active product row').item.json.ai_field_prompts.collection }}\n\nVerified from image analysis:\n{{ $('Analyze image').item.json.output[0].content[0].text || $('Analyze image').item.json.text || $('Analyze image').item.json.message?.content }}\n\nScraped / sheet facts (THIS product only \u2014 do not copy other rows):\nTitle: {{ $('Active product row').item.json.Title }}\nDescription: {{ $('Active product row').item.json.Description }}\nCategory: {{ $('Active product row').item.json['Product category'] }}\nVendor: {{ $('Active product row').item.json.Vendor }}\nPrice (your sell price): {{ $('Active product row').item.json.Price }}\nCompetitor price (reference): {{ $('Active product row').item.json['Competitor price'] }} {{ $('Active product row').item.json['Competitor currency'] }}\nSizes (reference): {{ $('Active product row').item.json.Sizes }}"
+              "content": "=RUN ID (unique \u2014 do not reuse other runs): {{ $('Active product row').item.json._run_id }}\nSource URL: {{ $('Active product row').item.json.source_product_url || 'manual row' }}\n\n=== HOW TO GENERATE EACH JSON KEY (follow exactly) ===\n\"title\": {{ $('Active product row').item.json.ai_field_prompts.title }}\n\"description_html\": {{ $('Active product row').item.json.ai_field_prompts.description }}\n\"tags\": {{ $('Active product row').item.json.ai_field_prompts.tags }}\n\"seo_title\": {{ $('Active product row').item.json.ai_field_prompts.seo_title }}\n\"meta_description\": {{ $('Active product row').item.json.ai_field_prompts.seo_description }}\n\"image_alt_text\": {{ $('Active product row').item.json.ai_field_prompts.image_alt_text }}\n\"collection\": {{ $('Active product row').item.json.ai_field_prompts.collection }}\n\nVerified from image analysis:\n{{ (() => { try { const a = $('Analyze image').item.json; return a.output?.[0]?.content?.[0]?.text || a.text || a.message?.content || JSON.stringify(a); } catch { return 'Vision skipped (reused BG image). Use sheet Title/Description + prompts only.'; } })() }}\n\nScraped / sheet facts (THIS product only \u2014 do not copy other rows):\nTitle: {{ $('Active product row').item.json.Title }}\nDescription: {{ $('Active product row').item.json.Description }}\nCategory: {{ $('Active product row').item.json['Product category'] }}\nVendor: {{ $('Active product row').item.json.Vendor }}\nPrice (your sell price): {{ $('Active product row').item.json.Price }}\nCompetitor price (reference): {{ $('Active product row').item.json['Competitor price'] }} {{ $('Active product row').item.json['Competitor currency'] }}\nSizes (reference): {{ $('Active product row').item.json.Sizes }}"
             }
           ]
         },
@@ -392,7 +392,7 @@
             "SEO description": "={{ JSON.parse($json.output[0].content[0].text.replace(/```json|```/g, '').trim()).meta_description }}",
             "Image alt text": "={{ JSON.parse($json.output[0].content[0].text.replace(/```json|```/g, '').trim()).image_alt_text }}",
             "QA Status": "={{ $('Check text overlap').item.json.overlap_fail ? 'FAIL_COPY' : (JSON.parse($('AI QA score listing').item.json.output[0].content[0].text.replace(/```json|```/g, '').trim()).quality_score >= 90 ? 'PASS' : 'FAIL') }}",
-            "Generated Image URL": "={{ $('Upload to ImgBB').item.json.data.image.url || $('Upload to ImgBB').item.json.data.url || $('Upload to ImgBB').item.json.data.display_url || '' }}",
+            "Generated Image URL": "={{ $('Resolve product image').item.json.data.image.url || $('Resolve product image').item.json.data.url || $('Resolve product image').item.json.data.display_url || '' }}",
             "Overlap %": "={{ $('Check text overlap').item.json.overlap_percent }}",
             "QA Issues": "={{ (() => { const q = JSON.parse($('AI QA score listing').item.json.output[0].content[0].text.replace(/```json|```/g, '').trim()); const o = $('Check text overlap').item.json; return [o.overlap_summary, ...(q.issues || [])].filter(Boolean).join(' | '); })() }}"
           },
@@ -535,7 +535,7 @@
     },
     {
       "parameters": {
-        "url": "={{ $('Upload to ImgBB').item.json.data.image.url || $('Upload to ImgBB').item.json.data.url || $('Upload to ImgBB').item.json.data.display_url }}",
+        "url": "={{ $('Resolve product image').item.json.data.image.url || $('Resolve product image').item.json.data.url || $('Resolve product image').item.json.data.display_url }}",
         "options": {
           "response": {
             "response": {
@@ -555,7 +555,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const productId = $('Create a product').first().json.id;\nconst imgbb = $('Upload to ImgBB').first().json?.data;\nconst imageSrc = imgbb?.image?.url || imgbb?.url || imgbb?.display_url || '';\n\nconst sourceItems = $input.all();\nif (!sourceItems[0]?.binary?.data) {\n  throw new Error(`No image binary from Download ImgBB for Shopify. URL: ${imageSrc}`);\n}\n\nconst buffer = await this.helpers.getBinaryDataBuffer(0, 'data', sourceItems);\n\nfunction detectImageExt(buf) {\n  if (!buf?.length) return null;\n  if (buf[0] === 0x89 && buf[1] === 0x50) return 'png';\n  if (buf[0] === 0xff && buf[1] === 0xd8) return 'jpg';\n  if (buf[0] === 0x47 && buf[1] === 0x49) return 'gif';\n  if (buf.length > 12 && buf.slice(0, 4).toString() === 'RIFF' && buf.slice(8, 12).toString() === 'WEBP') return 'webp';\n  return null;\n}\n\nconst ext = detectImageExt(buffer);\nif (!ext) {\n  throw new Error(`Downloaded file is not a valid image (${buffer.slice(0, 16).toString('hex')}) from ${imageSrc}`);\n}\n\nconst binaryMeta = sourceItems[0].binary.data;\nconst filename = binaryMeta.fileName || (binaryMeta.fileExtension ? `product.${binaryMeta.fileExtension}` : `product.${ext}`);\n\nreturn [{\n  json: {\n    product_id: productId,\n    attachment: buffer.toString('base64'),\n    filename,\n    image_src: imageSrc,\n    bytes: buffer.length,\n  },\n}];"
+        "jsCode": "const productId = $('Create a product').first().json.id;\nconst imgbb = $('Resolve product image').first().json?.data;\nconst imageSrc = imgbb?.image?.url || imgbb?.url || imgbb?.display_url || '';\n\nconst sourceItems = $input.all();\nif (!sourceItems[0]?.binary?.data) {\n  throw new Error(`No image binary from Download ImgBB for Shopify. URL: ${imageSrc}`);\n}\n\nconst buffer = await this.helpers.getBinaryDataBuffer(0, 'data', sourceItems);\n\nfunction detectImageExt(buf) {\n  if (!buf?.length) return null;\n  if (buf[0] === 0x89 && buf[1] === 0x50) return 'png';\n  if (buf[0] === 0xff && buf[1] === 0xd8) return 'jpg';\n  if (buf[0] === 0x47 && buf[1] === 0x49) return 'gif';\n  if (buf.length > 12 && buf.slice(0, 4).toString() === 'RIFF' && buf.slice(8, 12).toString() === 'WEBP') return 'webp';\n  return null;\n}\n\nconst ext = detectImageExt(buffer);\nif (!ext) {\n  throw new Error(`Downloaded file is not a valid image (${buffer.slice(0, 16).toString('hex')}) from ${imageSrc}`);\n}\n\nconst binaryMeta = sourceItems[0].binary.data;\nconst filename = binaryMeta.fileName || (binaryMeta.fileExtension ? `product.${binaryMeta.fileExtension}` : `product.${ext}`);\n\nreturn [{\n  json: {\n    product_id: productId,\n    attachment: buffer.toString('base64'),\n    filename,\n    image_src: imageSrc,\n    bytes: buffer.length,\n  },\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -593,7 +593,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const upload = $input.first().json;\nconst productId = $('Create a product').first().json.id;\nconst imgbb = $('Upload to ImgBB').first().json?.data;\nconst imgbbUrl = imgbb?.image?.url || imgbb?.url || imgbb?.display_url || '';\nconst src = upload?.image?.src ?? '';\nconst shopifyImageUrl = src || imgbbUrl;\nconst onShopifyCdn = src.includes('cdn.shopify.com') || src.includes('shopifycdn.com');\n\nreturn [{\n  json: {\n    product_id: productId,\n    shopify_image_url: shopifyImageUrl,\n    shopify_image_ready: onShopifyCdn,\n    image_source: onShopifyCdn ? 'shopify_cdn' : (src ? 'shopify_attachment' : 'imgbb_fallback'),\n  },\n}];"
+        "jsCode": "const upload = $input.first().json;\nconst productId = $('Create a product').first().json.id;\nconst imgbb = $('Resolve product image').first().json?.data;\nconst imgbbUrl = imgbb?.image?.url || imgbb?.url || imgbb?.display_url || '';\nconst src = upload?.image?.src ?? '';\nconst shopifyImageUrl = src || imgbbUrl;\nconst onShopifyCdn = src.includes('cdn.shopify.com') || src.includes('shopifycdn.com');\n\nreturn [{\n  json: {\n    product_id: productId,\n    shopify_image_url: shopifyImageUrl,\n    shopify_image_ready: onShopifyCdn,\n    image_source: onShopifyCdn ? 'shopify_cdn' : (src ? 'shopify_attachment' : 'imgbb_fallback'),\n  },\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -624,8 +624,8 @@
             "Product URL": "={{ $('Google Sheets Trigger').first().json['Product URL'] }}",
             "URL handle": "={{ $('Create a product').item.json.handle }}",
             "Shopify Product URL": "=https://8kqexi-2j.myshopify.com/products/{{ $('Create a product').item.json.handle }}",
-            "Shopify Image URL": "={{ $('Shopify image result').item.json.shopify_image_url || $('Upload to ImgBB').item.json.data.image.url || $('Upload to ImgBB').item.json.data.url || $('Upload to ImgBB').item.json.data.display_url || '' }}",
-            "Generated Image URL": "={{ $('Upload to ImgBB').item.json.data.image.url || $('Upload to ImgBB').item.json.data.url || $('Upload to ImgBB').item.json.data.display_url || '' }}",
+            "Shopify Image URL": "={{ $('Shopify image result').item.json.shopify_image_url || $('Resolve product image').item.json.data.image.url || $('Resolve product image').item.json.data.url || $('Resolve product image').item.json.data.display_url || '' }}",
+            "Generated Image URL": "={{ $('Resolve product image').item.json.data.image.url || $('Resolve product image').item.json.data.url || $('Resolve product image').item.json.data.display_url || '' }}",
             "Status": "LIVE_DRAFT",
             "Price": "={{ $('Build Shopify product').item.json.shopify_payload.product.variants[0].price || '' }}",
             "Inventory quantity": "={{ $('Build Shopify product').item.json.inventory_updates[0].inventory_quantity || '' }}"
@@ -1036,7 +1036,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const SHEET_FORMULA_KEYS = [\n  'Vendor',\n  'Product category',\n  'Variant profile',\n  'Collection',\n  'Option 1 name',\n  'Option 1 values',\n  'Option 2 name',\n  'Option 2 values',\n  'Option 3 name',\n  'Option 3 values',\n  'Lengths',\n  'Prompt ID',\n  'Prompt Title',\n  'Prompt Description',\n  'Prompt Tags',\n  'Prompt SEO title',\n  'Prompt SEO description',\n  'Prompt Image alt',\n  'Prompt Category',\n  'Disclosure preset ID',\n  'Disclosures',\n];\n\nfunction overlaySheetFormulas(target, source) {\n  if (!source || typeof source !== 'object') return target;\n  for (const key of SHEET_FORMULA_KEYS) {\n    const v = String(source[key] ?? '').trim();\n    if (v) target[key] = v;\n  }\n  return target;\n}\n\nfunction isDirectImageUrl(url) {\n  const u = String(url || '').trim().replace(/&amp;/g, '&');\n  if (!u.startsWith('http')) return false;\n  if (/\\.html(?:\\?|$|#)/i.test(u)) return false;\n  if (/\\.(jpe?g|png|webp|gif|avif)(\\?|$|#)/i.test(u)) return true;\n  if (/\\/catalog\\/product\\//i.test(u)) return true;\n  if (/\\/wp-content\\/uploads\\//i.test(u)) return true;\n  if (/\\/media\\/catalog\\/product\\//i.test(u)) return true;\n  if (/\\/cdn\\/shop\\//i.test(u)) return true;\n  if (/\\/is\\/image\\//i.test(u)) return true;\n  if (/images\\.(lululemon|scene7)\\./i.test(u)) return true;\n  if (/scene7\\.com/i.test(u)) return true;\n  if (/media\\.mango\\.com/i.test(u)) return true;\n  if (/media\\.mango\\.com/i.test(u)) return true;\n  if (/media\\.mango\\.com/i.test(u)) return true;\n  if (/media\\.mango\\.com/i.test(u)) return true;\n  if (/media\\.mango\\.com/i.test(u)) return true;\n  if (/media\\.mango\\.com/i.test(u)) return true;\n  if (/media\\.mango\\.com/i.test(u)) return true;\n  if (/[?&](?:wid|width|hei|height|fmt|format)=/i.test(u) && /\\/(?:is\\/image|images?)\\//i.test(u)) return true;\n  return false;\n}\n\nfunction pickImageUrl(merged) {\n  const tryOne = (u) => (isDirectImageUrl(u) ? String(u).trim().replace(/&amp;/g, '&') : '');\n  const tryList = (arr) => {\n    for (const u of arr || []) {\n      const ok = tryOne(u);\n      if (ok) return ok;\n    }\n    return '';\n  };\n\n  let img = tryList([merged.validated_image_url, merged['Product image URL'], merged.image_url]);\n  if (img) return img;\n\n  try {\n    const scraped = $('Apply scraped data').first().json;\n    img = tryList([scraped?.validated_image_url, scraped?.['Product image URL'], scraped?.image_url]);\n    if (img) return img;\n    if (scraped && typeof scraped === 'object') merged = { ...merged, ...scraped };\n  } catch { /* scrape branch did not run this execution */ }\n\n  const ctx = { ...(merged.scrape_context || {}) };\n  try {\n    const prep = $('Prepare page for scrape').first().json;\n    if (prep?.scrape_context) Object.assign(ctx, prep.scrape_context);\n  } catch { /* prepare did not run */ }\n\n  const structured = ctx.structured || {};\n  return tryList([\n    structured.image_url,\n    ctx.og_image,\n    ...(structured.candidate_images || []),\n    ...(ctx.candidate_images || []),\n  ]);\n}\n\nconst v = $('Validate sheet row').first().json;\nlet merged = { ...v };\ntry {\n  const freshRow = $('Re-read sheet after scrape').first().json;\n  merged = overlaySheetFormulas(merged, freshRow);\n} catch { /* scrape write + re-read did not run */ }\ntry {\n  const scraped = $('Apply scraped data').first().json;\n  if (scraped && typeof scraped === 'object') merged = { ...merged, ...scraped };\n} catch { /* scrape branch did not run */ }\ntry {\n  const freshRow = $('Re-read sheet after scrape').first().json;\n  merged = overlaySheetFormulas(merged, freshRow);\n} catch { /* formula overlay after scrape */ }\n\nconst resolvedImage = pickImageUrl(merged);\nif (resolvedImage) {\n  merged.validated_image_url = resolvedImage;\n  merged['Product image URL'] = resolvedImage;\n} else {\n  merged.validated_image_url = '';\n  if (!isDirectImageUrl(merged['Product image URL'])) merged['Product image URL'] = '';\n}\nif (!merged.validated_raw_info) {\n  merged.validated_raw_info = merged.Description || merged.Title || '';\n}\n\n// Sell price + stock: SHEET ONLY \u2014 competitor price is reference only\nconst sheetPrice = merged['Price'] ?? merged['Variant Price'] ?? merged.validated_price;\nmerged.validated_price = sheetPrice === '' || sheetPrice === null || sheetPrice === undefined ? null : String(sheetPrice);\nconst sheetInv = merged['Inventory quantity'] ?? merged['Variant Inventory Qty'] ?? merged.validated_inventory;\nmerged.validated_inventory = sheetInv === '' || sheetInv === null || sheetInv === undefined ? 0 : Number(sheetInv);\n\n// Per-field AI prompts (optional sheet columns override defaults)\nconst defaults = {\n  title: 'Write a completely NEW original title. Same product facts but different words. Never copy competitor phrasing. Max 70 chars UK fashion.',\n  description: 'Rewrite in your own words \u2014 new sentences only. Keep factual specs (material, fit, colour). Do NOT copy competitor text (copyright). HTML <p> tags.',\n  tags: 'Original search tags only \u2014 not copied from source. Max 10 UK fashion keywords.',\n  seo_title: 'Original Google title, max 60 chars. Paraphrase \u2014 do not copy source.',\n  seo_description: 'Original meta description, max 160 chars. New wording, same facts.',\n  image_alt_text: 'Original alt text describing what you see in the image.',\n  collection: 'UK fashion category path e.g. Men > Shirts > Casual',\n};\nconst pick = (col, key) => String(merged[col] || merged[`Prompt: ${key}`] || '').trim() || defaults[key];\nmerged.ai_field_prompts = {\n  title: pick('Prompt Title', 'title'),\n  description: pick('Prompt Description', 'description'),\n  tags: pick('Prompt Tags', 'tags'),\n  seo_title: pick('Prompt SEO title', 'seo_title'),\n  seo_description: pick('Prompt SEO description', 'seo_description'),\n  image_alt_text: pick('Prompt Image alt', 'image_alt_text'),\n  collection: pick('Prompt Category', 'collection'),\n};\n\n\nmerged.has_valid_image = Boolean(resolvedImage);\n\nfunction browserDomain(url) {\n  const host = String(url || '').replace(/^https?:\\/\\//, '').split('/')[0].replace(/^www\\./, '').toLowerCase();\n  const hard = [\"macys.com\", \"mango.com\", \"express.com\", \"nordstrom.com\", \"zara.com\", \"hm.com\", \"asos.com\", \"uniqlo.com\", \"gap.com\", \"oldnavy.com\", \"lululemon.com\", \"calvinklein.us\", \"calvinklein.com\", \"tommy.com\", \"abercrombie.com\", \"ralphlauren.com\"];\n  return hard.some((d) => host === d || host.endsWith('.' + d));\n}\n\nmerged.needs_browser_site = browserDomain(merged['Product URL'] || merged.source_product_url || '');\n\nmerged._run_id = merged._run_id || `${Date.now()}-${merged.processing_sku}`;\nreturn [{ json: merged }];"
+        "jsCode": "const SHEET_FORMULA_KEYS = [\n  'Vendor',\n  'Product category',\n  'Variant profile',\n  'Collection',\n  'Option 1 name',\n  'Option 1 values',\n  'Option 2 name',\n  'Option 2 values',\n  'Option 3 name',\n  'Option 3 values',\n  'Lengths',\n  'Prompt ID',\n  'Prompt Title',\n  'Prompt Description',\n  'Prompt Tags',\n  'Prompt SEO title',\n  'Prompt SEO description',\n  'Prompt Image alt',\n  'Prompt Category',\n  'Disclosure preset ID',\n  'Disclosures',\n];\n\nfunction overlaySheetFormulas(target, source) {\n  if (!source || typeof source !== 'object') return target;\n  for (const key of SHEET_FORMULA_KEYS) {\n    const v = String(source[key] ?? '').trim();\n    if (v) target[key] = v;\n  }\n  return target;\n}\n\nfunction isDirectImageUrl(url) {\n  const u = String(url || '').trim().replace(/&amp;/g, '&');\n  if (!u.startsWith('http')) return false;\n  if (/\\.html(?:\\?|$|#)/i.test(u)) return false;\n  if (/\\.(jpe?g|png|webp|gif|avif)(\\?|$|#)/i.test(u)) return true;\n  if (/\\/catalog\\/product\\//i.test(u)) return true;\n  if (/\\/wp-content\\/uploads\\//i.test(u)) return true;\n  if (/\\/media\\/catalog\\/product\\//i.test(u)) return true;\n  if (/\\/cdn\\/shop\\//i.test(u)) return true;\n  if (/\\/is\\/image\\//i.test(u)) return true;\n  if (/images\\.(lululemon|scene7)\\./i.test(u)) return true;\n  if (/scene7\\.com/i.test(u)) return true;\n  if (/media\\.mango\\.com/i.test(u)) return true;\n  if (/media\\.mango\\.com/i.test(u)) return true;\n  if (/media\\.mango\\.com/i.test(u)) return true;\n  if (/media\\.mango\\.com/i.test(u)) return true;\n  if (/media\\.mango\\.com/i.test(u)) return true;\n  if (/media\\.mango\\.com/i.test(u)) return true;\n  if (/media\\.mango\\.com/i.test(u)) return true;\n  if (/[?&](?:wid|width|hei|height|fmt|format)=/i.test(u) && /\\/(?:is\\/image|images?)\\//i.test(u)) return true;\n  return false;\n}\n\nfunction pickImageUrl(merged) {\n  const tryOne = (u) => (isDirectImageUrl(u) ? String(u).trim().replace(/&amp;/g, '&') : '');\n  const tryList = (arr) => {\n    for (const u of arr || []) {\n      const ok = tryOne(u);\n      if (ok) return ok;\n    }\n    return '';\n  };\n\n  let img = tryList([merged.validated_image_url, merged['Product image URL'], merged.image_url]);\n  if (img) return img;\n\n  try {\n    const scraped = $('Apply scraped data').first().json;\n    img = tryList([scraped?.validated_image_url, scraped?.['Product image URL'], scraped?.image_url]);\n    if (img) return img;\n    if (scraped && typeof scraped === 'object') merged = { ...merged, ...scraped };\n  } catch { /* scrape branch did not run this execution */ }\n\n  const ctx = { ...(merged.scrape_context || {}) };\n  try {\n    const prep = $('Prepare page for scrape').first().json;\n    if (prep?.scrape_context) Object.assign(ctx, prep.scrape_context);\n  } catch { /* prepare did not run */ }\n\n  const structured = ctx.structured || {};\n  return tryList([\n    structured.image_url,\n    ctx.og_image,\n    ...(structured.candidate_images || []),\n    ...(ctx.candidate_images || []),\n  ]);\n}\n\nconst v = $('Validate sheet row').first().json;\nlet merged = { ...v };\ntry {\n  const freshRow = $('Re-read sheet after scrape').first().json;\n  merged = overlaySheetFormulas(merged, freshRow);\n} catch { /* scrape write + re-read did not run */ }\ntry {\n  const scraped = $('Apply scraped data').first().json;\n  if (scraped && typeof scraped === 'object') merged = { ...merged, ...scraped };\n} catch { /* scrape branch did not run */ }\ntry {\n  const freshRow = $('Re-read sheet after scrape').first().json;\n  merged = overlaySheetFormulas(merged, freshRow);\n} catch { /* formula overlay after scrape */ }\n\nconst resolvedImage = pickImageUrl(merged);\nif (resolvedImage) {\n  merged.validated_image_url = resolvedImage;\n  merged['Product image URL'] = resolvedImage;\n} else {\n  merged.validated_image_url = '';\n  if (!isDirectImageUrl(merged['Product image URL'])) merged['Product image URL'] = '';\n}\nif (!merged.validated_raw_info) {\n  merged.validated_raw_info = merged.Description || merged.Title || '';\n}\n\n// Sell price + stock: SHEET ONLY \u2014 competitor price is reference only\nconst sheetPrice = merged['Price'] ?? merged['Variant Price'] ?? merged.validated_price;\nmerged.validated_price = sheetPrice === '' || sheetPrice === null || sheetPrice === undefined ? null : String(sheetPrice);\nconst sheetInv = merged['Inventory quantity'] ?? merged['Variant Inventory Qty'] ?? merged.validated_inventory;\nmerged.validated_inventory = sheetInv === '' || sheetInv === null || sheetInv === undefined ? 0 : Number(sheetInv);\n\n// Per-field AI prompts (optional sheet columns override defaults)\nconst defaults = {\n  title: 'Write a completely NEW original title. Same product facts but different words. Never copy competitor phrasing. Max 70 chars UK fashion.',\n  description: 'Rewrite in your own words \u2014 new sentences only. Keep factual specs (material, fit, colour). Do NOT copy competitor text (copyright). HTML <p> tags.',\n  tags: 'Original search tags only \u2014 not copied from source. Max 10 UK fashion keywords.',\n  seo_title: 'Original Google title, max 60 chars. Paraphrase \u2014 do not copy source.',\n  seo_description: 'Original meta description, max 160 chars. New wording, same facts.',\n  image_alt_text: 'Original alt text describing what you see in the image.',\n  collection: 'UK fashion category path e.g. Men > Shirts > Casual',\n};\nconst pick = (col, key) => String(merged[col] || merged[`Prompt: ${key}`] || '').trim() || defaults[key];\nmerged.ai_field_prompts = {\n  title: pick('Prompt Title', 'title'),\n  description: pick('Prompt Description', 'description'),\n  tags: pick('Prompt Tags', 'tags'),\n  seo_title: pick('Prompt SEO title', 'seo_title'),\n  seo_description: pick('Prompt SEO description', 'seo_description'),\n  image_alt_text: pick('Prompt Image alt', 'image_alt_text'),\n  collection: pick('Prompt Category', 'collection'),\n};\n\n\nmerged.has_valid_image = Boolean(resolvedImage);\nfunction isReusableImgbbUrl(url) {\n  const u = String(url || '').trim();\n  return /^https?:\\/\\//i.test(u) && (/\\bibb\\.co\\b/i.test(u) || /\\bimgbb\\.com\\b/i.test(u));\n}\n\nconst generatedImage = String(merged['Generated Image URL'] || '').trim();\nconst qaStatus = String(merged['QA Status'] || '').trim().toUpperCase();\nconst aiScore = Number(merged['AI Score'] || 0);\nconst shopifyProductUrl = String(merged['Shopify Product URL'] || '').trim();\nconst qaRetry = ['FAIL', 'FAIL_COPY', 'RETRY', ''].includes(qaStatus) || aiScore < 90;\n\nmerged.skip_photoroom = Boolean(\n  isReusableImgbbUrl(generatedImage) &&\n  merged.has_valid_image &&\n  qaRetry &&\n  !shopifyProductUrl\n);\nmerged.reused_generated_image_url = merged.skip_photoroom ? generatedImage : '';\n\n\nfunction browserDomain(url) {\n  const host = String(url || '').replace(/^https?:\\/\\//, '').split('/')[0].replace(/^www\\./, '').toLowerCase();\n  const hard = [\"macys.com\", \"mango.com\", \"express.com\", \"nordstrom.com\", \"zara.com\", \"hm.com\", \"asos.com\", \"uniqlo.com\", \"gap.com\", \"oldnavy.com\", \"lululemon.com\", \"calvinklein.us\", \"calvinklein.com\", \"tommy.com\", \"abercrombie.com\", \"ralphlauren.com\"];\n  return hard.some((d) => host === d || host.endsWith('.' + d));\n}\n\nmerged.needs_browser_site = browserDomain(merged['Product URL'] || merged.source_product_url || '');\n\nmerged._run_id = merged._run_id || `${Date.now()}-${merged.processing_sku}`;\nreturn [{ json: merged }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1673,6 +1673,67 @@
       ],
       "id": "36f955c3-1d41-4d55-aab6-cd1648a3fac7",
       "name": "Parse GraphQL enrich result"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "skip-photoroom",
+              "leftValue": "={{ $json.skip_photoroom }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1170,
+        120
+      ],
+      "id": "f1a2b3c4-d5e6-7890-abcd-ef1234567891",
+      "name": "Reuse Photoroom output?"
+    },
+    {
+      "parameters": {
+        "jsCode": "const row = $('Active product row').first().json;\nconst url = String(row.reused_generated_image_url || row['Generated Image URL'] || '').trim();\nif (!url) {\n  throw new Error('Reuse ImgBB image: no Generated Image URL on sheet row');\n}\nreturn [{\n  json: {\n    reused_photoroom: true,\n    data: {\n      image: { url },\n      url,\n      display_url: url,\n    },\n  },\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -990,
+        0
+      ],
+      "id": "b845d103-c566-451b-b9d4-68ff485446ab",
+      "name": "Reuse ImgBB image"
+    },
+    {
+      "parameters": {
+        "jsCode": "let payload = null;\nlet reused = false;\n\ntry {\n  const uploaded = $('Upload to ImgBB').first().json;\n  if (uploaded?.data) {\n    payload = uploaded;\n    reused = Boolean(uploaded.reused_photoroom);\n  }\n} catch {\n  /* fresh Photoroom path did not run */\n}\n\nif (!payload) {\n  const cached = $('Reuse ImgBB image').first().json;\n  payload = cached;\n  reused = true;\n}\n\nconst data = payload.data || {};\nconst url = data.image?.url || data.url || data.display_url || '';\nif (!url) {\n  throw new Error('Resolve product image: missing image URL after upload/reuse');\n}\n\nreturn [{\n  json: {\n    ...payload,\n    reused_photoroom: reused,\n    image_upload_url: url,\n  },\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -720,
+        0
+      ],
+      "id": "7592e48e-c4a2-4767-a5c9-0f13312afadc",
+      "name": "Resolve product image"
     }
   ],
   "connections": {
@@ -1842,7 +1903,7 @@
       "main": [
         [
           {
-            "node": "AI write listing",
+            "node": "Resolve product image",
             "type": "main",
             "index": 0
           }
@@ -2094,7 +2155,7 @@
       "main": [
         [
           {
-            "node": "Analyze image",
+            "node": "Reuse Photoroom output?",
             "type": "main",
             "index": 0
           }
@@ -2270,6 +2331,46 @@
         [
           {
             "node": "Prepare variant stock updates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reuse Photoroom output?": {
+      "main": [
+        [
+          {
+            "node": "Reuse ImgBB image",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Analyze image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reuse ImgBB image": {
+      "main": [
+        [
+          {
+            "node": "Resolve product image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolve product image": {
+      "main": [
+        [
+          {
+            "node": "AI write listing",
             "type": "main",
             "index": 0
           }
