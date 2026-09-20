@@ -38,6 +38,26 @@ ORG.TAXONOMY_GIDS = {
   accessory: 'gid://shopify/TaxonomyCategory/aa-1-1',
 };
 
+const SHIRTS = 'gid://shopify/TaxonomyCategory/aa-1-13-8';
+const TSHIRTS = 'gid://shopify/TaxonomyCategory/aa-1-13-7';
+const OUTERWEAR = 'gid://shopify/TaxonomyCategory/aa-1-13-3';
+
+// First match wins — most specific rules at top. Avoids "shirt" matching inside "t-shirt".
+ORG.TAXONOMY_RULES = [
+  { test: (h) => /\b(t-?shirts?|tshirts?)\b/.test(h), gid: TSHIRTS, label: 'T-Shirts' },
+  { test: (h) => /\b(tee|tees)\b/.test(h) && !/\bshirt\b/.test(h), gid: TSHIRTS, label: 'T-Shirts' },
+  { test: (h) => /\bsweatshirts?\b/.test(h), gid: OUTERWEAR, label: 'Sweatshirts' },
+  { test: (h) => /\b(hoodies?|bombers?|puffers?|outerwear)\b/.test(h), gid: OUTERWEAR, label: 'Outerwear' },
+  { test: (h) => /\b(jackets?|coats?)\b/.test(h), gid: OUTERWEAR, label: 'Jackets' },
+  { test: (h) => /\blinen\b/.test(h) && /\bshirts?\b/.test(h), gid: SHIRTS, label: 'Shirts (linen)' },
+  { test: (h) => /\bshirts?\b/.test(h) && !/\bt-/.test(h), gid: SHIRTS, label: 'Shirts' },
+  { test: (h) => /\b(jeans?|denim)\b/.test(h), gid: ORG.TAXONOMY_GIDS.jeans, label: 'Jeans' },
+  { test: (h) => /\b(trousers?|pants?|chinos?)\b/.test(h), gid: ORG.TAXONOMY_GIDS.trouser, label: 'Trousers' },
+  { test: (h) => /\b(dresses?|gowns?)\b/.test(h), gid: ORG.TAXONOMY_GIDS.dress, label: 'Dresses' },
+  { test: (h) => /\b(shoes?|sneakers?|boots?|trainers?|footwear)\b/.test(h), gid: ORG.TAXONOMY_GIDS.shoes, label: 'Shoes' },
+  { test: (h) => /\b(bags?|handbags?|totes?)\b/.test(h), gid: ORG.TAXONOMY_GIDS.bags, label: 'Bags' },
+];
+
 // Match your Shopify admin metafield definition (Settings → Metafields and metaobjects → Products).
 ORG.METAFIELD_DEFS = {
   disclosures: {
@@ -61,21 +81,50 @@ ORG.productGid = function productGid(restId) {
   return `gid://shopify/Product/${id}`;
 };
 
+ORG.buildTaxonomyHaystack = function buildTaxonomyHaystack(row, listing) {
+  return [
+    row['Product URL'],
+    row.source_product_url,
+    row['Product category'],
+    row.validated_category,
+    row['Prompt Category'],
+    row.Title,
+    row['Product title'],
+    row.tags,
+    row.Tags,
+    listing?.title,
+    listing?.collection,
+    listing?.tags,
+  ].join(' ').toLowerCase();
+};
+
 ORG.resolveTaxonomyGid = function resolveTaxonomyGid(row, listing) {
   const explicit = String(row['Shopify Category'] || row.shopify_category_gid || '').trim();
   if (explicit.startsWith('gid://shopify/TaxonomyCategory/')) return explicit;
 
-  const hay = [
-    row['Product category'],
-    row.validated_category,
-    row['Prompt Category'],
-    listing?.collection,
-    listing?.tags,
-  ].join(' ').toLowerCase();
+  const hay = ORG.buildTaxonomyHaystack(row, listing);
+  for (const rule of ORG.TAXONOMY_RULES) {
+    if (rule.test(hay)) return rule.gid;
+  }
 
+  // Legacy substring fallback for uncommon keywords in TAXONOMY_GIDS
   const ordered = Object.entries(ORG.TAXONOMY_GIDS).sort((a, b) => b[0].length - a[0].length);
   for (const [key, gid] of ordered) {
-    if (hay.includes(key)) return gid;
+    if (key.includes('-')) {
+      if (hay.includes(key)) return gid;
+    } else if (new RegExp(`\\b${key}s?\\b`).test(hay)) {
+      return gid;
+    }
+  }
+  return '';
+};
+
+ORG.resolveTaxonomyLabel = function resolveTaxonomyLabel(row, listing) {
+  const explicit = String(row['Shopify Category'] || row.shopify_category_gid || '').trim();
+  if (explicit) return explicit;
+  const hay = ORG.buildTaxonomyHaystack(row, listing);
+  for (const rule of ORG.TAXONOMY_RULES) {
+    if (rule.test(hay)) return rule.label;
   }
   return '';
 };
@@ -165,6 +214,7 @@ ORG.buildGraphqlEnrichment = function buildGraphqlEnrichment(row, productRestId,
   return {
     skip: false,
     category_gid: categoryGid,
+    category_label: ORG.resolveTaxonomyLabel(row, listing),
     disclosures,
     product_gid: productGid,
     body: { query, variables },
