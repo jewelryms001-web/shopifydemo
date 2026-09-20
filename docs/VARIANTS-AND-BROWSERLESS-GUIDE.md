@@ -82,6 +82,8 @@ Or add a new row to **VariantLibrary** with your preset_id and import again.
 
 **Force browser** = `YES` on any row forces Browserless.
 
+**Endpoint:** `https://production-sfo.browserless.io/unblock` (not `/content` — Lululemon/Mango return 500 on `/content`). n8n credential: HTTP Query Auth, param name `token`.
+
 ## Re-import checklist
 
 1. `sheet-variant-library.csv` → **VariantLibrary** tab (new)

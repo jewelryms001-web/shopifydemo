@@ -130,7 +130,7 @@ def main():
     browserless_node = {
         "parameters": {
             "method": "POST",
-            "url": "https://production-sfo.browserless.io/content",
+            "url": "https://production-sfo.browserless.io/unblock",
             "authentication": "genericCredentialType",
             "genericAuthType": "httpQueryAuth",
             "sendBody": True,
