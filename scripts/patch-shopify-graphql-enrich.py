@@ -79,7 +79,7 @@ def main():
                     "rightValue": True,
                     "operator": {
                         "type": "boolean",
-                        "operation": "notEqual",
+                        "operation": "false",
                         "singleValue": True,
                     },
                 }],

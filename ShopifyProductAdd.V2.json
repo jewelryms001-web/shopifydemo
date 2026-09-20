@@ -1617,7 +1617,7 @@
               "rightValue": true,
               "operator": {
                 "type": "boolean",
-                "operation": "notEqual",
+                "operation": "false",
                 "singleValue": true
               }
             }
