@@ -26,8 +26,8 @@ Spreadsheet
 
 | Products column | You type? | What happens |
 |-----------------|-----------|--------------|
-| **Prompt ID** (col R) | ✅ Yes | e.g. `mango-linen-qa90` — blank = library uses `default` |
-| **Prompt Title … Prompt Category** (S–Y) | No | Formulas pull from **PromptLibrary** by Prompt ID |
+| **Prompt ID** (col **Z**) | ✅ Yes | e.g. `mango-linen-qa90` — blank = library uses `default` |
+| **Prompt Title … Prompt Category** (AA–AG) | No | Formulas pull from **PromptLibrary** by Prompt ID in **Z** |
 
 No separate Suggested* columns — same pattern as Vendor/category in C–F.
 
@@ -45,7 +45,7 @@ Add your own rows at the bottom of **PromptLibrary** — never delete existing r
 ## Per product
 
 1. Paste **Product URL** in column A.
-2. Set **Prompt ID** (column R) if you want a non-default template.
+2. Set **Prompt ID** (column **Z**) if you want a non-default template.
 3. Leave **Prompt Title … Prompt Category** alone — they are formulas.
 
 Example row 2: URL + Prompt ID `mango-linen-qa90`.

@@ -163,7 +163,7 @@ def ensure_scrape_reread_node(data: dict) -> None:
 
 def patch_sticky_note(data: dict) -> None:
     headers = sheet_headers()
-    user_cols = "A URL | B Force browser | F Variant preset ID | Y Prompt ID"
+    user_cols = "A URL | B Force browser | F Variant preset ID | Z Prompt ID"
     formula_cols = ", ".join(sorted(FORMULA_COLUMNS))
     text = (
         "## Sheet columns (Master_Sheetv1)\n\n"

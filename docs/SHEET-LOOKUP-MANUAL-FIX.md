@@ -10,7 +10,7 @@ In Google Sheets you **cannot type over a formula** in the same cell — Delete 
 | Columns | What |
 |---------|------|
 | **C–F** | Vendor, Product category, Variant profile, Collection — **blank, you type here** |
-| **R** | **Prompt ID** — you type e.g. `mango-linen-qa90` (blank = `default`) |
+| **Z** | **Prompt ID** — you type e.g. `mango-linen-qa90` (blank = `default`) |
 | **S–Y** | Prompt Title … Prompt Category — **blank, optional override** |
 | **Last 11 columns** | Suggested Vendor … + Suggested Prompt* — **formulas only** (hide these) |
 
