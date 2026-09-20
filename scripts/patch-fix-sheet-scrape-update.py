@@ -7,10 +7,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOW = ROOT / "ShopifyProductAdd.V2.json"
 
-SPREADSHEET_ID = "1iV7qRLtQ0hLrDUd6MA8cJCLz36kliDB28C3Y1rvX8JQ"
-SHEET_GID = "2126173338"
-TRIGGER_URL = "={{ $('Google Sheets Trigger').first().json['Product URL'] }}"
-SKU_VALIDATE = "={{ $('Validate sheet row').first().json.validated_sku }}"
+import sys
+sys.path.insert(0, str(ROOT / "scripts"))
+from sheet_config import SCRAPE_WRITE_COLUMNS, SHEET_GID, SPREADSHEET_ID, SKU_VALIDATE, TRIGGER_URL
 
 BROWSER_DOMAINS = [
     "macys.com", "mango.com", "express.com", "nordstrom.com", "zara.com",
@@ -19,21 +18,7 @@ BROWSER_DOMAINS = [
     "abercrombie.com", "ralphlauren.com",
 ]
 
-SCRAPE_WRITE_VALUE = {
-    "SKU": SKU_VALIDATE,
-    "Product URL": TRIGGER_URL,
-    "Title": "={{ $json.Title }}",
-    "Description": "={{ $json.Description }}",
-    "Product image URL": "={{ $json['Product image URL'] }}",
-    "Competitor price": "={{ $json['Competitor price'] }}",
-    "Competitor currency": "={{ $json['Competitor currency'] }}",
-    "Sizes": "={{ $json.Sizes }}",
-    "Scraped variants": "={{ $json['Scraped variants'] }}",
-    "Tags": "={{ $json.Tags }}",
-    "Scrape Status": "={{ $json['Scrape Status'] }}",
-    "Source Product URL": "={{ $json['Source Product URL'] }}",
-    "Scrape method": "={{ $json['Scrape method'] }}",
-}
+SCRAPE_WRITE_VALUE = SCRAPE_WRITE_COLUMNS
 
 
 def schema_entry(col_id: str, *, match: bool = False, can_match: bool = False) -> dict:

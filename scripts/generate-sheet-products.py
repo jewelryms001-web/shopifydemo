@@ -8,7 +8,9 @@ OUT = ROOT / "sheet-products.csv"
 LOOKUP = "LookupTables"
 VARIANTS = "VariantLibrary"
 PROMPTS = "PromptLibrary"
+COLORS = "ColorPalette"
 ROWS = 50
+COLOR_SEL_COL = "T"  # Colors column = sell-colors picker (user or scrape)
 
 HEADER = [
     "Product URL",
@@ -99,6 +101,25 @@ def variant_field(r: int, lib_col: str) -> str:
     )
 
 
+def variant_field_inner(r: int, lib_col: str) -> str:
+    """Library lookup without leading = for nesting."""
+    key = resolved_preset(r)
+    return (
+        f'IFERROR(INDEX(FILTER({VARIANTS}!{lib_col}$2:{lib_col}$500,'
+        f'{VARIANTS}!$A$2:$A$500={key}),1),"")'
+    )
+
+
+def option_values_formula(r: int, option_index: int, lib_col: str) -> str:
+    """Option values: when option is Color, use sell-colors column (T) when set."""
+    name_col = {1: "G", 2: "I", 3: "K"}[option_index]
+    lib = variant_field_inner(r, lib_col)
+    return (
+        f'=IF($A{r}="","",IF(${name_col}{r}="Color",'
+        f'IF(${COLOR_SEL_COL}{r}<>"",${COLOR_SEL_COL}{r},{lib}),{lib}))'
+    )
+
+
 def _base_match(r: int, table_type: str, value_col: str) -> str:
     g = GENDER_FILTER.format(r=r, L=LOOKUP)
     return (
@@ -141,9 +162,11 @@ def sizes_display_formula(r: int) -> str:
     )
 
 
-def colors_display_formula(r: int) -> str:
+def colors_effective_formula(r: int) -> str:
+    """Read-only helper: shows effective color list (sell picker or library)."""
     return (
-        f'=IF($A{r}="","",IF($I{r}="Color",$J{r},IF($K{r}="Color",$L{r},IF($G{r}="Color",$H{r},""))))'
+        f'=IF($A{r}="","",IF(${COLOR_SEL_COL}{r}<>"",${COLOR_SEL_COL}{r},'
+        f'IF($I{r}="Color",$J{r},IF($K{r}="Color",$L{r},IF($G{r}="Color",$H{r},"")))))'
     )
 
 
@@ -159,14 +182,15 @@ def build_row(sheet_row: int, url: str = "", preset_id: str = "", prompt_id: str
     row[4] = priority_lookup(sheet_row, "product_type_map", "G")
     row[5] = preset_id
     row[6] = variant_field(sheet_row, "C")
-    row[7] = variant_field(sheet_row, "D")
+    row[7] = option_values_formula(sheet_row, 1, "D")
     row[8] = variant_field(sheet_row, "E")
-    row[9] = variant_field(sheet_row, "F")
+    row[9] = option_values_formula(sheet_row, 2, "F")
     row[10] = variant_field(sheet_row, "G")
-    row[11] = variant_field(sheet_row, "H")
+    row[11] = option_values_formula(sheet_row, 3, "H")
     row[12] = priority_lookup(sheet_row, "collection_map", "H")
     row[HEADER.index("Sizes")] = sizes_display_formula(sheet_row)
-    row[HEADER.index("Colors")] = colors_display_formula(sheet_row)
+    # Colors = sell-colors picker (user dropdown or scrape pre-fill). Empty = all library colors.
+    row[HEADER.index("Colors")] = ""
     row[HEADER.index("Lengths")] = lengths_display_formula(sheet_row)
     row[HEADER.index("Prompt ID")] = prompt_id
     for col_name, lib_col in PROMPT_COLS.items():

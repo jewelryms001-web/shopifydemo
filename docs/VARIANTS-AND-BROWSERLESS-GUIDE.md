@@ -51,7 +51,8 @@ The workflow builds **every combination** (cartesian product) — same as Shopif
 | **Product URL** | Yes |
 | **Variant preset ID** | Optional — e.g. `us-shirts`, `uk-jeans`. Leave blank = auto from profile |
 | **Option 1/2/3 name + values** | Formulas — edit **VariantLibrary** instead |
-| **Sizes / Colors / Lengths** | Display + scrape override (scrape can fill Sizes) |
+| **Colors** | **Sell colors** picker — comma-separated (e.g. `Black,Navy`). Empty = all preset colors. Set data validation from **ColorPalette** tab. Scrape can pre-fill. |
+| **Sizes / Lengths** | Display mirrors; scrape can fill Sizes |
 
 ### Custom combo (any Shopify options)
 
@@ -84,9 +85,27 @@ Or add a new row to **VariantLibrary** with your preset_id and import again.
 
 **Endpoint:** `https://production-sfo.browserless.io/unblock` (not `/content` — Lululemon/Mango return 500 on `/content`). n8n credential: HTTP Query Auth, param name `token`.
 
+## Scrape → lookup → variant fallback order
+
+1. **Website scrape** (HTTP, Browserless, or Shopify `.json`) fills Title, image, Sizes, Colors (sell picker), Scraped variants JSON.
+2. **Update sheet scraped** writes scrape columns only (never formula columns like Vendor/Options).
+3. **Re-read sheet after scrape** — LookupTables formulas set Vendor, category, Variant profile, Collection; VariantLibrary formulas set Option 1/2/3.
+4. **Build Shopify product** — scraped variants win; else Option columns (filtered by **Colors** sell picker); else single variant.
+
+## Sell colors dropdown (Google Sheets)
+
+1. Import `sheet-color-palette.csv` → tab **ColorPalette**
+2. On **Master_Sheetv1**, select **Colors** column → Data validation → Dropdown from range `ColorPalette!A2:A`
+3. Allow **Show dropdown in cell**; users can still type custom colors (comma-separated) e.g. `Black,Navy,Coral`
+4. Leave **Colors** empty to use all preset colors from VariantLibrary
+
+**Per-color product images** are not automated yet — one **Product image URL** per row today. Multi-image per color is a future phase.
+
 ## Re-import checklist
 
-1. `sheet-variant-library.csv` → **VariantLibrary** tab (new)
-2. `sheet-lookup-tables.csv` → **LookupTables** (variant rows removed)
-3. `sheet-products.csv` → **Master_Sheetv1**
-4. `ShopifyProductAdd.V2.json` → n8n
+1. `sheet-variant-library.csv` → **VariantLibrary** tab
+2. `sheet-color-palette.csv` → **ColorPalette** tab (dropdown source)
+3. `sheet-lookup-tables.csv` → **LookupTables**
+4. `sheet-products.csv` → **Master_Sheetv1** (gid `736825037`)
+5. `ShopifyProductAdd.V2.json` → n8n
+6. Run `python3 scripts/patch-sync-sheet-config.py` after workflow edits to keep sheet nodes consistent

@@ -53,7 +53,7 @@ Example row 2: URL + Prompt ID `mango-linen-qa90`.
 ## n8n
 
 - Spreadsheet ID in workflow JSON is enough.
-- Products tab gid (`2126173338`) stays the trigger tab.
+- Products tab gid (`736825037`) stays the trigger tab.
 - **PromptLibrary** is sheet-formula only — n8n does not need its gid.
 
 ## Why lookup columns (Vendor, Category) update in sheet but not in Shopify
