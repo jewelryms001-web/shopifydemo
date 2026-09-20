@@ -1,109 +1,180 @@
-# Shopify metafields & category setup (BEACON BEE)
+# Shopify setup — Metafields, metaobjects & Category (BEACON BEE)
 
-Your sheet row can show **PASS 90** and **LIVE_DRAFT** while Shopify still has an empty **Category** and **Disclosures** — usually because of a **metafield definition mismatch** or a **silent GraphQL error**.
+**Store:** `8kqexi-2j.myshopify.com`  
+**Updated for Shopify admin UI (2025–2026):** Settings menu item is now **Metafields and metaobjects** — there is **no** separate **Custom data** button anymore. Same feature, new name.
 
-## What the workflow writes
+---
 
-After REST product create, the workflow runs a GraphQL step (`Shopify GraphQL enrich`) that sets:
+## Quick map: what is automated vs one-time setup
 
-| Target | API | Sheet source |
-|--------|-----|--------------|
-| **Shopify taxonomy category** | `productSet` → `category` | **Product category** (keyword match) or **Shopify Category** (full GID) |
-| **Care / fit disclosures** | `metafieldsSet` | **Disclosures** column (from DisclosureLibrary formulas) |
+| Item | One-time in Shopify admin | Automated by n8n workflow |
+|------|---------------------------|---------------------------|
+| Metafield definition `custom.disclosures` | **Yes — create once** (steps below) | Writes care text from sheet **Disclosures** column |
+| `shopify.disclosure` (List of Disclosure) | Already on your store | **Not used** by workflow |
+| Product **Category** (Standard taxonomy) | No definition needed | **Yes** — GraphQL `productSet` after product create |
+| Category metafields (Fabric, Color, Neckline…) | Appear after category is set | **Not yet** — manual in product editor |
+| Product type / tags / title / description | — | Yes (REST create + AI) |
 
-### Category mapping (auto)
+Your sheet can show **PASS 90** and **LIVE_DRAFT** while Shopify Category and Disclosures look empty — usually because `custom.disclosures` was never created, or GraphQL enrich failed silently.
 
-`Men > Shirts > Linen` contains `shirt` → maps to:
+---
+
+## Part A — Create the Disclosures metafield (one-time, ~3 min)
+
+Shopify help (current): [Creating custom metafield definitions](https://help.shopify.com/en/manual/custom-data/metafields/metafield-definitions/creating-custom-metafield-definitions)
+
+### Exact clicks in your admin
+
+1. Open **Shopify admin** → bottom-left **Settings** (gear icon).
+2. Click **Metafields and metaobjects** (not “Custom data”).
+3. Under **Metafield definitions**, click **Products** (your store shows **6** — you are adding a 7th).
+4. Click **Add definition** (top right, black button).
+5. Fill in:
+   - **Name:** `Disclosures (workflow)` (any label you like)
+   - **Namespace and key:** click to edit → **Namespace** `custom`, **Key** `disclosures`  
+     Full identifier must be **`custom.disclosures`**
+   - **Type:** click **Select type** → search **Multi-line text** → select it
+   - **Description (optional):** `Care and fit notes from automation sheet`
+6. Optional toggles:
+   - **Filter on the product list** — ON if you want to filter products by this field
+   - **Storefront API access** — ON only if your theme needs it on the live site
+7. Click **Save**.
+
+### Do NOT confuse with your existing field
+
+You already have:
+
+| Field | Namespace.key | Type |
+|-------|---------------|------|
+| Pinned “Disclosures” | `shopify.disclosure` | List of Disclosure (metaobject) |
+| **Workflow needs** | `custom.disclosures` | Multi-line text |
+
+The workflow writes **plain care text** to `custom.disclosures`. The pinned `shopify.disclosure` will stay at **“Used in: 0 products”** until you manually link Disclosure metaobjects — that is expected.
+
+### Alternative path (from a product page)
+
+1. **Products** → open any product → scroll to **Metafields**
+2. Click **Add definition** → same fields as above (`custom` / `disclosures` / Multi-line text)
+
+---
+
+## Part B — Product Category (automated + how to verify)
+
+Shopify help: [Shopify's Standard Product Taxonomy](https://help.shopify.com/en/manual/products/details/product-category)
+
+### What “Category” means in Shopify
+
+- **Category** = Shopify **Standard Product Taxonomy** (e.g. Apparel → Clothing tops → **Shirts**)
+- **Not** the same as your sheet column **Product category** (`Men > Shirts > Linen` — that is your merchandising path)
+- **Not** legacy **Product type**
+
+### Where to look after a workflow run
+
+1. **Products** → open the draft (e.g. `mens-lightweight-linen-summer-shirt`)
+2. Right column → **Product organization** → **Category**
+3. You should see a taxonomy breadcrumb like **Shirts** (not blank / not only “Uncategorized”)
+
+**Give it a moment:** after n8n runs **Shopify GraphQL enrich**, refresh the product page (F5). Category is set in a **second API call** after REST create — it will not appear on the first save.
+
+### What the workflow does automatically
+
+For `Men > Shirts > Linen`, the keyword `shirt` maps to:
 
 `gid://shopify/TaxonomyCategory/aa-1-13-8` (Shirts)
 
-Override per row by pasting a full GID in **Shopify Category** (column AI).
+| Sheet column | Role |
+|--------------|------|
+| **Product category** | Auto keyword match (`shirt`, `jean`, `dress`, …) |
+| **Shopify Category** (column AI) | Optional override — paste full GID if auto-match is wrong |
 
-### Disclosures mapping
+GraphQL step in n8n: **Prepare Shopify GraphQL enrich** → **Shopify GraphQL enrich** → **Parse GraphQL enrich result**
 
-The workflow writes to:
+### If Category is still empty
 
-- **Namespace:** `custom`
-- **Key:** `disclosures`
-- **Type:** Multi-line text
+1. In n8n, open the execution → **Parse GraphQL enrich result**
+2. Check `graphql_errors` and `graphql_ok`
+3. On latest workflow, **QA Issues** on the sheet row may show `Shopify enrich: …`
 
-**Not** `shopify.disclosure`.
+Common fixes:
 
----
+| Error / symptom | Fix |
+|-----------------|-----|
+| Metafield definition not found | Complete **Part A** (`custom.disclosures`) — one failed metafield can block the combined mutation |
+| Access denied / scope | Re-authorize Shopify app with **write_products** |
+| HTTP node has no credential | **Shopify GraphQL enrich** node → connect **Shopify account** OAuth |
+| Wrong category | Paste correct GID in **Shopify Category** column |
 
-## Why your admin looks “empty”
+### Category metafields (Fabric, Color, Neckline, Target gender…)
 
-### 1. Disclosures — wrong metafield definition
-
-Your store has **Disclosures** defined as:
-
-- `shopify.disclosure`
-- Type: **List of Disclosure** (metaobject references)
-
-The workflow writes **plain text** to `custom.disclosures`. That is a **different field**. The pinned `shopify.disclosure` definition will stay at **“Used in: 0 products”** until you either link metaobject entries manually or change the workflow.
-
-**Fix (recommended — 2 minutes):**
-
-1. Shopify Admin → **Settings** → **Custom data** → **Products** → **Add definition**
-2. Name: `Disclosures (workflow)`
-3. Namespace and key: `custom.disclosures` (namespace `custom`, key `disclosures`)
-4. Type: **Multi-line text**
-5. Save
-
-Keep `shopify.disclosure` if you need Shopify’s regulatory metaobject format later; the automation uses `custom.disclosures`.
-
-### 2. Category — where to look in admin
-
-The workflow sets **Standard product taxonomy** (GraphQL `product.category`), **not**:
-
-- Legacy **Product type**
-- Your sheet column **Product category** (`Men > Shirts > Linen` — merchandising path only)
-
-In the product editor, open **Category** (taxonomy picker). After a successful enrich you should see something like **Shirts** under Apparel.
-
-If it is still blank, check the n8n execution for **Shopify GraphQL enrich** and **Parse GraphQL enrich result** (`graphql_errors`). Common causes:
-
-- Missing `write_products` scope on the Shopify app/credential
-- HTTP GraphQL node credential not connected (separate from the REST “Create a product” node)
-- Invalid taxonomy GID
-
-### 3. Category metafields (Fabric, Color, Neckline, …)
-
-Your screenshots show **metaobject definitions** added by Shopify (Fabric, Target gender, Color, etc.). These are **category-assigned attributes** that appear **after** you set the taxonomy category. The workflow does **not** fill them yet — only the taxonomy category and `custom.disclosures`.
+**Settings → Metafields and metaobjects → Metaobject definitions** lists Shopify-standard types (Fabric, Color, etc.). These are **category-assigned attributes**: they appear on the product **only after** taxonomy Category is set. The workflow does **not** fill them yet — set them manually in the product editor if needed for marketplaces.
 
 ---
 
-## Fix an existing product (e.g. mango linen shirt)
+## Part C — How automation works (end-to-end)
 
-1. Add `custom.disclosures` definition (above).
-2. In n8n, open the last run → **Parse GraphQL enrich result** → note `graphql_errors`.
-3. Re-run enrichment for that product:
-   - **Option A:** In Shopify admin, set **Category** manually and paste **Disclosures** text into `custom.disclosures`.
-   - **Option B:** Clear **Shopify Product URL** and **Status** on the sheet row, set **QA Status** to `FAIL`, re-trigger the workflow (creates a new draft — only if you want a fresh product).
+```
+Sheet row (Disclosures + Product category)
+    ↓
+REST: Create a product (title, variants, images — no taxonomy category)
+    ↓
+GraphQL: productSet → Category GID
+GraphQL: metafieldsSet → custom.disclosures = Disclosures column text
+    ↓
+Upload image, update sheet → LIVE_DRAFT
+    ↓
+QA Issues shows "Category set: gid://…" or "Shopify enrich: error message"
+```
 
-After importing the latest workflow, failed GraphQL enrich is appended to **QA Issues** on **LIVE_DRAFT** rows.
+### Sheet columns that drive this
+
+| Column | Example | Used for |
+|--------|---------|----------|
+| **Product category** | `Men > Shirts > Linen` | Category keyword match |
+| **Disclosure preset ID** | `uk-shirts` | Lookup in DisclosureLibrary |
+| **Disclosures** | `Care: Machine wash at 30°C…` | `custom.disclosures` metafield |
+| **Shopify Category** | (empty or GID) | Override taxonomy |
+
+Disclosure text comes from **DisclosureLibrary** tab formulas — edit the library CSV, not every product row.
 
 ---
 
-## Checklist
+## Part D — Fix your existing Mango linen product
 
-| Step | Action |
-|------|--------|
-| 1 | Create product metafield `custom.disclosures` (Multi-line text) |
-| 2 | Import latest `ShopifyProductAdd.V2.json` from repo |
-| 3 | Confirm n8n **Shopify GraphQL enrich** uses **Shopify account** OAuth credential |
-| 4 | Re-import `sheet-products.csv` if Disclosure formulas show `#ERROR!` |
-| 5 | Run one test row; check **QA Issues** for `Shopify enrich:` messages |
-| 6 | In Shopify product, verify **Category** (taxonomy) and **custom.disclosures** |
+1. Complete **Part A** (`custom.disclosures` definition).
+2. Re-import latest `ShopifyProductAdd.V2.json` from repo (includes GraphQL error → **QA Issues**).
+3. Choose one:
+
+**Option A — Manual (fast, no new product)**  
+- Open product in admin → set **Category** → Shirts  
+- **Metafields** → `custom.disclosures` → paste text from sheet **Disclosures** column  
+
+**Option B — Re-run workflow**  
+- Clear **Shopify Product URL** and **Status** on the sheet row  
+- Set **QA Status** to `FAIL`  
+- Re-trigger workflow (creates a **new** draft product)
+
+---
+
+## Checklist before next test row
+
+- [ ] **Settings → Metafields and metaobjects → Products →** definition `custom.disclosures` exists (Multi-line text)
+- [ ] n8n workflow imported from repo (`ShopifyProductAdd.V2.json`)
+- [ ] **Shopify GraphQL enrich** node has **Shopify account** credential
+- [ ] **DisclosureLibrary** tab imported (`sheet-disclosure-library.csv`)
+- [ ] Run one row → check **QA Issues** for `Shopify enrich:` or `Category set:`
+- [ ] Open product → **Product organization → Category** + **Metafields → custom.disclosures**
 
 ---
 
 ## Optional: use `shopify.disclosure` instead
 
-That type expects a **JSON array of Disclosure metaobject GIDs**, not care text. You would need to:
+That field expects a **JSON array of Disclosure metaobject GIDs**, not care text. You would need to create Disclosure metaobject entries per block and change `scripts/n8n-shopify-organization.js`. For UK fashion care notes, **`custom.disclosures`** is the right fit.
 
-1. Create **Disclosure** metaobject entries per care block
-2. Change `scripts/n8n-shopify-organization.js` `METAFIELD_DEFS.disclosures` to `shopify` / `disclosure` / `list.metaobject_reference`
-3. Resolve or create metaobject GIDs before `metafieldsSet`
+---
 
-For UK fashion care notes, `custom.disclosures` multi-line text is simpler and matches the sheet **Disclosures** column.
+## Official Shopify links
+
+- [Metafields and metaobjects (manual)](https://help.shopify.com/en/manual/custom-data)
+- [Creating custom metafield definitions](https://help.shopify.com/en/manual/custom-data/metafields/metafield-definitions/creating-custom-metafield-definitions)
+- [Standard Product Taxonomy / Category](https://help.shopify.com/en/manual/products/details/product-category)
+- [productSet GraphQL](https://shopify.dev/docs/api/admin-graphql/latest/mutations/productSet) (what n8n uses for Category)

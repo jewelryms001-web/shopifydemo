@@ -105,7 +105,7 @@ Or add a new row to **VariantLibrary** with your preset_id and import again.
 
 Import `sheet-disclosure-library.csv` → tab **DisclosureLibrary**. This CSV is the **lookup table** (preset_id, match_profile, keyword, priority, disclosure_text) — it does not change per product. Product rows auto-fill from it via formulas on **Master_Sheetv1**.
 
-**Shopify:** create product metafield `custom.disclosures` (Multi-line text). The pinned `shopify.disclosure` (List of Disclosure) is a different field — see [SHOPIFY-METAFIELDS-SETUP.md](./SHOPIFY-METAFIELDS-SETUP.md).
+**Shopify:** Settings → **Metafields and metaobjects** → Products → add `custom.disclosures` (Multi-line text). Not the pinned `shopify.disclosure` — see [SHOPIFY-METAFIELDS-SETUP.md](./SHOPIFY-METAFIELDS-SETUP.md).
 
 Example row: `uk-shirts` + `clothing_alpha` + keyword `shirt` → when a product URL/title contains “shirt”, column **Disclosure preset ID** shows `uk-shirts` and **Disclosures** pulls the care text from column E.
 

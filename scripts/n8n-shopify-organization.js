@@ -38,7 +38,7 @@ ORG.TAXONOMY_GIDS = {
   accessory: 'gid://shopify/TaxonomyCategory/aa-1-1',
 };
 
-// Match your Shopify admin metafield definition (Settings → Custom data → Products).
+// Match your Shopify admin metafield definition (Settings → Metafields and metaobjects → Products).
 ORG.METAFIELD_DEFS = {
   disclosures: {
     namespace: 'custom',
