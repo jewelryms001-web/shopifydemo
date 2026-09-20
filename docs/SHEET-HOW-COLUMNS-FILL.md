@@ -5,7 +5,7 @@
 | Column | You type |
 |--------|----------|
 | **A** Product URL | ✅ Paste URL |
-| **R** Prompt ID | Optional — e.g. `mango-linen-qa90` (blank = `default`) |
+| **Z** Prompt ID | Optional — e.g. `mango-linen-qa90` (blank = `default`) |
 
 No **Suggested*** columns. Formulas live in the real columns.
 
@@ -28,11 +28,11 @@ After n8n scrapes Title (G) and Description (H), C–F recalculate with better m
 
 ## AI prompts (columns S–Y)
 
-Formulas read **PromptLibrary** using **Prompt ID** (column R):
+Formulas read **PromptLibrary** using **Prompt ID** (column Z):
 
 | Column | Source |
 |--------|--------|
-| **S–Y** Prompt Title … Prompt Category | PromptLibrary row matching Prompt ID |
+| **AA–AG** Prompt Title … Prompt Category | PromptLibrary row matching Prompt ID |
 
 Leave **Prompt ID** blank → library uses `default` prompts.
 

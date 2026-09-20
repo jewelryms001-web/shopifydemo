@@ -41,6 +41,29 @@ def main() -> int:
         if col not in headers:
             errors.append(f"sheet missing formula column: {col}")
 
+    prompt_id_idx = headers.index("Prompt ID")
+    inv_idx = headers.index("Inventory quantity")
+
+    def col_letter(i: int) -> str:
+        n = i + 1
+        s = ""
+        while n:
+            n, r = divmod(n - 1, 26)
+            s = chr(65 + r) + s
+        return s
+
+    prompt_col = col_letter(prompt_id_idx)
+    inv_col = col_letter(inv_idx)
+    with SHEET_CSV.open(encoding="utf-8") as f:
+        reader = csv.reader(f)
+        next(reader)
+        row = next(reader)
+        title_formula = row[headers.index("Prompt Title")]
+        if f"${inv_col}" in title_formula and f"${prompt_col}" not in title_formula:
+            errors.append(
+                f"Prompt Title formula uses ${inv_col} (inventory) not ${prompt_col} (Prompt ID)"
+            )
+
     data = json.loads(WORKFLOW.read_text())
     text = json.dumps(data)
 

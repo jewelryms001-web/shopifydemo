@@ -78,8 +78,18 @@ PROMPT_COLS = {
     "Prompt Category": "I",
 }
 
-# Product sheet columns (1-based): E=profile, F=preset ID, G-L=options, Y=prompt ID
-PROMPT_ID_COL = "Y"
+def _col_letter(index_1based: int) -> str:
+    """Convert 1-based column index to Excel letter (A, Z, AA, …)."""
+    n = index_1based
+    letters = ""
+    while n:
+        n, rem = divmod(n - 1, 26)
+        letters = chr(65 + rem) + letters
+    return letters
+
+
+# Derived from HEADER — do not hardcode (Prompt ID moved when scrape columns were added).
+PROMPT_ID_COL = _col_letter(HEADER.index("Prompt ID") + 1)
 
 GENDER_FILTER = (
     'IF(REGEXMATCH(LOWER($A{r}),"/men/|/hombre/"),{L}!$E$2:$E$500="men",'
@@ -247,6 +257,31 @@ def _assert_balanced_formulas(rows: list[list[str]]) -> None:
                 )
 
 
+def _assert_prompt_id_column(rows: list[list[str]]) -> None:
+    """Prompt formulas must read Prompt ID column, not Inventory quantity (Y)."""
+    inv_col = _col_letter(HEADER.index("Inventory quantity") + 1)
+    prompt_cols = [
+        "Prompt Title",
+        "Prompt Description",
+        "Prompt Tags",
+        "Prompt SEO title",
+        "Prompt SEO description",
+        "Prompt Image alt",
+        "Prompt Category",
+    ]
+    wrong = f"${inv_col}"
+    right = f"${PROMPT_ID_COL}"
+    if PROMPT_ID_COL == inv_col:
+        raise ValueError("Prompt ID and Inventory quantity share the same column letter")
+    for i, row in enumerate(rows[1:], start=2):
+        for col in prompt_cols:
+            formula = row[HEADER.index(col)]
+            if wrong in formula and right not in formula:
+                raise ValueError(
+                    f"Row {i} {col}: formula uses {wrong} (inventory) instead of {right} (Prompt ID)"
+                )
+
+
 def main():
     rows = [HEADER]
     mango = "https://shop.mango.com/us/en/p/men/shirts/linen/regular-fit-100-linen-shirt/37031400/51/00"
@@ -255,6 +290,7 @@ def main():
         rows.append(build_row(i))
 
     _assert_balanced_formulas(rows)
+    _assert_prompt_id_column(rows)
 
     with OUT.open("w", newline="", encoding="utf-8") as f:
         csv.writer(f).writerows(rows)
