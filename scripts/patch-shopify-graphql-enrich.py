@@ -86,16 +86,6 @@ def main():
         "id": str(uuid4()),
         "name": "Route GraphQL enrich",
     }
-    ROUTE_JS = (
-        "const item = $input.first().json;\n"
-        "const shouldSkip = item.skip === true\n"
-        "  || String(item.skip).toLowerCase() === 'true'\n"
-        "  || !item.body?.query;\n"
-        "if (shouldSkip) {\n"
-        "  return [[], [{ json: { ...item, graphql_skipped: true } }]];\n"
-        "}\n"
-        "return [[{ json: item }], []];\n"
-    )
     gql_node = {
         "parameters": {
             "method": "POST",
@@ -126,24 +116,25 @@ def main():
 
     replace = {
         "Prepare Shopify GraphQL enrich", "Needs GraphQL enrich?",
-        "Shopify GraphQL enrich", "Parse GraphQL enrich result",
+        "Route GraphQL enrich", "Shopify GraphQL enrich", "Parse GraphQL enrich result",
     }
     data["nodes"] = [n for n in data["nodes"] if n.get("name") not in replace]
-    data["nodes"].extend([prepare_node, if_node, gql_node, parse_node])
+    data["nodes"].extend([prepare_node, route_node, gql_node, parse_node])
 
     conn = data["connections"]
     conn["Create a product"] = {
         "main": [[{"node": "Prepare Shopify GraphQL enrich", "type": "main", "index": 0}]]
     }
     conn["Prepare Shopify GraphQL enrich"] = {
-        "main": [[{"node": "Needs GraphQL enrich?", "type": "main", "index": 0}]]
+        "main": [[{"node": "Route GraphQL enrich", "type": "main", "index": 0}]]
     }
-    conn["Needs GraphQL enrich?"] = {
+    conn["Route GraphQL enrich"] = {
         "main": [
             [{"node": "Shopify GraphQL enrich", "type": "main", "index": 0}],
             [{"node": "Prepare variant stock updates", "type": "main", "index": 0}],
         ]
     }
+    conn.pop("Needs GraphQL enrich?", None)
     conn["Shopify GraphQL enrich"] = {
         "main": [[{"node": "Parse GraphQL enrich result", "type": "main", "index": 0}]]
     }

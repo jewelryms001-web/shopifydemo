@@ -108,7 +108,22 @@ Common fixes:
 
 ### Category metafields (Fabric, Color, Neckline, Target gender…)
 
-**Settings → Metafields and metaobjects → Metaobject definitions** lists Shopify-standard types (Fabric, Color, etc.). These are **category-assigned attributes**: they appear on the product **only after** taxonomy Category is set. The workflow does **not** fill them yet — set them manually in the product editor if needed for marketplaces.
+After Category is set, Shopify shows **Category metafields**. Each value is a **metaobject reference** (not plain text).
+
+| Field | Automated? |
+|-------|------------|
+| Category taxonomy | **Yes** |
+| `custom.disclosures` | **Yes** |
+| Color, Fabric, Neckline, Target gender | **No** — manual in admin for now |
+
+### Disclosures on the live product page
+
+Admin shows **Disclosures (workflow)** filled, but the storefront will not display it until:
+
+1. **Metafields and metaobjects → Products → Disclosures (workflow)** → **Storefront API access** ON
+2. Theme product template includes `product.metafields.custom.disclosures` (Liquid block)
+
+The empty **Disclosures** row (`shopify.disclosure`) is a different field — ignore unless you build metaobject links.
 
 ---
 
@@ -140,20 +155,20 @@ Disclosure text comes from **DisclosureLibrary** tab formulas — edit the libra
 
 ---
 
-## Part D — Fix your existing Mango linen product
+## Part D — Fix wrong category (T-Shirts → Shirts)
 
-1. Complete **Part A** (`custom.disclosures` definition).
-2. Re-import latest `ShopifyProductAdd.V2.json` from repo (includes GraphQL error → **QA Issues**).
-3. Choose one:
+**Quick fix — sheet + GraphQL only:**  
+Paste in **Shopify Category** (column AI): `gid://shopify/TaxonomyCategory/aa-1-13-8`  
+Re-run **Shopify GraphQL enrich** only.
 
-**Option A — Manual (fast, no new product)**  
-- Open product in admin → set **Category** → Shirts  
-- **Metafields** → `custom.disclosures` → paste text from sheet **Disclosures** column  
+**Or in admin:** Product → **Category** → **Shirts in Clothing Tops** → Save.
 
-**Option B — Re-run workflow**  
-- Clear **Shopify Product URL** and **Status** on the sheet row  
-- Set **QA Status** to `FAIL`  
-- Re-trigger workflow (creates a **new** draft product)
+## Part E — Fix your existing Mango linen product
+
+1. `custom.disclosures` definition (Part A) — done ✓
+2. Re-import latest `ShopifyProductAdd.V2.json` (taxonomy + Route GraphQL enrich)
+3. Fix category to Shirts (Part D) if it shows T-Shirts
+4. Turn **Storefront API access** ON for disclosures if you need care text on the live product page
 
 ---
 
