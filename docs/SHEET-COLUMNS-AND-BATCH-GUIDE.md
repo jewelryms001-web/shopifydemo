@@ -189,7 +189,7 @@ Create a product (draft, no image yet)
 | 2 | Clear **QA Status** and **AI Score** (empty cells) |
 | 3 | Optionally edit **Description** if QA failed quality |
 | 4 | Change **Price** slightly (e.g. `29.99` → `30.00`) — this triggers the workflow |
-| 5 | Workflow runs again from the start (Photoroom → AI → QA) |
+| 5 | Workflow re-runs AI + QA. **Photoroom is skipped** if **Generated Image URL** (ImgBB) is already filled — saves Photoroom credits |
 
 You do **not** pick a step in n8n — changing **Price** re-runs the **whole** workflow for that row.
 
