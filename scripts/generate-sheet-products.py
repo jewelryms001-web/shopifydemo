@@ -8,6 +8,7 @@ OUT = ROOT / "sheet-products.csv"
 LOOKUP = "LookupTables"
 VARIANTS = "VariantLibrary"
 PROMPTS = "PromptLibrary"
+DISCLOSURES = "DisclosureLibrary"
 COLORS = "ColorPalette"
 ROWS = 50
 COLOR_SEL_COL = "T"  # Colors column = sell-colors picker (user or scrape)
@@ -46,6 +47,9 @@ HEADER = [
     "Prompt SEO description",
     "Prompt Image alt",
     "Prompt Category",
+    "Disclosure preset ID",
+    "Shopify Category",
+    "Disclosures",
     "Status",
     "Tags",
     "SEO title",
@@ -174,6 +178,34 @@ def lengths_display_formula(r: int) -> str:
     return f'=IF($A{r}="","",IF($I{r}="Length",$J{r},IF($K{r}="Length",$L{r},"")))'
 
 
+def disclosure_formula(r: int) -> str:
+    """Keyword → profile → uk-general. Override via Disclosure preset ID (AG)."""
+    search = f'LOWER($D{r}&" "&$N{r}&" "&$O{r})'
+    by_preset = (
+        f'IFERROR(INDEX(FILTER({DISCLOSURES}!$E$2:$E$500,'
+        f'{DISCLOSURES}!$A$2:$A$500=$AG{r}),1),"")'
+    )
+    by_keyword = (
+        f'IFERROR(INDEX(SORT(FILTER({{'
+        f'{DISCLOSURES}!$E$2:$E$500,{DISCLOSURES}!$D$2:$D$500}},'
+        f'({DISCLOSURES}!$C$2:$C$500<>"")*'
+        f'ISNUMBER(SEARCH({DISCLOSURES}!$C$2:$C$500,{search})),'
+        f'1,TRUE),1,1),"")'
+    )
+    by_profile = (
+        f'IFERROR(INDEX(FILTER({DISCLOSURES}!$E$2:$E$500,'
+        f'{DISCLOSURES}!$B$2:$B$500=$E{r}),1),"")'
+    )
+    general = (
+        f'IFERROR(INDEX(FILTER({DISCLOSURES}!$E$2:$E$500,'
+        f'{DISCLOSURES}!$A$2:$A$500="uk-general"),1),"")'
+    )
+    return (
+        f'=IF($A{r}="","",IF($AG{r}<>"",{by_preset},'
+        f'IF({by_keyword}<>"",{by_keyword},IF({by_profile}<>"",{by_profile},{general}))))'
+    )
+
+
 def build_row(sheet_row: int, url: str = "", preset_id: str = "", prompt_id: str = "") -> list:
     row = [""] * len(HEADER)
     row[0] = url
@@ -195,6 +227,7 @@ def build_row(sheet_row: int, url: str = "", preset_id: str = "", prompt_id: str
     row[HEADER.index("Prompt ID")] = prompt_id
     for col_name, lib_col in PROMPT_COLS.items():
         row[HEADER.index(col_name)] = prompt_formula(sheet_row, lib_col)
+    row[HEADER.index("Disclosures")] = disclosure_formula(sheet_row)
     return row
 
 

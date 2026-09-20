@@ -1,10 +1,10 @@
 /**
- * Phase 3: Shopify product organization — taxonomy category + collections.
+ * Phase 3: Shopify product organization — taxonomy category, collections, metafields.
  */
 
 const ORG = {};
 
-// Override via sheet column "Shopify Category" (full GID). Auto-map is best-effort.
+// Override via sheet column "Shopify Category" (full TaxonomyCategory GID).
 ORG.TAXONOMY_GIDS = {
   shirt: 'gid://shopify/TaxonomyCategory/aa-1-13-8',
   shirts: 'gid://shopify/TaxonomyCategory/aa-1-13-8',
@@ -16,13 +16,35 @@ ORG.TAXONOMY_GIDS = {
   jeans: 'gid://shopify/TaxonomyCategory/aa-1-13-4',
   trouser: 'gid://shopify/TaxonomyCategory/aa-1-13-11',
   pant: 'gid://shopify/TaxonomyCategory/aa-1-13-11',
+  pants: 'gid://shopify/TaxonomyCategory/aa-1-13-11',
   jacket: 'gid://shopify/TaxonomyCategory/aa-1-13-3',
+  jackets: 'gid://shopify/TaxonomyCategory/aa-1-13-3',
   coat: 'gid://shopify/TaxonomyCategory/aa-1-13-2',
+  coats: 'gid://shopify/TaxonomyCategory/aa-1-13-2',
+  hoodie: 'gid://shopify/TaxonomyCategory/aa-1-13-3',
+  hoodies: 'gid://shopify/TaxonomyCategory/aa-1-13-3',
+  sweatshirt: 'gid://shopify/TaxonomyCategory/aa-1-13-3',
+  sweatshirts: 'gid://shopify/TaxonomyCategory/aa-1-13-3',
+  bomber: 'gid://shopify/TaxonomyCategory/aa-1-13-3',
+  outerwear: 'gid://shopify/TaxonomyCategory/aa-1-13-3',
+  puff: 'gid://shopify/TaxonomyCategory/aa-1-13-3',
   shoe: 'gid://shopify/TaxonomyCategory/aa-1-13-9',
   shoes: 'gid://shopify/TaxonomyCategory/aa-1-13-9',
   sneaker: 'gid://shopify/TaxonomyCategory/aa-1-13-9',
+  sneakers: 'gid://shopify/TaxonomyCategory/aa-1-13-9',
+  boot: 'gid://shopify/TaxonomyCategory/aa-1-13-9',
   bag: 'gid://shopify/TaxonomyCategory/aa-1-5-3',
+  bags: 'gid://shopify/TaxonomyCategory/aa-1-5-3',
   accessory: 'gid://shopify/TaxonomyCategory/aa-1-1',
+};
+
+// Match your Shopify admin metafield definition (Settings → Custom data → Products).
+ORG.METAFIELD_DEFS = {
+  disclosures: {
+    namespace: 'custom',
+    key: 'disclosures',
+    type: 'multi_line_text_field',
+  },
 };
 
 ORG.slugify = function slugify(text) {
@@ -32,6 +54,13 @@ ORG.slugify = function slugify(text) {
     .replace(/^-+|-+$/g, '');
 };
 
+ORG.productGid = function productGid(restId) {
+  const id = String(restId || '').trim();
+  if (!id) return '';
+  if (id.startsWith('gid://')) return id;
+  return `gid://shopify/Product/${id}`;
+};
+
 ORG.resolveTaxonomyGid = function resolveTaxonomyGid(row, listing) {
   const explicit = String(row['Shopify Category'] || row.shopify_category_gid || '').trim();
   if (explicit.startsWith('gid://shopify/TaxonomyCategory/')) return explicit;
@@ -39,14 +68,20 @@ ORG.resolveTaxonomyGid = function resolveTaxonomyGid(row, listing) {
   const hay = [
     row['Product category'],
     row.validated_category,
+    row['Prompt Category'],
     listing?.collection,
     listing?.tags,
   ].join(' ').toLowerCase();
 
-  for (const [key, gid] of Object.entries(ORG.TAXONOMY_GIDS)) {
+  const ordered = Object.entries(ORG.TAXONOMY_GIDS).sort((a, b) => b[0].length - a[0].length);
+  for (const [key, gid] of ordered) {
     if (hay.includes(key)) return gid;
   }
   return '';
+};
+
+ORG.resolveDisclosures = function resolveDisclosures(row) {
+  return String(row.Disclosures || row.disclosures || '').trim();
 };
 
 ORG.resolveCollectionHandle = function resolveCollectionHandle(row, listing) {
@@ -63,10 +98,8 @@ ORG.resolveCollectionHandle = function resolveCollectionHandle(row, listing) {
   return ORG.slugify(parts[0] || path);
 };
 
+/** REST create ignores category — use GraphQL after create instead. */
 ORG.enrichProduct = function enrichProduct(product, row, listing) {
-  const categoryGid = ORG.resolveTaxonomyGid(row, listing);
-  if (categoryGid) product.category = categoryGid;
-
   const collectionHandle = ORG.resolveCollectionHandle(row, listing);
   if (collectionHandle) {
     const tag = `collection:${collectionHandle}`;
@@ -75,8 +108,66 @@ ORG.enrichProduct = function enrichProduct(product, row, listing) {
   }
 
   return {
+    category_gid: ORG.resolveTaxonomyGid(row, listing),
+    collection_handle: collectionHandle,
+    disclosures: ORG.resolveDisclosures(row),
+  };
+};
+
+/**
+ * Build GraphQL request for taxonomy category + Disclosures metafield (post REST create).
+ */
+ORG.buildGraphqlEnrichment = function buildGraphqlEnrichment(row, productRestId, listing) {
+  const productGid = ORG.productGid(productRestId);
+  const categoryGid = ORG.resolveTaxonomyGid(row, listing);
+  const disclosures = ORG.resolveDisclosures(row);
+
+  const parts = [];
+  const variables = {};
+
+  if (categoryGid) {
+    parts.push(`
+      setCategory: productSet(input: $categoryInput) {
+        product { id category { id fullName } }
+        userErrors { field message }
+      }
+    `);
+    variables.categoryInput = { id: productGid, category: categoryGid };
+  }
+
+  if (disclosures) {
+    const def = ORG.METAFIELD_DEFS.disclosures;
+    parts.push(`
+      setDisclosures: metafieldsSet(metafields: $metafields) {
+        metafields { id namespace key }
+        userErrors { field message }
+      }
+    `);
+    variables.metafields = [{
+      ownerId: productGid,
+      namespace: def.namespace,
+      key: def.key,
+      type: def.type,
+      value: disclosures,
+    }];
+  }
+
+  if (parts.length === 0) {
+    return { skip: true, category_gid: '', disclosures: '' };
+  }
+
+  const varDecl = [];
+  if (categoryGid) varDecl.push('$categoryInput: ProductSetInput!');
+  if (disclosures) varDecl.push('$metafields: [MetafieldsSetInput!]!');
+
+  const query = `mutation enrichProduct(${varDecl.join(', ')}) { ${parts.join('\n')} }`;
+
+  return {
+    skip: false,
     category_gid: categoryGid,
-    collection_handle: ORG.resolveCollectionHandle(row, listing),
+    disclosures,
+    product_gid: productGid,
+    body: { query, variables },
   };
 };
 
