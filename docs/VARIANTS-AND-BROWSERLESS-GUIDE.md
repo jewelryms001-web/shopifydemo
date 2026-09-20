@@ -107,10 +107,15 @@ Import `sheet-disclosure-library.csv` → tab **DisclosureLibrary**.
 
 | Column on product sheet | Behaviour |
 |-------------------------|-----------|
-| **Disclosures** | Formula — auto-picks care/fit text by URL/title keywords (shirt, jean, shoe, hoodie…) |
-| **Disclosure preset ID** | Optional override e.g. `uk-outerwear` |
+| **Disclosure preset ID** | Formula — auto shows e.g. `uk-shirts`, `uk-jeans`, `uk-shoes` (type to override) |
+| **Disclosures** | Formula — pulls text from **DisclosureLibrary** using preset id in AH |
+| **Shopify Category** | Leave blank — workflow sets taxonomy via GraphQL from **Product category**. Optional GID override only. |
 
-Edit disclosure text in **DisclosureLibrary** — not on every product row. To override one product, delete the formula in **Disclosures** and type custom text.
+**Collection** (column M) is separate — it maps to your Shopify collection handle and already works. You do not need **Shopify Category** filled on the sheet.
+
+Import **DisclosureLibrary** tab first — without it formulas show blank (not `#ERROR!`).
+
+Edit disclosure text in **DisclosureLibrary** — not on every product row. To override one product, type in **Disclosures** or **Disclosure preset ID**.
 
 ## Re-import checklist
 

@@ -178,31 +178,35 @@ def lengths_display_formula(r: int) -> str:
     return f'=IF($A{r}="","",IF($I{r}="Length",$J{r},IF($K{r}="Length",$L{r},"")))'
 
 
-def disclosure_formula(r: int) -> str:
-    """Keyword → profile → uk-general. Override via Disclosure preset ID (AG)."""
+def _disclosure_preset_id_expr(r: int) -> str:
+    """Expression (no leading =) for matched preset_id — column AH."""
     search = f'LOWER($D{r}&" "&$N{r}&" "&$O{r})'
-    by_preset = (
-        f'IFERROR(INDEX(FILTER({DISCLOSURES}!$E$2:$E$500,'
-        f'{DISCLOSURES}!$A$2:$A$500=$AG{r}),1),"")'
-    )
     by_keyword = (
         f'IFERROR(INDEX(SORT(FILTER({{'
-        f'{DISCLOSURES}!$E$2:$E$500,{DISCLOSURES}!$D$2:$D$500}},'
+        f'{DISCLOSURES}!$A$2:$A$500,{DISCLOSURES}!$D$2:$D$500}},'
         f'({DISCLOSURES}!$C$2:$C$500<>"")*'
         f'ISNUMBER(SEARCH({DISCLOSURES}!$C$2:$C$500,{search})),'
-        f'1,TRUE),1,1),"")'
+        f'2,TRUE),1,1),"")'
     )
     by_profile = (
-        f'IFERROR(INDEX(FILTER({DISCLOSURES}!$E$2:$E$500,'
+        f'IFERROR(INDEX(FILTER({DISCLOSURES}!$A$2:$A$500,'
         f'{DISCLOSURES}!$B$2:$B$500=$E{r}),1),"")'
     )
-    general = (
-        f'IFERROR(INDEX(FILTER({DISCLOSURES}!$E$2:$E$500,'
-        f'{DISCLOSURES}!$A$2:$A$500="uk-general"),1),"")'
-    )
+    return f'IF({by_keyword}<>"",{by_keyword},IF({by_profile}<>"",{by_profile},"uk-general"))'
+
+
+def disclosure_preset_id_formula(r: int) -> str:
+    """AH — auto preset id (shirt/jean/shoe). Type here to override."""
+    inner = _disclosure_preset_id_expr(r)
+    return f'=IF($A{r}="","",IFERROR({inner},""))'
+
+
+def disclosure_formula(r: int) -> str:
+    """AJ — disclosure text from DisclosureLibrary via preset id in AH."""
+    inner = _disclosure_preset_id_expr(r)
     return (
-        f'=IF($A{r}="","",IF($AG{r}<>"",{by_preset},'
-        f'IF({by_keyword}<>"",{by_keyword},IF({by_profile}<>"",{by_profile},{general}))))'
+        f'=IF($A{r}="","",IFERROR(INDEX(FILTER({DISCLOSURES}!$E$2:$E$500,'
+        f'{DISCLOSURES}!$A$2:$A$500=IF($AH{r}<>"",$AH{r},{inner})),1),""))'
     )
 
 
@@ -227,6 +231,7 @@ def build_row(sheet_row: int, url: str = "", preset_id: str = "", prompt_id: str
     row[HEADER.index("Prompt ID")] = prompt_id
     for col_name, lib_col in PROMPT_COLS.items():
         row[HEADER.index(col_name)] = prompt_formula(sheet_row, lib_col)
+    row[HEADER.index("Disclosure preset ID")] = disclosure_preset_id_formula(sheet_row)
     row[HEADER.index("Disclosures")] = disclosure_formula(sheet_row)
     return row
 
