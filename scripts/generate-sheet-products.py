@@ -66,6 +66,7 @@ HEADER = [
     "Generated Image URL",
     "Shopify Image URL",
     "Shopify Product URL",
+    "Batch run",
 ]
 
 PROMPT_COLS = {
