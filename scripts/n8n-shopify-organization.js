@@ -50,11 +50,16 @@ ORG.TAXONOMY_RULES = [
   { test: (h) => /\bsweatshirts?\b/.test(h), gid: OUTERWEAR, label: 'Sweatshirts' },
   { test: (h) => /\b(hoodies?|bombers?|puffers?|outerwear)\b/.test(h), gid: OUTERWEAR, label: 'Outerwear' },
   { test: (h) => /\b(jackets?|coats?)\b/.test(h), gid: OUTERWEAR, label: 'Jackets' },
-  { test: (h) => /\blinen\b/.test(h) && /\bshirts?\b/.test(h), gid: SHIRTS, label: 'Shirts (linen)' },
-  { test: (h) => /\bshirts?\b/.test(h) && !/\bt-/.test(h), gid: SHIRTS, label: 'Shirts' },
+  // Dresses before generic "shirt" — Prompt Category can wrongly say "shirts" on dress rows.
+  { test: (h) => /\b(maxi\s+dresses?|dresses?|gowns?)\b/.test(h), gid: ORG.TAXONOMY_GIDS.dress, label: 'Dresses' },
+  { test: (h) => /\blinen\b/.test(h) && /\bshirts?\b/.test(h) && !/\b(dresses?|gowns?|maxi)\b/.test(h), gid: SHIRTS, label: 'Shirts (linen)' },
+  {
+    test: (h) => /\bshirts?\b/.test(h) && !/\bt-/.test(h) && !/\b(dresses?|gowns?|maxi)\b/.test(h),
+    gid: SHIRTS,
+    label: 'Shirts',
+  },
   { test: (h) => /\b(jeans?|denim)\b/.test(h), gid: ORG.TAXONOMY_GIDS.jeans, label: 'Jeans' },
   { test: (h) => /\b(trousers?|pants?|chinos?)\b/.test(h), gid: ORG.TAXONOMY_GIDS.trouser, label: 'Trousers' },
-  { test: (h) => /\b(dresses?|gowns?)\b/.test(h), gid: ORG.TAXONOMY_GIDS.dress, label: 'Dresses' },
   { test: (h) => /\b(shoes?|sneakers?|boots?|trainers?|footwear)\b/.test(h), gid: ORG.TAXONOMY_GIDS.shoes, label: 'Shoes' },
   { test: (h) => /\b(bags?|handbags?|totes?)\b/.test(h), gid: ORG.TAXONOMY_GIDS.bags, label: 'Bags' },
 ];

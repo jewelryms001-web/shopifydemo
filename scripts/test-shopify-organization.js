@@ -43,4 +43,17 @@ assert(ORG.resolveTaxonomyGid(teeRow, {}).endsWith('aa-1-13-8'), 't-shirt maps t
 const teeHay = ORG.buildTaxonomyHaystack({ tags: 'organic t-shirt' }, {});
 assert(ORG.resolveTaxonomyGid({ tags: 'organic t-shirt' }, {}).endsWith('aa-1-13-8'), 't-shirt hay');
 
+// Dress row with wrong Prompt Category ("shirts") must still map to Dresses
+const dressRow = {
+  'Product URL': 'https://www.blackhalo.com/products/652-lunara-maxi-dress',
+  'Product category': 'Women > Dresses > Maxi',
+  'Prompt Category': 'Women > shirts',
+  Title: 'Polka Dot Maxi Dress for Women',
+  Tags: "women's dresses, maxi style",
+};
+assert(
+  ORG.resolveTaxonomyGid(dressRow, { title: 'Chic Polka Dot Maxi Dress' }).endsWith('aa-1-13-1'),
+  'maxi dress maps to Dresses not Shirts',
+);
+
 console.log('All shopify-organization tests passed');
