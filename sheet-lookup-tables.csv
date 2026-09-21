@@ -1,17 +1,17 @@
 lookup_table,keyword,match_where,priority,gender,product_type,variant_profile,collection_handle,collection_title,shopify_taxonomy_keyword,vendor,domain,status,notes
-shopify_collection,,,,,,,kids,kids,,,,CREATED,Your store — all kids/boys/girls products
-shopify_collection,,,,,,,mens-accessories,mens-accessories,,,,CREATED,Bags belts hats wallets watches jewelry
-shopify_collection,,,,,,,womens-accessories,womens-accessories,,,,CREATED,Bags belts hats scarves jewelry
-shopify_collection,,,,,,,mens-shoes,mens-shoes,,,,CREATED,Boots sneakers loafers
-shopify_collection,,,,,,,womens-shoes,womens-shoes,,,,CREATED,Heels boots sneakers sandals
-shopify_collection,,,,,,,mens-outerwear,mens-outerwear,,,,CREATED,Jackets coats hoodies fleece
-shopify_collection,,,,,,,mens-pants,mens-pants,,,,CREATED,Jeans chinos trousers shorts
-shopify_collection,,,,,,,mens-shirts,mens-shirts,,,,CREATED,All shirt types
-shopify_collection,,,,,,,womens-intimates,womens-intimates,,,,CREATED,Underwear bodysuits bras Skims
-shopify_collection,,,,,,,womens-bottoms,womens-bottoms,,,,CREATED,Jeans pants skirts leggings shorts
-shopify_collection,,,,,,,womens-tops,womens-tops,,,,CREATED,Shirts blouses tees sweaters tanks — NOT jackets/coats
-shopify_collection,,,,,,,womens-outerwear,womens-outerwear,,,,CREATED,Jackets coats blazers hoodies fleece — separate from tops
-shopify_collection,,,,,,,womens-dresses,womens-dresses,,,,CREATED,Dresses jumpsuits rompers
+shopify_collection,,,,,,,kids,kids,,,,CREATED,gid://shopify/Collection/370970722482
+shopify_collection,,,,,,,mens-accessories,mens-accessories,,,,CREATED,gid://shopify/Collection/370970362034
+shopify_collection,,,,,,,womens-accessories,womens-accessories,,,,CREATED,gid://shopify/Collection/370970329266
+shopify_collection,,,,,,,mens-shoes,mens-shoes,,,,CREATED,gid://shopify/Collection/370970296498
+shopify_collection,,,,,,,womens-shoes,womens-shoes,,,,CREATED,gid://shopify/Collection/370970263730
+shopify_collection,,,,,,,mens-outerwear,mens-outerwear,,,,CREATED,gid://shopify/Collection/370970230962
+shopify_collection,,,,,,,mens-pants,mens-pants,,,,CREATED,gid://shopify/Collection/370970165426
+shopify_collection,,,,,,,mens-shirts,mens-shirts,,,,CREATED,gid://shopify/Collection/370970034354
+shopify_collection,,,,,,,womens-intimates,womens-intimates,,,,CREATED,Add GID in Shopify admin if needed
+shopify_collection,,,,,,,womens-bottoms,womens-bottoms,,,,CREATED,gid://shopify/Collection/370970198194
+shopify_collection,,,,,,,womens-tops,womens-tops,,,,CREATED,gid://shopify/Collection/370970427570
+shopify_collection,,,,,,,womens-outerwear,womens-outerwear,,,,CREATED,gid://shopify/Collection/370970394802
+shopify_collection,,,,,,,womens-dresses,womens-dresses,,,,CREATED,gid://shopify/Collection/370970067122
 collection_map,dress,any,10,women,,,womens-dresses,womens-dresses,,,,,
 collection_map,gown,any,12,women,,,womens-dresses,womens-dresses,,,,,
 collection_map,midi,title,15,women,,,womens-dresses,womens-dresses,,,,,
@@ -101,9 +101,14 @@ collection_map,/boys/,url,3,kids,,,kids,kids,,,,,
 collection_map,/girls/,url,3,kids,,,kids,kids,,,,,
 collection_map,/children/,url,3,kids,,,kids,kids,,,,,
 collection_map,/men/,url,5,men,,,,,,,,,Gender hint
+collection_map,/mens/,url,5,men,,,,,,,,,Gender hint
+collection_map,-mens-,url,4,men,,,,,,,,,Levi's slug mens-
+collection_map,mens-,url,4,men,,,,,,,,,URL slug mens-
 collection_map,/women/,url,5,women,,,,,,,,,Gender hint
 collection_map,/mujer/,url,5,women,,,,,,,,,Mango ES
 collection_map,/hombre/,url,5,men,,,,,,,,,Mango ES
+collection_map,/jeans/,url,6,men,,,mens-pants,mens-pants,,,,,Men's jeans in URL path
+collection_map,jeans,any,8,men,,,mens-pants,mens-pants,,,,,jeans in URL or title
 collection_map,/shirts/,url,8,men,,,mens-shirts,mens-shirts,,,,,
 collection_map,/dresses/,url,8,women,,,womens-dresses,womens-dresses,,,,,
 collection_map,/linen/,url,10,men,,,mens-shirts,mens-shirts,,,,,
@@ -165,10 +170,14 @@ product_type_map,/girls/,url,3,kids,Kids > Girls > Clothing,clothing_alpha,kids,
 product_type_map,/linen/,url,2,men,Men > Shirts > Linen,clothing_alpha,mens-shirts,,shirt,,,,
 product_type_map,/shirts/,url,3,men,Men > Shirts > Casual,clothing_alpha,mens-shirts,,shirt,,,,
 product_type_map,/dresses/,url,8,women,Women > Dresses > Casual,clothing_alpha,womens-dresses,,dress,,,,
-product_type_map,/men/,url,4,men,Men > Shirts > Casual,clothing_alpha,mens-shirts,,shirt,,,URL gender fallback
+product_type_map,/men/,url,4,men,Men > Shirts > Casual,clothing_alpha,mens-shirts,,shirt,,,URL gender fallback — jean/dress keywords beat this
+product_type_map,/mens/,url,4,men,Men > Shirts > Casual,clothing_alpha,mens-shirts,,shirt,,,URL /mens/ path
+product_type_map,-mens-,url,3,men,Men > Jeans > Straight,clothing_numeric,mens-pants,,jean,,,Levi's -mens- slug
+product_type_map,/jeans/,url,3,men,Men > Jeans > Straight,clothing_numeric,mens-pants,,jean,,,URL contains /jeans/
 product_type_map,/women/,url,2,women,Women > Tops > Shirt,clothing_alpha,womens-tops,,shirt,,,URL gender + default women's tops
 product_type_map,for men,title,4,men,Men > Shirts > Casual,clothing_alpha,mens-shirts,,shirt,,,Title contains for men
 product_type_map,men's,title,4,men,Men > Shirts > Casual,clothing_alpha,mens-shirts,,shirt,,,Title contains men's
+product_type_map,mens ,title,4,men,Men > Shirts > Casual,clothing_alpha,mens-shirts,,shirt,,,Title Mens ...
 vendor_map,,,,,,,,,,Zara,zara.com,,
 vendor_map,,,,,,,,,,Mango,shop.mango.com,,
 vendor_map,,,,,,,,,,Mango,mango.com,,

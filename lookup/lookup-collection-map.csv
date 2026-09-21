@@ -88,6 +88,11 @@ children,any,5,kids,kids,kids,
 /girls/,url,3,kids,kids,kids,
 /children/,url,3,kids,kids,kids,
 /men/,url,5,men,,,Gender hint
+/mens/,url,5,men,,,Gender hint
+-mens-,url,4,men,,,Levi slug
+mens-,url,4,men,,,URL slug
+/jeans/,url,6,men,mens-pants,mens-pants,Men's jeans path
+jeans,any,8,men,mens-pants,mens-pants,
 /women/,url,5,women,,,Gender hint
 /mujer/,url,5,women,,,Mango ES
 /hombre/,url,5,men,,,Mango ES

@@ -92,9 +92,10 @@ def _col_letter(index_1based: int) -> str:
 # Derived from HEADER — do not hardcode (Prompt ID moved when scrape columns were added).
 PROMPT_ID_COL = _col_letter(HEADER.index("Prompt ID") + 1)
 
+# Men's: /men/, /mens/, Levi-style -mens- / mens- in slug, Spanish hombre. Women's first so /women/ does not inherit men's patterns.
 GENDER_FILTER = (
-    'IF(REGEXMATCH(LOWER($A{r}),"/men/|/hombre/"),{L}!$E$2:$E$500="men",'
-    'IF(REGEXMATCH(LOWER($A{r}),"/women/|/mujer/|womens"),{L}!$E$2:$E$500="women",'
+    'IF(REGEXMATCH(LOWER($A{r}),"/women/|/mujer/|womens-"),{L}!$E$2:$E$500="women",'
+    'IF(REGEXMATCH(LOWER($A{r}),"/men/|/hombre/|/mens/|-mens-|mens-"),{L}!$E$2:$E$500="men",'
     'IF(REGEXMATCH(LOWER($A{r}),"/kids/|/boys/|/girls/|/children/"),{L}!$E$2:$E$500="kids",1)))'
 )
 
