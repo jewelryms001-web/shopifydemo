@@ -51,4 +51,28 @@ Clear **QA Status** / **AI Score** (and **Shopify Product URL** if redoing Shopi
 
 ## Tuning
 
-In n8n, open **Schedule batch** to change interval (default 5 minutes). Use longer intervals if runs take 5+ minutes each.
+In n8n, open **Schedule batch** to change interval (default 5 minutes). Use **≥ 5 minutes** if each product takes ~2–3 minutes — a **2 minute** schedule can start a second run before the first finishes (both may target row 2).
+
+## Manual test vs schedule (important)
+
+| Button | What it does |
+|--------|----------------|
+| **Execute step** on **Schedule batch** | Only outputs a timestamp — **does not** scrape or create Shopify products |
+| **Execute workflow** (canvas, workflow **Active**) | Runs the full pipeline from the trigger you select |
+
+For batch testing: use **Execute workflow** and ensure the run goes **Schedule batch → Read Master sheet rows → Batch route rows → Validate**.
+
+## Why it keeps running row 2
+
+The workflow always picks the **first row that is not “done”** (top to bottom among `GO` rows on schedule).
+
+Row 2 runs again when **any** of these are true:
+
+- **Batch run** still `GO` and row 2 is not finished
+- **QA Status** is `FAIL` / `FAIL_COPY` (no Shopify draft)
+- **Shopify Product URL** is still empty (sheet update did not match the row)
+- You typed something other than **`GO`** / **`DONE`** in **Batch run** (e.g. `2`) — the schedule **ignores** that row; manual runs may still hit row 2 first
+
+**After a successful Shopify create**, latest workflow sets **Batch run** to **`DONE`** automatically and matches sheet rows by **Product URL**.
+
+To force row 3 next: on row 2 set **Batch run** = **`DONE`** (or clear **GO**), and **QA Status** / **Shopify Product URL** filled or cleared intentionally.
