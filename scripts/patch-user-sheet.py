@@ -137,7 +137,7 @@ def main():
             old = p["jsCode"]
             p["jsCode"] = old.replace(
                 "'SKU': s.SKU || '',",
-                "'SKU': s.SKU || s.validated_sku || s.processing_sku || '',",
+                "'SKU': s.validated_sku || s.processing_sku || '',",
             )
 
     # Row ready → Stamp sheet SKU → Needs scrape

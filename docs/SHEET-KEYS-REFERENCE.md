@@ -9,7 +9,7 @@
 | **Inventory quantity** | Optional | Stock — applied to variants if &gt; 0 | Yes — if filled |
 | **Shopify Category** | Optional | Shopify taxonomy GID (or auto-mapped from Product category) | Yes — on create |
 | **Collection** | Optional | Collection handle e.g. `mens-shirts` | Yes — if collection exists in store |
-| **SKU** | Optional | Auto if empty: `CATEGORY-XXXXXX` (4-letter category code + 6 random letters/numbers) | Yes — variant SKU |
+| **SKU** | Optional | **Internal only** (`CATE-XXXXXX`, e.g. `SHIR-A3K9P2`). Workflow generates from **Product category** if empty. **Competitor/website SKUs are never used** (avoids sheet update mismatches). | Yes — variant SKU |
 | **Prompt Title** … **Prompt Category** | Optional | How AI writes each field | Via AI output |
 | Product image URL | Manual mode | Image for Photoroom | Image upload |
 | Description / Title | Manual mode | AI facts | Via AI listing |

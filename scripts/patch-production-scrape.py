@@ -94,8 +94,12 @@ AI_USER_SUFFIX = (
 APPLY_MERGE_BLOCK = r"""
 const structured = row.scrape_context?.structured || {};
 const category = SCRAPE.mergeField(structured, scraped, 'product_category', ['category']) || row.validated_category || '';
-let sku = String(structured.sku || row.SKU || row.validated_sku || row.processing_sku || '').trim();
-if (!sku) sku = generateSku(category);
+function isInternalSku(value) {
+  const s = String(value || '').trim().toUpperCase();
+  return /^[A-Z0-9]{2,4}-[A-Z0-9]{6}$/.test(s);
+}
+let sku = String(row.validated_sku || row.processing_sku || '').trim().toUpperCase();
+if (!isInternalSku(sku)) sku = generateSku(category);
 const competitorPrice = SCRAPE.mergeField(structured, scraped, 'competitor_price', ['price', 'variant_price']);
 const competitorCurrency = SCRAPE.mergeField(structured, scraped, 'competitor_currency', ['currency']);
 const imageUrl = SCRAPE.pickImageUrl(scraped, row);

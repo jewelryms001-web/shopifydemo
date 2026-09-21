@@ -5,6 +5,11 @@
 
 const VARIANTS = {};
 
+VARIANTS.isInternalSku = function isInternalSku(value) {
+  const s = String(value || '').trim().toUpperCase();
+  return /^[A-Z0-9]{2,4}-[A-Z0-9]{6}$/.test(s);
+};
+
 // ─── Profiles: how to name Shopify options per product family ───────────────
 
 VARIANTS.PROFILES = {
@@ -70,7 +75,7 @@ VARIANTS.buildVariantRows = function buildVariantRows(row, profileKey) {
       const size = VARIANTS.norm(v.size || v.option1 || v.title || '');
       const color = VARIANTS.norm(v.color || v.option2 || '');
       const price = v.price ?? v.competitor_price ?? '';
-      const sku = VARIANTS.norm(v.sku || '');
+      const sku = VARIANTS.isInternalSku(v.sku) ? VARIANTS.norm(v.sku) : '';
       const qty = v.inventory ?? v.inventory_quantity ?? v.stock ?? null;
       if (!size && !color) continue;
       rows.push({ size, color, price, sku, qty });
@@ -135,7 +140,11 @@ VARIANTS.buildShopifyPayload = function buildShopifyPayload(row, listing) {
   const sellPrice = VARIANTS.resolvePrice(row);
   const totalInv = VARIANTS.resolveInventory(row);
 
-  const baseSku = row.validated_sku || row.SKU || row.processing_sku || '';
+  const baseSku = VARIANTS.isInternalSku(row.validated_sku)
+    ? VARIANTS.norm(row.validated_sku)
+    : VARIANTS.isInternalSku(row.processing_sku)
+      ? VARIANTS.norm(row.processing_sku)
+      : '';
   const vendor = row.Vendor || row.validated_vendor || '';
   const productType = category || listing.collection || '';
 
