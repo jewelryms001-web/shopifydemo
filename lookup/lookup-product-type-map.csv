@@ -57,5 +57,8 @@ baby,any,5,kids,Kids > Baby > Clothing,clothing_alpha,kids,shirt,
 /shirts/,url,8,men,Men > Shirts > Casual,clothing_alpha,mens-shirts,shirt,
 /linen/,url,8,men,Men > Shirts > Linen,clothing_alpha,mens-shirts,shirt,
 /dresses/,url,8,women,Women > Dresses > Casual,clothing_alpha,womens-dresses,dress,
-/men/,url,3,men,,,,,Gender hint only
-/women/,url,3,women,,,,,Gender hint only
+/men/,url,4,men,Men > Shirts > Casual,clothing_alpha,mens-shirts,shirt,
+/mens/,url,4,men,Men > Shirts > Casual,clothing_alpha,mens-shirts,shirt,
+-mens-,url,3,men,Men > Jeans > Straight,clothing_numeric,mens-pants,jean,Levi
+/jeans/,url,3,men,Men > Jeans > Straight,clothing_numeric,mens-pants,jean,
+/women/,url,3,women,Women > Tops > Shirt,clothing_alpha,womens-tops,shirt,
