@@ -282,11 +282,81 @@ def _assert_prompt_id_column(rows: list[list[str]]) -> None:
                 )
 
 
+# (url, variant_preset_id, prompt_id) — preset_id optional override
+PRODUCT_SEEDS = [
+    (
+        "https://shop.mango.com/us/en/p/men/shirts/linen/regular-fit-100-linen-shirt/37031400/51/00",
+        "",
+        "mango-linen-qa90",
+    ),
+    (
+        "https://www.levi.co.za/products/levis%C2%AE-mens-518%E2%84%A2-slim-jeans-black",
+        "",
+        "mens-jeans-qa90",
+    ),
+    (
+        "https://www.gap.com/browse/product.do?pid=912699032&vid=1&pcid=1066503&cid=1066503#pdp-page-content",
+        "",
+        "mens-knit-qa90",
+    ),
+    (
+        "https://www.riverisland.com/p/grey-muscle-fit-textured-long-sleeve-shirt-371148",
+        "",
+        "mens-shirt-qa90",
+    ),
+    (
+        "https://bienscollection.com/collections/tops-and-shirts/products/ipekyol-fabric-mix-embroidered-shirt",
+        "",
+        "mens-shirt-qa90",
+    ),
+    (
+        "https://bienscollection.com/collections/dresses/products/ipekyol-pink-linen-dress",
+        "",
+        "womens-dress-qa90",
+    ),
+    (
+        "https://www.gooseberry.ie/product-page/wild-pony-long-sleeve-t-shirt",
+        "",
+        "mens-tee-qa90",
+    ),
+    (
+        "https://www.gooseberry.ie/product-page/colorful-standard-crewneck-marine-blue",
+        "",
+        "mens-tee-qa90",
+    ),
+    (
+        "https://www.tedbaker.com/products/straightlegtrousers-brown-chocolate?sb_ref=eyJsZXZlbHMiOlt7Im5hbWUiOiJXb21lbidzIE5ldyBBcnJpdmFscyAtIFVTIiwidXJsIjoiL2NvbGxlY3Rpb25zL3dvbWVucy1uZXciLCJoYW5kbGUiOiJ3b21lbnMtbmV3In1dfQ%3D%3D",
+        "",
+        "womens-trouser-qa90",
+    ),
+    (
+        "https://www.tedbaker.com/products/dornan-lt-green?sb_ref=eyJsZXZlbHMiOlt7Im5hbWUiOiJNZW4ncyBMdXh1cnkgR2lmdHMiLCJ1cmwiOiIvY29sbGVjdGlvbnMvbWVucy1sdXh1cnktZ2lmdHMiLCJoYW5kbGUiOiJtZW5zLWx1eHVyeS1naWZ0cyJ9XX0%3D",
+        "",
+        "mens-shirt-qa90",
+    ),
+    (
+        "https://alemais.com/products/ace-silk-scarf-dress",
+        "",
+        "womens-dress-qa90",
+    ),
+    (
+        "https://alemais.com/collections/fall-26/products/carrie-mini-dress",
+        "",
+        "womens-dress-qa90",
+    ),
+    (
+        "https://us.sirthelabel.com/collections/dresses/products/arisa-maxi-dress-polka-dot-nero",
+        "",
+        "womens-dress-qa90",
+    ),
+]
+
+
 def main():
     rows = [HEADER]
-    mango = "https://shop.mango.com/us/en/p/men/shirts/linen/regular-fit-100-linen-shirt/37031400/51/00"
-    rows.append(build_row(2, mango, preset_id="", prompt_id="mango-linen-qa90"))
-    for i in range(3, ROWS + 2):
+    for i, (url, preset_id, prompt_id) in enumerate(PRODUCT_SEEDS, start=2):
+        rows.append(build_row(i, url, preset_id=preset_id, prompt_id=prompt_id))
+    for i in range(len(PRODUCT_SEEDS) + 2, ROWS + 2):
         rows.append(build_row(i))
 
     _assert_balanced_formulas(rows)

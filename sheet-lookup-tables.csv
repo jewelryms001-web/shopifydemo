@@ -195,3 +195,30 @@ vendor_map,,,,,,,,,,Tommy Hilfiger,tommy.com,,
 vendor_map,,,,,,,,,,Abercrombie & Fitch,abercrombie.com,,
 vendor_map,,,,,,,,,,Origin,originusa.com,,
 vendor_map,,,,,,,,,,Skims,skims.com,,
+vendor_map,,,,,,,,,,Levi's,levi.co.za,,ZA Levi's storefront
+vendor_map,,,,,,,,,,River Island,riverisland.com,,
+vendor_map,,,,,,,,,,Biens Collection,bienscollection.com,,Shopify — Ipekyol etc.
+vendor_map,,,,,,,,,,Gooseberry,gooseberry.ie,,
+vendor_map,,,,,,,,,,Ted Baker,tedbaker.com,,
+vendor_map,,,,,,,,,,Alémais,alemais.com,,
+vendor_map,,,,,,,,,,SIR.,sirthelabel.com,,
+vendor_map,,,,,,,,,,SIR.,us.sirthelabel.com,,
+collection_map,/tops-and-shirts/,url,8,men,,,mens-shirts,mens-shirts,,,,,Biens men's shirts path
+collection_map,muscle fit,title,6,men,,,mens-shirts,mens-shirts,,,,,River Island men's fit
+collection_map,straightleg,any,8,women,,,womens-bottoms,womens-bottoms,,,,,Ted Baker trouser URLs
+collection_map,straight leg,title,8,women,,,womens-bottoms,womens-bottoms,,,,,
+collection_map,quarter-zip,any,8,men,,,mens-outerwear,mens-outerwear,,,,,Gap pullovers
+collection_map,crewneck,any,10,men,,,mens-shirts,mens-shirts,,,,,Gooseberry tees
+product_type_map,518,title,4,men,Men > Jeans > Slim,clothing_numeric,mens-pants,,jean,,,,Levi's 518
+product_type_map,slim jean,title,5,men,Men > Jeans > Slim,clothing_numeric,mens-pants,,jean,,,,
+product_type_map,muscle fit,title,5,men,Men > Shirts > Casual,clothing_alpha,mens-shirts,,shirt,,,,River Island
+product_type_map,quarter-zip,any,8,men,Men > Outerwear > Sweatshirt,clothing_alpha,mens-outerwear,,jacket,,,,Gap
+product_type_map,pullover,any,12,men,Men > Outerwear > Sweatshirt,clothing_alpha,mens-outerwear,,jacket,,,,
+product_type_map,crewneck,any,10,men,Men > Shirts > T-Shirt,clothing_alpha,mens-shirts,,t-shirt,,,,Gooseberry
+product_type_map,straight leg,title,6,women,Women > Pants > Trousers,clothing_alpha,womens-bottoms,,pant,,,,Ted Baker women
+product_type_map,straightleg,any,8,women,Women > Pants > Trousers,clothing_alpha,womens-bottoms,,pant,,,,URL slug
+product_type_map,mini dress,title,5,women,Women > Dresses > Mini,clothing_alpha,womens-dresses,,dress,,,,Alemais
+product_type_map,scarf dress,title,5,women,Women > Dresses > Midi,clothing_alpha,womens-dresses,,dress,,,,Alemais silk
+product_type_map,linen dress,title,6,women,Women > Dresses > Casual,clothing_alpha,womens-dresses,,dress,,,,Biens
+product_type_map,/tops-and-shirts/,url,8,men,Men > Shirts > Casual,clothing_alpha,mens-shirts,,shirt,,,,Biens URL
+product_type_map,foliage print,title,8,men,Men > Shirts > Casual,clothing_alpha,mens-shirts,,shirt,,,,Ted Baker Dornan
