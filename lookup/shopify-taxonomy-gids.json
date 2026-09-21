@@ -1,0 +1,42 @@
+{
+  "_comment": "Keyword → TaxonomyCategory GID. Refresh with scripts/fetch-shopify-taxonomy.py (Shopify Admin API). IDs verified against Shopify product taxonomy.",
+  "_gid_prefix": "gid://shopify/TaxonomyCategory/",
+  "keywords": {
+    "shirt": "aa-1-13-7",
+    "shirts": "aa-1-13-7",
+    "tshirt": "aa-1-13-8",
+    "t-shirt": "aa-1-13-8",
+    "dress": "aa-1-13-1",
+    "dresses": "aa-1-13-1",
+    "jean": "aa-1-13-4",
+    "jeans": "aa-1-13-4",
+    "trouser": "aa-1-13-11",
+    "pant": "aa-1-13-11",
+    "pants": "aa-1-13-11",
+    "jacket": "aa-1-13-3",
+    "jackets": "aa-1-13-3",
+    "coat": "aa-1-13-2",
+    "coats": "aa-1-13-2",
+    "hoodie": "aa-1-13-3",
+    "hoodies": "aa-1-13-3",
+    "sweatshirt": "aa-1-13-3",
+    "sweatshirts": "aa-1-13-3",
+    "bomber": "aa-1-13-3",
+    "outerwear": "aa-1-13-3",
+    "puff": "aa-1-13-3",
+    "shoe": "aa-1-13-9",
+    "shoes": "aa-1-13-9",
+    "sneaker": "aa-1-13-9",
+    "sneakers": "aa-1-13-9",
+    "boot": "aa-1-13-9",
+    "bag": "aa-1-5-3",
+    "bags": "aa-1-5-3",
+    "accessory": "aa-1-1"
+  },
+  "constants": {
+    "SHIRTS": "aa-1-13-7",
+    "TSHIRTS": "aa-1-13-8",
+    "OUTERWEAR": "aa-1-13-3"
+  },
+  "discovered": {}
+}
