@@ -2,6 +2,8 @@
 
 Git holds the **source of truth** for workflow logic. n8n **runs** the workflow. Python patch scripts **compile** JS into `ShopifyProductAdd.V2.json`.
 
+> **n8n free plan (no API key):** use **`docs/N8N-MCP-CURSOR.md`** to connect Cursor via MCP, and **import** `ShopifyProductAdd.V2.json` manually after pulls from `main`. GitHub CI still runs tests; auto-deploy needs API access on a paid plan.
+
 ## Loop (developers)
 
 ```text
