@@ -14,13 +14,17 @@ function rowNum(row) {
 rows.sort((a, b) => rowNum(a) - rowNum(b));
 
 function isRowDone(row) {
+  const batch = String(row['Batch run'] || '').trim().toUpperCase();
+  if (batch === 'DONE' || batch === 'SKIP') return true;
+
   const shopifyUrl = String(row['Shopify Product URL'] || '').trim();
   if (shopifyUrl) return true;
   const status = String(row['Status'] || '').trim().toUpperCase();
   if (['LIVE_DRAFT', 'PUBLISHED'].includes(status)) return true;
   const qa = String(row['QA Status'] || '').trim().toUpperCase();
   const score = Number(row['AI Score'] || 0);
-  return (qa === 'PASS' || qa === 'PASS_NO_IMAGE') && score >= 90 && shopifyUrl;
+  if ((qa === 'PASS' || qa === 'PASS_NO_IMAGE') && score >= 90) return true;
+  return false;
 }
 
 function getPrice(row) {

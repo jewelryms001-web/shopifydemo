@@ -30,6 +30,7 @@ jobs:
           python3 scripts/patch-production-scrape.py
           python3 scripts/patch-internal-sku.py
           python3 scripts/patch-batch-schedule.py
+          python3 scripts/patch-batch-sheet-match.py
           git diff --exit-code ShopifyProductAdd.V2.json || (
             echo "::error::ShopifyProductAdd.V2.json is out of date. Run patch-internal-sku.py locally and commit."
             exit 1

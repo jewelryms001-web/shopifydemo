@@ -39,7 +39,23 @@ if (batchGoOnly) {
 
 list.sort((a, b) => rowNum(a) - rowNum(b));
 
-return list.map((r) => ({
+// Google Sheets read often omits row_number — stamp stable sheet order (row 2 = first data row).
+let nextRow = 2;
+const stamped = list.map((r) => {
+  let rowNumber = r.row_number ?? r.__rowNumber ?? r.__row;
+  if (!Number.isFinite(Number(rowNumber))) {
+    rowNumber = nextRow;
+    nextRow += 1;
+  } else {
+    nextRow = Math.max(nextRow, Number(rowNumber) + 1);
+  }
+  return {
+    ...r,
+    row_number: Number(rowNumber),
+  };
+});
+
+return stamped.map((r) => ({
   json: {
     ...r,
     _batch_go_only: batchGoOnly,
