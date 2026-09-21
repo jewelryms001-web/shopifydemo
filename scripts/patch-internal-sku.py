@@ -68,25 +68,16 @@ def patch_active(code: str) -> str:
     return code
 
 
-def reinject_build_shopify(data: dict) -> None:
-    variants_js = (ROOT / "scripts" / "n8n-shopify-variants.js").read_text()
-    variants_js = re.sub(r"\nif \(typeof module.*", "", variants_js)
-    org_path = ROOT / "scripts" / "n8n-shopify-organization.js"
-    org_js = ""
-    if org_path.exists():
-        org_js = re.sub(r"\nif \(typeof module.*", "", org_path.read_text())
-
-    for node in data["nodes"]:
-        if node.get("name") != "Build Shopify product":
-            continue
-        existing = node["parameters"].get("jsCode", "")
-        marker = "const row = $('Active product row')"
-        if marker not in existing:
-            continue
-        tail = existing[existing.index(marker) :]
-        prefix = variants_js + ("\n\n" + org_js if org_js else "") + "\n\n"
-        node["parameters"]["jsCode"] = prefix + tail
-        print("Re-injected variant builder into Build Shopify product")
+def reinject_build_shopify() -> None:
+    subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "sync-build-shopify-node.py")],
+        check=True,
+    )
+    subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "sync-org-to-workflow.py")],
+        check=True,
+    )
+    print("Synced Build Shopify product + Prepare GraphQL enrich nodes")
 
 
 def main() -> None:
@@ -113,8 +104,8 @@ def main() -> None:
             node["parameters"]["jsCode"] = code
             print("Prepare sheet scrape write — internal SKU only")
 
-    reinject_build_shopify(data)
     WORKFLOW.write_text(json.dumps(data, indent=2) + "\n")
+    reinject_build_shopify()
     print("Done:", WORKFLOW)
 
 

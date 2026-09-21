@@ -31,18 +31,8 @@ def main():
     updated = 0
     for node in data["nodes"]:
         name = node.get("name", "")
-        code = node.get("parameters", {}).get("jsCode", "")
         if name == "Prepare Shopify GraphQL enrich":
             node["parameters"]["jsCode"] = ORG_JS + PREPARE_TAIL
-            updated += 1
-        elif "ORG.TAXONOMY_GIDS" in code and "buildGraphqlEnrichment" in code:
-            node["parameters"]["jsCode"] = ORG_JS + re.sub(
-                r"/\* Phase 3:.*?\*/\s*",
-                "",
-                code,
-                count=1,
-                flags=re.S,
-            ).split("const product = $('Create a product')")[0] + PREPARE_TAIL
             updated += 1
     if not updated:
         raise SystemExit("No ORG nodes updated")

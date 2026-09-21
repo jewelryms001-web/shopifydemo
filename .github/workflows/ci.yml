@@ -23,6 +23,7 @@ jobs:
         run: |
           node scripts/test-internal-sku.js
           node scripts/test-shopify-variants.js
+          node scripts/test-shopify-organization.js
 
       - name: Workflow patch scripts (dry sync)
         run: |
