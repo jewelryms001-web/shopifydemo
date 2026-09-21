@@ -7,13 +7,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOW = ROOT / "ShopifyProductAdd.V2.json"
 
-# User sheet: https://docs.google.com/spreadsheets/d/1_GFtwtZR4RlpDGsEGsG6oJ1c-ztvlW1PIRi_WOHUgZo/edit?gid=975501836
-SPREADSHEET_ID = "1_GFtwtZR4RlpDGsEGsG6oJ1c-ztvlW1PIRi_WOHUgZo"
-SHEET_GID = "975501836"
-
-TRIGGER_URL = "={{ $('Google Sheets Trigger').first().json['Product URL'] }}"
-SKU_VALIDATE = "={{ $('Validate sheet row').first().json.validated_sku }}"
-SKU_ACTIVE = "={{ $('Active product row').first().json.validated_sku }}"
+import sys
+sys.path.insert(0, str(ROOT / "scripts"))
+from sheet_config import SHEET_GID, SHEET_URL, SKU_ACTIVE, SKU_VALIDATE, SPREADSHEET_ID, TRIGGER_URL
 
 SKU_SCHEMA = [
     {

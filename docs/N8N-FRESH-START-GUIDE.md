@@ -6,7 +6,7 @@ Use this when cleaning your Google Sheet and testing one blouse product for free
 
 ## Part 0 — Import the updated workflow JSON
 
-Download **`ShopifyProductAdd.V2.json`** from the repo root, then in n8n:
+Download **`ShopifyProductAdd.V2.json`** from the repo root (or enable auto-deploy — see **`docs/N8N-GIT-CICD.md`**), then in n8n:
 
 1. **Workflows** → **Import from File** (or **⋯** → **Import**)
 2. Select `ShopifyProductAdd.V2.json`

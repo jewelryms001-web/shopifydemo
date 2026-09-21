@@ -7,7 +7,9 @@
 | **Product URL** | Start here | Triggers scrape | No (reference only) |
 | **Price** | Reference only | Your planned sell price — **set manually in Shopify admin after QA PASS** | No (workflow leaves £0.00) |
 | **Inventory quantity** | Optional | Stock — applied to variants if &gt; 0 | Yes — if filled |
-| **Shopify Category** | Optional | Shopify taxonomy GID (or auto-mapped from Product category) | Yes — on create |
+| **Shopify Category** | Optional | Full taxonomy GID e.g. `gid://shopify/TaxonomyCategory/aa-1-13-7` (Shirts) — leave blank = auto-map from Product category | Yes — GraphQL after create |
+| **Disclosure preset ID** | Optional | e.g. `uk-shirts`, `uk-shoes` — override auto disclosure | Via **Disclosures** formula |
+| **Disclosures** | Formula | Auto from **DisclosureLibrary** (keyword + profile). Type to override one row | Yes — GraphQL metafield |
 | **Collection** | Optional | Collection handle e.g. `mens-shirts` | Yes — if collection exists in store |
 | **SKU** | Optional | **Internal only** (`CATE-XXXXXX`, e.g. `SHIR-A3K9P2`). Workflow generates from **Product category** if empty. **Competitor/website SKUs are never used** (avoids sheet update mismatches). | Yes — variant SKU |
 | **Prompt Title** … **Prompt Category** | Optional | How AI writes each field | Via AI output |
@@ -74,7 +76,8 @@
 | `variants[].sku` | Base SKU + size/color suffix |
 | `variants[].price` | Always `0.00` at create — **client sets in Shopify admin** |
 | `variants[].inventory_quantity` | Split from sheet **Inventory quantity** (if &gt; 0) |
-| `category` | **Shopify Category** GID or auto-mapped |
+| `category` | **Shopify Category** GID or auto-mapped (GraphQL `productSet` after REST create) |
+| `metafield custom.disclosures` | **Disclosures** column (GraphQL `metafieldsSet`) — **not** `shopify.disclosure`; see [SHOPIFY-METAFIELDS-SETUP.md](./SHOPIFY-METAFIELDS-SETUP.md) |
 
 ## Set Shopify variant stock (after draft)
 

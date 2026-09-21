@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Validate workflow JSON
+        run: python3 -c "import json; json.load(open('ShopifyProductAdd.V2.json'))"
+
+      - name: Unit tests
+        run: |
+          node scripts/test-internal-sku.js
+          node scripts/test-shopify-variants.js
+
+      - name: Workflow patch scripts (dry sync)
+        run: |
+          python3 scripts/patch-production-scrape.py
+          python3 scripts/patch-internal-sku.py
+          git diff --exit-code ShopifyProductAdd.V2.json || (
+            echo "::error::ShopifyProductAdd.V2.json is out of date. Run patch-internal-sku.py locally and commit."
+            exit 1
+          )
+
+  deploy-n8n:
+    needs: validate
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Push workflow to n8n (optional)
+        env:
+          N8N_BASE_URL: ${{ secrets.N8N_BASE_URL }}
+          N8N_API_KEY: ${{ secrets.N8N_API_KEY }}
+          N8N_WORKFLOW_ID: ${{ secrets.N8N_WORKFLOW_ID }}
+        run: |
+          if [ -z "$N8N_BASE_URL" ] || [ -z "$N8N_API_KEY" ] || [ -z "$N8N_WORKFLOW_ID" ]; then
+            echo "Skipping n8n deploy — set repo secrets N8N_BASE_URL, N8N_API_KEY, N8N_WORKFLOW_ID to enable."
+            exit 0
+          fi
+          python3 scripts/push-workflow-to-n8n.py

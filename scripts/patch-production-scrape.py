@@ -14,10 +14,12 @@ PREPARE_WRAPPER = r"""
 const row = $('Validate sheet row').first().json;
 const http = $input.first().json;
 const productUrl = row.source_product_url || row['Product URL'] || '';
-let body = http.data ?? http.body ?? '';
-
-if (typeof body !== 'string') {
-  try { body = JSON.stringify(body); } catch { body = String(body); }
+let body = SCRAPE.parseBrowserlessHtml(http.data ?? http.body ?? http.content ?? http);
+if (!body) {
+  body = http.data ?? http.body ?? '';
+  if (typeof body !== 'string') {
+    try { body = JSON.stringify(body); } catch { body = String(body); }
+  }
 }
 
 async function tryShopifyJson(url) {
@@ -44,11 +46,16 @@ const shopifyLayer = await tryShopifyJson(productUrl);
 const structured = SCRAPE.buildStructuredProduct(body, productUrl, shopifyLayer);
 const candidateImages = structured.candidate_images || [];
 
+const scrapeMethod = http.scrape_method || row.scrape_method_planned || row.fetch_method || 'http';
+
 const snippet = {
   product_url: productUrl,
   run_id: row._run_id,
   structured,
   extraction_sources: structured._sources || {},
+  scrape_method: scrapeMethod,
+  bot_protection_bypassed: Boolean(http.bot_protection_bypassed),
+  bot_protection_expected: Boolean(row.bot_protection_expected),
   og_title: structured.title || SCRAPE.meta(body, 'og:title'),
   og_description: structured.description || SCRAPE.meta(body, 'og:description'),
   og_image: structured.image_url || SCRAPE.meta(body, 'og:image'),
@@ -109,7 +116,14 @@ const vendor = SCRAPE.mergeField(structured, scraped, 'vendor', ['brand']) || ro
 const tags = scraped.tags || '';
 const sizesArr = structured.sizes || scraped.sizes || [];
 const sizes = Array.isArray(sizesArr) ? sizesArr.join(', ') : String(sizesArr || '');
-const colors = Array.isArray(scraped.colors) ? scraped.colors.join(', ') : String(scraped.colors || '');
+let colorsArr = structured.colors?.length ? structured.colors : (scraped.colors || []);
+if ((!colorsArr || colorsArr.length === 0) && (structured.variants || scraped.variants)) {
+  const vars = structured.variants || scraped.variants || [];
+  colorsArr = [...new Set(vars.map((v) => v.color).filter(Boolean))];
+}
+const colors = Array.isArray(colorsArr) ? colorsArr.join(', ') : String(colorsArr || '');
+const lengthsArr = structured.lengths?.length ? structured.lengths : (scraped.lengths || []);
+const lengths = Array.isArray(lengthsArr) ? lengthsArr.join(', ') : String(lengthsArr || '');
 const scrapedVariants = JSON.stringify(structured.variants || scraped.variants || []);
 const extractionSources = structured._sources || {};
 """
