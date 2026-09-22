@@ -1,9 +1,14 @@
 # ShopifyProductAdd Portal
 
-Enterprise SaaS **shell** (Credentials + Workflow tabs). Matches the CEO deck color palette.
+Enterprise SaaS **shell** (Product + Run + Connect tabs). Matches the CEO deck color palette.
 
+**Product tab:** paste a competitor URL → animated pipeline → sheet-aligned fields + Shopify-style preview card.  
 **Execution today:** `ShopifyProductAdd.V2.json` (n8n) + Google Sheets pilot.  
-**This app:** UI preview on Vercel — no secrets, no n8n API yet.
+**This app:** UI preview on Vercel — Mango linen demo is fully wired; other URLs use HTTP scrape + fallback copy.
+
+### SQLite on Vercel
+
+The database file is stored under **`/tmp`** when `VERCEL=1` (writable on serverless). Locally it uses `apps/portal/data/portal.db`. Override with `PORTAL_DB_DIR` if needed.
 
 ## Local dev
 

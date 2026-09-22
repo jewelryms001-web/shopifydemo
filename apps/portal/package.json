@@ -6,7 +6,13 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "postinstall": "node -e \"try{require('better-sqlite3');console.log('better-sqlite3 ok')}catch(e){console.warn('better-sqlite3 build:',e.message);process.exit(0)}\""
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "better-sqlite3"
+    ]
   },
   "dependencies": {
     "better-sqlite3": "^11.10.0",

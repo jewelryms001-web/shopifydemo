@@ -1,0 +1,115 @@
+/** Portal product row — aligned with Google Sheet / n8n pipeline columns. */
+export type ProductRecord = {
+  productUrl: string;
+  forceBrowser: boolean;
+  vendor: string;
+  productCategory: string;
+  variantProfile: string;
+  variantPresetId: string;
+  option1Name: string;
+  option1Values: string;
+  option2Name: string;
+  option2Values: string;
+  option3Name: string;
+  option3Values: string;
+  collection: string;
+  title: string;
+  description: string;
+  productImageUrl: string;
+  competitorPrice: string;
+  competitorCurrency: string;
+  sizes: string;
+  colors: string;
+  lengths: string;
+  scrapedVariants: string;
+  price: string;
+  sku: string;
+  inventoryQuantity: string;
+  promptId: string;
+  status: string;
+  tags: string;
+  seoTitle: string;
+  seoDescription: string;
+  imageAlt: string;
+  shopifyCategory: string;
+  disclosurePresetId: string;
+  disclosures: string;
+  scrapeStatus: string;
+  scrapeMethod: string;
+  sourceProductUrl: string;
+  sourceTitle: string;
+  sourceDescription: string;
+  qaStatus: string;
+  aiScore: number | null;
+  overlapPercent: number | null;
+  qaIssues: string;
+  urlHandle: string;
+  generatedImageUrl: string;
+  shopifyImageUrl: string;
+  shopifyProductUrl: string;
+  taxonomyCategoryGid: string;
+};
+
+export type ScrapeLayer = {
+  title?: string;
+  description?: string;
+  image_url?: string;
+  competitor_price?: string;
+  competitor_currency?: string;
+  vendor?: string;
+  product_category?: string;
+  sku?: string;
+  sizes?: string[];
+  colors?: string[];
+};
+
+export const EMPTY_PRODUCT: ProductRecord = {
+  productUrl: '',
+  forceBrowser: false,
+  vendor: '',
+  productCategory: '',
+  variantProfile: 'clothing_alpha',
+  variantPresetId: 'uk-shirts',
+  option1Name: 'Size',
+  option1Values: '',
+  option2Name: 'Color',
+  option2Values: '',
+  option3Name: '',
+  option3Values: '',
+  collection: '',
+  title: '',
+  description: '',
+  productImageUrl: '',
+  competitorPrice: '',
+  competitorCurrency: 'USD',
+  sizes: '',
+  colors: '',
+  lengths: '',
+  scrapedVariants: '[]',
+  price: '',
+  sku: '',
+  inventoryQuantity: '1',
+  promptId: 'mango-linen-qa90',
+  status: 'LIVE_DRAFT',
+  tags: '',
+  seoTitle: '',
+  seoDescription: '',
+  imageAlt: '',
+  shopifyCategory: 'Men > Shirts > Linen',
+  disclosurePresetId: 'uk-shirts',
+  disclosures: '',
+  scrapeStatus: '',
+  scrapeMethod: '',
+  sourceProductUrl: '',
+  sourceTitle: '',
+  sourceDescription: '',
+  qaStatus: '',
+  aiScore: null,
+  overlapPercent: null,
+  qaIssues: '',
+  urlHandle: '',
+  generatedImageUrl: '',
+  shopifyImageUrl: '',
+  shopifyProductUrl: '',
+  taxonomyCategoryGid: 'gid://shopify/TaxonomyCategory/aa-1-13-7',
+};
