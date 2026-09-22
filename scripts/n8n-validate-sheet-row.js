@@ -13,6 +13,13 @@ function rowNum(row) {
 
 rows.sort((a, b) => rowNum(a) - rowNum(b));
 
+const batchGoOnly = rows.some((r) => r._batch_go_only === true);
+
+function isExplicitBatchQueue(row) {
+  const batch = String(row['Batch run'] || '').trim().toUpperCase();
+  return batch === 'GO' || batch === 'RETRY';
+}
+
 function isRowDone(row) {
   const batch = String(row['Batch run'] || '').trim().toUpperCase();
   if (batch === 'DONE' || batch === 'SKIP') return true;
@@ -21,6 +28,10 @@ function isRowDone(row) {
   if (shopifyUrl) return true;
   const status = String(row['Status'] || '').trim().toUpperCase();
   if (['LIVE_DRAFT', 'PUBLISHED'].includes(status)) return true;
+
+  // GO / RETRY = operator wants this row even if QA already passed (e.g. ImgBB failed after PASS).
+  if (isExplicitBatchQueue(row)) return false;
+
   const qa = String(row['QA Status'] || '').trim().toUpperCase();
   const score = Number(row['AI Score'] || 0);
   if ((qa === 'PASS' || qa === 'PASS_NO_IMAGE') && score >= 90) return true;
@@ -151,9 +162,17 @@ function normalizeRow(item) {
 let chosen = null;
 const skipped = [];
 
-for (const raw of rows) {
+const candidates = batchGoOnly
+  ? rows.filter((r) => /^go$/i.test(String(r['Batch run'] || '').trim()))
+  : rows;
+
+for (const raw of candidates) {
   if (isRowDone(raw)) {
-    skipped.push({ sku: raw['SKU'] || '', reason: 'already PASS' });
+    skipped.push({
+      sku: raw['SKU'] || '',
+      row_number: raw.row_number,
+      reason: 'already done (Shopify URL, PASS≥90, or Batch run DONE/SKIP)',
+    });
     continue;
   }
   const r = normalizeRow(raw);

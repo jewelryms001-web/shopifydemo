@@ -24,6 +24,7 @@ jobs:
           node scripts/test-internal-sku.js
           node scripts/test-shopify-variants.js
           node scripts/test-shopify-organization.js
+          node scripts/test-batch-validate.js
 
       - name: Workflow patch scripts (dry sync)
         run: |
@@ -31,6 +32,8 @@ jobs:
           python3 scripts/patch-internal-sku.py
           python3 scripts/patch-batch-schedule.py
           python3 scripts/patch-batch-sheet-match.py
+          python3 scripts/patch-batch-imgbb-qa.py
+          python3 scripts/patch-production-scrape.py
           git diff --exit-code ShopifyProductAdd.V2.json || (
             echo "::error::ShopifyProductAdd.V2.json is out of date. Run patch-internal-sku.py locally and commit."
             exit 1

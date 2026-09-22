@@ -185,6 +185,7 @@ return [{
     SKU: sku,
     'Scrape Status': imageUrl ? 'SCRAPED' : 'SCRAPED_NO_IMAGE',
     'Source Product URL': row.source_product_url,
+    scraped_competitor_title: title,
     scraped_raw_description: description,
     validated_image_url: imageUrl,
     validated_raw_info: description || title,

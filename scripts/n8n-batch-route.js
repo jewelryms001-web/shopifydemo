@@ -55,9 +55,13 @@ const stamped = list.map((r) => {
   };
 });
 
-return stamped.map((r) => ({
+// One product per schedule tick — avoids racing row 2 while you only marked row 10 GO.
+const toEmit = batchGoOnly && stamped.length > 0 ? [stamped[0]] : stamped;
+
+return toEmit.map((r) => ({
   json: {
     ...r,
     _batch_go_only: batchGoOnly,
+    _batch_row_pick: batchGoOnly ? r.row_number : null,
   },
 }));
