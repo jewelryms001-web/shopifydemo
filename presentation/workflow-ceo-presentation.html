@@ -368,11 +368,12 @@
             <h1><span class="gradient">One URL → Shopify Draft</span></h1>
             <p class="lead">AI-powered e-commerce automation: scrape competitor fashion URLs, rewrite listings, pass QA gates, and create multi-variant Shopify draft products — driven by Google Sheets + n8n.</p>
             <div class="grid-4">
-              <div class="card stat"><div class="num">47</div><div class="lbl">Workflow nodes</div></div>
+              <div class="card stat"><div class="num">64</div><div class="lbl">Workflow nodes (61 steps + 3 notes)</div></div>
               <div class="card stat"><div class="num">26</div><div class="lbl">Target brand sites</div></div>
               <div class="card stat"><div class="num">90+</div><div class="lbl">QA pass score</div></div>
               <div class="card stat"><div class="num">2–4m</div><div class="lbl">Per product (auto)</div></div>
             </div>
+            <p style="margin-top:0.5rem;font-size:0.76rem;color:var(--muted)">Matches <code>ShopifyProductAdd.V2.json</code> on <code>main</code> — incl. Schedule batch, Batch route rows, Download image for vision, ImgBB cache/retry.</p>
             <div class="pipeline" style="margin-top:1rem">
               <span class="pipe-step"><strong>Why</strong></span>
               <span class="pipe-arrow">→</span>
@@ -452,17 +453,15 @@
           <div class="slide-inner">
             <div class="tag">Our solution</div>
             <h1>ShopifyProductAdd — AI automation pipeline</h1>
-            <p class="lead">A production n8n workflow that runs end-to-end in real time when you edit a Google Sheet row. No batch jobs, no overnight waits — trigger fires → product builds.</p>
+            <p class="lead">Production n8n workflow: <strong>Google Sheets Trigger</strong> (edit URL) or <strong>Schedule batch</strong> (<code>Batch run = GO</code>) → one product per run → Shopify draft.</p>
             <div class="pipeline">
-              <span class="pipe-step"><strong>Sheet URL</strong></span>
+              <span class="pipe-step"><strong>Sheet / GO</strong></span>
               <span class="pipe-arrow">→</span>
-              <span class="pipe-step">Smart Scrape</span>
+              <span class="pipe-step">Scrape</span>
               <span class="pipe-arrow">→</span>
-              <span class="pipe-step">AI Listing</span>
+              <span class="pipe-step">Vision + Photoroom</span>
               <span class="pipe-arrow">→</span>
-              <span class="pipe-step">QA ≥ 90</span>
-              <span class="pipe-arrow">→</span>
-              <span class="pipe-step">Photoroom</span>
+              <span class="pipe-step">AI + QA ≥ 90</span>
               <span class="pipe-arrow">→</span>
               <span class="pipe-step"><strong>Shopify Draft</strong></span>
             </div>
@@ -479,7 +478,7 @@
               <div class="card">
                 <h3>What humans still do</h3>
                 <ul>
-                  <li>Paste competitor Product URL</li>
+                  <li>Paste Product URL · or set <code>Batch run = GO</code> for schedule queue</li>
                   <li>Set sell price in Shopify admin after draft</li>
                   <li>Review QA FAIL rows and approve edge cases</li>
                   <li>Edit LookupTables / VariantLibrary presets (one-time setup)</li>
@@ -1320,11 +1319,11 @@
             <div class="grid-4" style="margin-top:1rem">
               <div class="card stat"><div class="num">80%</div><div class="lbl">URLs no browser needed</div></div>
               <div class="card stat"><div class="num">90+</div><div class="lbl">QA gate score</div></div>
-              <div class="card stat"><div class="num">47</div><div class="lbl">Nodes production-ready</div></div>
+              <div class="card stat"><div class="num">64</div><div class="lbl">Nodes in V2 workflow JSON</div></div>
               <div class="card stat"><div class="num">26</div><div class="lbl">Target brands mapped</div></div>
             </div>
             <div class="note note-ok" style="margin-top:1rem">
-              <strong>Bottom line:</strong> The pipeline works end-to-end today. Phases 5a/5b are shipped. Next focus: site-specific parsers (5c–5e) and per-color images.
+              <strong>Bottom line:</strong> End-to-end today — scrape routing (5a/5b), sheet batch queue (#103–#105), vision/ImgBB/QA reliability (#105–#106). Next: site parsers (5c–5e) and per-color images.
             </div>
           </div>
         </section>
