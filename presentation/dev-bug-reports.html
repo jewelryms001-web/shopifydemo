@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DEV BUG REPORTS — ShopifyProductAdd V2</title>
+  <style>
+    :root {
+      --bg: #0a0f14;
+      --surface: #121a22;
+      --surface2: #1a2430;
+      --text: #e8edf2;
+      --muted: #8b9aab;
+      --border: rgba(255, 255, 255, 0.09);
+      --radius: 14px;
+      --font: "Segoe UI", system-ui, Roboto, sans-serif;
+      /* Status palette — distinct from CEO deck */
+      --fixed: #2dd4a8;
+      --fixed-bg: rgba(45, 212, 168, 0.12);
+      --watch: #ffb020;
+      --watch-bg: rgba(255, 176, 32, 0.12);
+      --risk: #ff5c5c;
+      --risk-bg: rgba(255, 92, 92, 0.12);
+      --info: #4db5ff;
+      --info-bg: rgba(77, 181, 255, 0.1);
+      --qa: #b794f6;
+      --qa-bg: rgba(183, 148, 246, 0.12);
+      --link: #6ee7ff;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse 55% 40% at 100% 0%, rgba(77, 181, 255, 0.14), transparent),
+        radial-gradient(ellipse 50% 35% at 0% 100%, rgba(183, 148, 246, 0.1), transparent);
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      min-height: 100vh;
+      position: relative;
+      z-index: 1;
+    }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      nav.side { position: relative; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+    }
+    nav.side {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      padding: 1.25rem 1rem;
+      border-right: 1px solid var(--border);
+      background: rgba(10, 15, 20, 0.92);
+    }
+    nav.side h1 {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--qa);
+      margin-bottom: 0.35rem;
+    }
+    nav.side .title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-bottom: 1rem;
+      line-height: 1.3;
+    }
+    nav.side a {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-decoration: none;
+      padding: 0.35rem 0.5rem;
+      border-radius: 8px;
+      margin-bottom: 0.15rem;
+    }
+    nav.side a:hover { background: var(--surface2); color: var(--text); }
+    nav.side .legend {
+      margin-top: 1.25rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      margin: 0.25rem 0;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    main {
+      padding: 1.5rem 1.75rem 3rem;
+      max-width: 920px;
+    }
+    .meta-bar {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 1.5rem;
+      padding: 0.65rem 0.85rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .meta-bar strong { color: var(--text); }
+    section { margin-bottom: 2rem; scroll-margin-top: 1rem; }
+    section > h2 {
+      font-size: 1.15rem;
+      margin-bottom: 0.75rem;
+      padding-bottom: 0.35rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.15rem;
+      margin-bottom: 0.85rem;
+    }
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.65rem;
+    }
+    .card-head h3 { font-size: 0.95rem; flex: 1; min-width: 200px; }
+    .badge {
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 0.25rem 0.55rem;
+      border-radius: 999px;
+      border: 1px solid;
+    }
+    .badge-fixed { color: var(--fixed); background: var(--fixed-bg); border-color: rgba(45, 212, 168, 0.4); }
+    .badge-watch { color: var(--watch); background: var(--watch-bg); border-color: rgba(255, 176, 32, 0.4); }
+    .badge-risk { color: var(--risk); background: var(--risk-bg); border-color: rgba(255, 92, 92, 0.4); }
+    .badge-qa { color: var(--qa); background: var(--qa-bg); border-color: rgba(183, 148, 246, 0.4); }
+    .id { font-size: 0.68rem; color: var(--muted); font-family: ui-monospace, monospace; }
+    dl { font-size: 0.82rem; }
+    dt {
+      color: var(--info);
+      font-weight: 600;
+      margin-top: 0.55rem;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    dd { color: var(--muted); margin-left: 0; margin-top: 0.2rem; }
+    dd ul { margin: 0.35rem 0 0 1.1rem; }
+    dd li { margin-bottom: 0.25rem; }
+    .pass { color: var(--fixed); }
+    .fail { color: var(--risk); }
+    table.matrix {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+      margin-top: 0.5rem;
+    }
+    .matrix th, .matrix td {
+      border: 1px solid var(--border);
+      padding: 0.45rem 0.55rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    .matrix th { background: var(--surface2); color: var(--text); font-weight: 600; }
+    code, .mono {
+      font-family: ui-monospace, "Cascadia Code", monospace;
+      font-size: 0.85em;
+      background: rgba(0, 0, 0, 0.35);
+      padding: 0.1rem 0.35rem;
+      border-radius: 4px;
+      color: #c5e8ff;
+    }
+    a { color: var(--link); }
+    .toc-note {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 1rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <nav class="side" aria-label="Report sections">
+      <h1>Internal</h1>
+      <div class="title">DEV BUG REPORTS</div>
+      <a href="#overview">Overview</a>
+      <a href="#vision">Vision / Analyze image</a>
+      <a href="#imgbb">ImgBB → Shopify image</a>
+      <a href="#taxonomy">Taxonomy &amp; GID</a>
+      <a href="#qa-copy">QA &amp; FAIL_COPY</a>
+      <a href="#batch">Batch &amp; sheet routing</a>
+      <a href="#scrape">Scrape &amp; browser</a>
+      <a href="#qa-matrix">QA manual matrix</a>
+      <a href="#decisions">Keep / add / TBD</a>
+      <div class="legend">
+        <span><span class="dot" style="background:var(--fixed)"></span> Fixed — verify on import</span>
+        <span><span class="dot" style="background:var(--watch)"></span> Watch — can recur</span>
+        <span><span class="dot" style="background:var(--risk)"></span> High fail risk</span>
+        <span><span class="dot" style="background:var(--qa)"></span> QA owns test data</span>
+      </div>
+    </nav>
+
+    <main>
+      <div class="meta-bar">
+        <strong>Workflow:</strong> <code>ShopifyProductAdd.V2.json</code> &nbsp;|&nbsp;
+        <strong>Sheet:</strong> Master_Sheetv1 &nbsp;|&nbsp;
+        <strong>Last updated:</strong> 2026-09-22 &nbsp;|&nbsp;
+        <strong>Repo docs:</strong> <code>docs/BATCH-RUN-GUIDE.md</code>, <code>docs/SHOPIFY-TAXONOMY.md</code>
+      </div>
+
+      <section id="overview">
+        <h2>Overview</h2>
+        <p class="toc-note">
+          Living register of production bugs we fixed, patterns that <strong>come back</strong> after n8n re-import or sheet mistakes,
+          and what manual QA should exercise. Update this HTML when a new class of failure appears.
+        </p>
+        <table class="matrix">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Area</th>
+              <th>Status</th>
+              <th>Re-import risk</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td class="mono">VIS-01</td><td>Wix / comma in image URL</td><td class="pass">Fixed</td><td>High if Analyze returns to URL mode</td></tr>
+            <tr><td class="mono">VIS-02</td><td>Mango CDN returns AVIF</td><td class="pass">Fixed (PR #111)</td><td>High if Accept header reset</td></tr>
+            <tr><td class="mono">VIS-03</td><td>Huge image / 413 payload</td><td class="watch">Watch</td><td>Medium — URL size in sheet</td></tr>
+            <tr><td class="mono">IMG-01</td><td>ImgBB download for Shopify</td><td class="pass">Fixed (PR #105)</td><td>Medium — rate limits</td></tr>
+            <tr><td class="mono">TAX-01</td><td>Shirt vs T-shirt GID</td><td class="pass">Fixed</td><td>Medium — rule order / haystack</td></tr>
+            <tr><td class="mono">TAX-02</td><td>Dress vs “shirts” prompt</td><td class="pass">Fixed</td><td>Medium</td></tr>
+            <tr><td class="mono">QA-01</td><td>FAIL_COPY wrong baseline</td><td class="pass">Fixed</td><td>Low if Source columns filled</td></tr>
+            <tr><td class="mono">BAT-01</td><td>Batch picks wrong row</td><td class="pass">Fixed</td><td>Low — sheet discipline</td></tr>
+            <tr><td class="mono">SCR-01</td><td>Bot sites / no image</td><td class="watch">Watch</td><td>Ongoing per retailer</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="vision">
+        <h2>Vision / Analyze image</h2>
+
+        <article class="card" id="vis-01">
+          <div class="card-head">
+            <h3>VIS-01 — Comma in CDN URL (Wix / Scene7)</h3>
+            <span class="badge badge-fixed">Fixed</span>
+            <span class="id">PR #106 · binary download path</span>
+          </div>
+          <dl>
+            <dt>What you see</dt>
+            <dd>OpenAI <strong>Bad request</strong> on Analyze image; URL contains <code>w_500,h_500</code> or similar commas.</dd>
+            <dt>Root cause</dt>
+            <dd>n8n OpenAI node <strong>Image URL</strong> mode splits on commas → broken partial URLs.</dd>
+            <dt>Fix (keep)</dt>
+            <dd>
+              <ul>
+                <li>Node <strong>Download image for vision</strong> (HTTP, response = file) → <strong>Analyze image</strong> with <code>inputType: base64</code>, <code>binaryPropertyName: data</code>, <code>detail: low</code>.</li>
+                <li>Do <strong>not</strong> revert Analyze to URL-only mode for production.</li>
+              </ul>
+            </dd>
+            <dt>Usually passes</dt>
+            <dd class="pass">Wix .webp with commas; any single URL with commas in path/query.</dd>
+            <dt>Can still fail</dt>
+            <dd class="fail">Empty <strong>Product image URL</strong>; HTML page URL instead of image; bot block on download (403/HTML body).</dd>
+            <dt>Before deploy / re-import check</dt>
+            <dd>Wiring: <code>Reuse Photoroom output? (false) → Download image for vision → Analyze image → Photoroom</code>.</dd>
+          </dl>
+        </article>
+
+        <article class="card" id="vis-02">
+          <div class="card-head">
+            <h3>VIS-02 — Mango / CDN serves AVIF (not “webp”)</h3>
+            <span class="badge badge-fixed">Fixed</span>
+            <span class="id">PR #111</span>
+          </div>
+          <dl>
+            <dt>What you see</dt>
+            <dd><em>The image data you provided does not represent a valid image</em> — formats listed jpeg/png/gif/webp only.</dd>
+            <dt>Root cause</dt>
+            <dd><strong>Accept: image/avif,…</strong> on download → <code>media.mango.com</code> returns AVIF. OpenAI rejects AVIF.</dd>
+            <dt>Fix (keep)</dt>
+            <dd>Header <code>Accept: image/jpeg,image/png,image/webp,image/gif</code> (no AVIF) on <strong>Download image for vision</strong>.</dd>
+            <dt>Usually passes</dt>
+            <dd class="pass">Mango <code>?wid=1024</code> URLs; most CDNs when JPEG/webp negotiated.</dd>
+            <dt>Can still fail</dt>
+            <dd class="fail">If someone restores old Accept header; CDN returns HTML challenge instead of image.</dd>
+            <dt>Quick verify</dt>
+            <dd>Execute download node only → binary ~80KB JPEG for sample Mango URL in sheet.</dd>
+          </dl>
+        </article>
+
+        <article class="card" id="vis-03">
+          <div class="card-head">
+            <h3>VIS-03 — Large master image / 413 / slow vision</h3>
+            <span class="badge badge-watch">Watch — can recur</span>
+            <span class="id">Not a format bug</span>
+          </div>
+          <dl>
+            <dt>What you see</dt>
+            <dd>Payload too large, timeouts, or heavy runs when <strong>Product image URL</strong> is full-resolution (no <code>wid</code> / width param).</dd>
+            <dt>Root cause</dt>
+            <dd>Binary mode uploads full file bytes to OpenAI. Old mitigation was URL mode + <code>detail: low</code> (broken for comma URLs).</dd>
+            <dt>Current mitigation</dt>
+            <dd>
+              <ul>
+                <li>Keep <code>detail: low</code> on Analyze.</li>
+                <li>Prefer <strong>CDN resize URLs</strong> in sheet/scrape (e.g. Mango <code>?wid=1024</code>, Lululemon <code>?wid=800</code>).</li>
+              </ul>
+            </dd>
+            <dt>Usually passes</dt>
+            <dd class="pass">Rows with width-limited CDN URLs; typical scrape picks first reasonable candidate.</dd>
+            <dt>Can fail</dt>
+            <dd class="fail">4K+ originals; sites with only one huge OG image.</dd>
+            <dt>Future (TBD in QA matrix)</dt>
+            <dd>Normalize URL in scrape/validate; cap bytes after download; separate “vision URL” vs “Photoroom URL”.</dd>
+          </dl>
+        </article>
+      </section>
+
+      <section id="imgbb">
+        <h2>ImgBB → Shopify product image</h2>
+
+        <article class="card" id="img-01">
+          <div class="card-head">
+            <h3>IMG-01 — Download ImgBB for Shopify fails</h3>
+            <span class="badge badge-fixed">Fixed</span>
+            <span class="id">PR #105 · Code node + cache</span>
+          </div>
+          <dl>
+            <dt>What you see</dt>
+            <dd>Shopify create succeeds but image attach fails; “not a valid image”; HTML from ImgBB; intermittent on reruns.</dd>
+            <dt>Root cause</dt>
+            <dd>
+              <ul>
+                <li>ImgBB hotlink / rate limit returns HTML.</li>
+                <li>HTTP GET from n8n without retry or without Photoroom binary fallback.</li>
+                <li>Rapid batch ticks re-hit same ImgBB URL.</li>
+              </ul>
+            </dd>
+            <dt>Fix (keep)</dt>
+            <dd>
+              <ul>
+                <li><strong>Resolve product image</strong> caches Photoroom binary (<code>shopify_image_cache_base64</code>) when small enough.</li>
+                <li><strong>Download ImgBB for Shopify</strong> = Code node: cache → same-run Photoroom binary → HTTP with retries/backoff.</li>
+                <li>Same JPEG-first <code>Accept</code> on HTTP fallback (no AVIF).</li>
+                <li>Schedule batch <strong>≥ 5 minutes</strong> between products.</li>
+              </ul>
+            </dd>
+            <dt>Usually passes</dt>
+            <dd class="pass">First run after Photoroom; rerun with cache; QA retry with <strong>Generated Image URL</strong> filled (skips Photoroom, uses cache path when possible).</dd>
+            <dt>Can fail</dt>
+            <dd class="fail">Many GO rows in &lt;5 min; cleared cache + ImgBB block; invalid ImgBB URL in sheet.</dd>
+            <dt>Manual rerun</dt>
+            <dd>Keep <strong>Generated Image URL</strong>, set <strong>Batch run</strong> = <code>GO</code> — see <code>docs/BATCH-RUN-GUIDE.md</code>.</dd>
+          </dl>
+        </article>
+      </section>
+
+      <section id="taxonomy">
+        <h2>Taxonomy prompt algorithm &amp; GID mismatch</h2>
+
+        <article class="card" id="tax-01">
+          <div class="card-head">
+            <h3>TAX-01 — “Shirt” matched inside “T-shirt” (wrong GID)</h3>
+            <span class="badge badge-fixed">Fixed</span>
+            <span class="id">ORG.TAXONOMY_RULES order</span>
+          </div>
+          <dl>
+            <dt>What you see</dt>
+            <dd>Shopify admin category shows <strong>Shirts</strong> (<code>aa-1-13-7</code>) for a <strong>T-shirt</strong> listing (should be <code>aa-1-13-8</code>).</dd>
+            <dt>Root cause</dt>
+            <dd>Substring / generic <code>shirt</code> rule ran before <code>t-shirt</code> rule; haystack includes title + Prompt Category + tags.</dd>
+            <dt>Fix (keep)</dt>
+            <dd>
+              <ul>
+                <li><code>ORG.TAXONOMY_RULES</code> in <code>scripts/n8n-shopify-organization.js</code> — <strong>t-shirt rules first</strong>, then sweatshirt/hoodie, then dresses, then linen shirt, then generic shirts.</li>
+                <li>GIDs synced from <code>lookup/shopify-taxonomy-gids.json</code> via <code>scripts/fetch-shopify-taxonomy.py</code> + <code>sync-taxonomy-gids-to-org.py</code>.</li>
+              </ul>
+            </dd>
+            <dt>Usually passes</dt>
+            <dd class="pass">Mango linen shirt + Prompt Category “Men &gt; Shirts”; explicit <strong>Shopify Category</strong> GID column overrides auto-map.</dd>
+            <dt>Can fail</dt>
+            <dd class="fail">Ambiguous titles (“shirt dress”); wrong Prompt Category; stale GID map after Shopify taxonomy update.</dd>
+            <dt>Override</dt>
+            <dd>Paste full GID in sheet <strong>Shopify Category</strong> — always wins. See <code>docs/SHOPIFY-TAXONOMY.md</code>.</dd>
+          </dl>
+        </article>
+
+        <article class="card" id="tax-02">
+          <div class="card-head">
+            <h3>TAX-02 — Dress row classified as Shirts (prompt haystack)</h3>
+            <span class="badge badge-fixed">Fixed</span>
+          </div>
+          <dl>
+            <dt>What you see</dt>
+            <dd>Dress product gets shirt taxonomy because Prompt Category or tags say “shirts”.</dd>
+            <dt>Fix (keep)</dt>
+            <dd>Rule <code>dresses?|gowns?</code> <strong>before</strong> generic <code>shirts?</code>; shirt rule excludes <code>dress</code> / <code>maxi</code> in haystack.</dd>
+            <dt>Check after import</dt>
+            <dd>Re-run <code>python3 scripts/sync-org-to-workflow.py</code> if you edit <code>n8n-shopify-organization.js</code> only in git.</dd>
+          </dl>
+        </article>
+      </section>
+
+      <section id="qa-copy">
+        <h2>QA &amp; FAIL_COPY</h2>
+
+        <article class="card" id="qa-01">
+          <div class="card-head">
+            <h3>QA-01 — FAIL_COPY compares against your own listing</h3>
+            <span class="badge badge-fixed">Fixed</span>
+            <span class="id">PR #105</span>
+          </div>
+          <dl>
+            <dt>What you see</dt>
+            <dd>Retry always <strong>FAIL_COPY</strong> even with good prompts; overlap vs competitor never passes.</dd>
+            <dt>Root cause</dt>
+            <dd><strong>Title</strong> / <strong>Description</strong> columns held last AI output, not competitor source text.</dd>
+            <dt>Fix (keep)</dt>
+            <dd>Overlap node uses <strong>Source Title</strong> / <strong>Source Description</strong> (written on scrape). Scrape must run once per URL.</dd>
+            <dt>Usually passes</dt>
+            <dd class="pass">Fresh scrape; source columns populated; AI Score ≥ 90 with mango-linen-style prompts.</dd>
+            <dt>Can fail</dt>
+            <dd class="fail">Manual row without scrape; empty source columns; prompt forbids too much literal overlap with empty paraphrase room.</dd>
+          </dl>
+        </article>
+      </section>
+
+      <section id="batch">
+        <h2>Batch &amp; sheet routing</h2>
+
+        <article class="card" id="bat-01">
+          <div class="card-head">
+            <h3>BAT-01 — Wrong row / nothing_to_process / row 2 loops</h3>
+            <span class="badge badge-fixed">Fixed</span>
+          </div>
+          <dl>
+            <dt>What you see</dt>
+            <dd>Schedule runs empty rows; always row 2; PASS but no Shopify URL never continues.</dd>
+            <dt>Fix (keep)</dt>
+            <dd>Full sheet read + lowest <code>GO</code> row per tick; PASS without Shopify URL still eligible for <code>GO</code>; auto <code>DONE</code> after successful create.</dd>
+            <dt>Ops rules</dt>
+            <dd>Only one <code>GO</code> at a time for predictable queue; interval ≥ 5 min for ImgBB.</dd>
+          </dl>
+        </article>
+      </section>
+
+      <section id="scrape">
+        <h2>Scrape &amp; browser</h2>
+
+        <article class="card" id="scr-01">
+          <div class="card-head">
+            <h3>SCR-01 — NEEDS_BROWSER / SCRAPED_NO_IMAGE</h3>
+            <span class="badge badge-watch">Watch</span>
+          </div>
+          <dl>
+            <dt>What you see</dt>
+            <dd><strong>Scrape Status</strong> NEEDS_BROWSER; empty image; HTTP scrape on Lululemon/Mango/etc.</dd>
+            <dt>Mitigation</dt>
+            <dd>Browserless path; <strong>Force browser</strong>; paste <strong>Product image URL</strong> manually; CDN URL detection in extractors (<code>media.mango.com</code>, <code>/is/image/</code>).</dd>
+            <dt>Can fail</dt>
+            <dd class="fail">Missing Browserless credential; blocked proxy; JS-only image gallery.</dd>
+          </dl>
+        </article>
+      </section>
+
+      <section id="qa-matrix">
+        <h2>QA manual test matrix</h2>
+        <p class="toc-note">
+          QA team fills <strong>Result</strong> and <strong>Decision</strong> columns during manual runs.
+          Test data sets (large images, edge retailers) — <span class="badge badge-qa">initiative TBD</span>.
+        </p>
+        <table class="matrix">
+          <thead>
+            <tr>
+              <th>Scenario</th>
+              <th>Sheet / URL setup</th>
+              <th>Expected</th>
+              <th>Fail signals</th>
+              <th>Result (QA)</th>
+              <th>Keep / fix / new method</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Mango linen (baseline)</td>
+              <td>US/UK Mango URL, image <code>?wid=1024</code>, <code>GO</code></td>
+              <td>Analyze OK → Photoroom → QA ≥90 → draft + taxonomy Shirts</td>
+              <td>Invalid image (check Accept); FAIL_COPY</td>
+              <td><em>pending</em></td>
+              <td><em>TBD</em></td>
+            </tr>
+            <tr>
+              <td>Wix comma webp</td>
+              <td>Product with <code>w_500,h_500</code> in image URL</td>
+              <td>Vision via download node</td>
+              <td>Bad request URL split</td>
+              <td><em>pending</em></td>
+              <td><em>TBD</em></td>
+            </tr>
+            <tr>
+              <td>Large image (stress)</td>
+              <td>Full-res URL <strong>without</strong> wid param</td>
+              <td>TBD — document timeout/413</td>
+              <td>413, slow, vision error</td>
+              <td><em>pending</em></td>
+              <td><em>Add URL normalize?</em></td>
+            </tr>
+            <tr>
+              <td>ImgBB rerun</td>
+              <td>Keep Generated Image URL, <code>GO</code>, 5+ min apart</td>
+              <td>Shopify image attach via cache/retry</td>
+              <td>HTML not image; rate limit</td>
+              <td><em>pending</em></td>
+              <td><em>TBD</em></td>
+            </tr>
+            <tr>
+              <td>T-shirt vs shirt GID</td>
+              <td>T-shirt product, Prompt Category mentions shirts</td>
+              <td><code>aa-1-13-8</code> T-Shirts</td>
+              <td><code>aa-1-13-7</code> Shirts</td>
+              <td><em>pending</em></td>
+              <td><em>Keep rules</em></td>
+            </tr>
+            <tr>
+              <td>Explicit GID override</td>
+              <td><strong>Shopify Category</strong> column set</td>
+              <td>GraphQL uses pasted GID</td>
+              <td>Wrong GID pasted</td>
+              <td><em>pending</em></td>
+              <td><em>Keep override</em></td>
+            </tr>
+            <tr>
+              <td>Batch queue</td>
+              <td>Rows 2–4: only row 3 <code>GO</code></td>
+              <td>Row 3 runs, others skip</td>
+              <td>Row 2 steals run</td>
+              <td><em>pending</em></td>
+              <td><em>Keep batch route</em></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="decisions">
+        <h2>Engineering decisions log (keep / add / drop)</h2>
+        <table class="matrix">
+          <thead>
+            <tr>
+              <th>Method</th>
+              <th>Decision</th>
+              <th>Reason</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Download image for vision + base64 Analyze</td>
+              <td class="pass"><strong>KEEP</strong></td>
+              <td>Only reliable fix for comma URLs; works with Mango when Accept fixed.</td>
+            </tr>
+            <tr>
+              <td>OpenAI Analyze URL mode</td>
+              <td class="fail"><strong>DO NOT</strong> for production</td>
+              <td>Comma split; loses control of CDN content-type negotiation.</td>
+            </tr>
+            <tr>
+              <td>JPEG-first Accept (no AVIF)</td>
+              <td class="pass"><strong>KEEP</strong></td>
+              <td>OpenAI format whitelist; Mango/Lululemon CDNs.</td>
+            </tr>
+            <tr>
+              <td>CDN <code>wid</code> / width in sheet URL</td>
+              <td class="pass"><strong>KEEP</strong> (ops practice)</td>
+              <td>Reduces VIS-03 size risk without new nodes.</td>
+            </tr>
+            <tr>
+              <td>ImgBB binary cache + retry Code node</td>
+              <td class="pass"><strong>KEEP</strong></td>
+              <td>Production stability for Shopify image attach.</td>
+            </tr>
+            <tr>
+              <td>ORG.TAXONOMY_RULES ordered regex</td>
+              <td class="pass"><strong>KEEP</strong></td>
+              <td>Fixes TAX-01/02; sheet GID override for exceptions.</td>
+            </tr>
+            <tr>
+              <td>Separate vision URL vs hero URL</td>
+              <td class="watch"><strong>TBD</strong></td>
+              <td>QA large-file initiative — decide after stress tests.</td>
+            </tr>
+            <tr>
+              <td>Post-download resize Code node</td>
+              <td class="watch"><strong>TBD</strong></td>
+              <td>Only if VIS-03 common in production.</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="toc-note" style="margin-top:1rem;">
+          When you close a QA row, update this file (or git) with date + tester initials in the matrix.
+          Re-import checklist: workflow JSON, run <code>python3 scripts/audit-sheet-csvs.py</code>, spot-check nodes named in this doc.
+        </p>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
