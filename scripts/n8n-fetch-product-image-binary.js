@@ -46,7 +46,7 @@ async function downloadWithRetries(url) {
         returnFullResponse: true,
         headers: {
           'User-Agent': 'Mozilla/5.0 (compatible; ShopifyProductAdd/2.0; +https://8kqexi-2j.myshopify.com)',
-          Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+          Accept: 'image/jpeg,image/png,image/webp,image/gif',
           Referer: 'https://imgbb.com/',
         },
         timeout: 120000,
