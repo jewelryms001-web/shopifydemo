@@ -4,6 +4,9 @@ Analyze image via binary download — fixes Wix/static URLs with commas in the p
 
 n8n OpenAI 'Image URL(s)' splits on commas; URLs like
 .../fit/w_500,h_500,q_90/file.webp break with 'Bad request'.
+
+Also: do not send Accept: image/avif — Mango CDN returns AVIF and OpenAI
+vision only allows jpeg/png/gif/webp ('invalid image' Bad request).
 """
 import json
 import uuid
@@ -45,7 +48,7 @@ DOWNLOAD_NODE = {
                 },
                 {
                     "name": "Accept",
-                    "value": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+                    "value": "image/jpeg,image/png,image/webp,image/gif",
                 },
             ]
         },
@@ -91,7 +94,8 @@ def main():
     if sticky and "comma" not in sticky["parameters"].get("content", "").lower():
         sticky["parameters"]["content"] += (
             "\n\n**Analyze image:** Product image is downloaded first (binary). "
-            "Required for Wix URLs with commas in the path (`w_500,h_500`)."
+            "Required for Wix URLs with commas in the path (`w_500,h_500`). "
+            "Download uses JPEG-first Accept (not AVIF) for Mango/OpenAI."
         )
 
     WORKFLOW.write_text(json.dumps(data, indent=2) + "\n")
