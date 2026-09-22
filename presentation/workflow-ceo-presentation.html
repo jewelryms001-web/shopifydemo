@@ -364,9 +364,9 @@
         <!-- 1 PROJECT OVERVIEW -->
         <section class="slide active" data-title="Project Overview" data-tags="intro overview shopifyproductadd project">
           <div class="slide-inner">
-            <div class="tag">ShopifyProductAdd V2 · Project Presentation · September 2026</div>
+            <div class="tag">ShopifyProductAdd V2 · CEO close · September 2026</div>
             <h1><span class="gradient">One URL → Shopify Draft</span></h1>
-            <p class="lead">AI-powered e-commerce automation: scrape competitor fashion URLs, rewrite listings, pass QA gates, and create multi-variant Shopify draft products — driven by Google Sheets + n8n.</p>
+            <p class="lead">Proven engine: Google Sheets + n8n (64 nodes, QA ≥ 90, batch queue). <strong>Pilot today</strong> — <strong>SaaS portal tomorrow</strong> (Vercel app: Credentials + Workflow).</p>
             <div class="grid-4">
               <div class="card stat"><div class="num">64</div><div class="lbl">Workflow nodes (61 steps + 3 notes)</div></div>
               <div class="card stat"><div class="num">26</div><div class="lbl">Target brand sites</div></div>
@@ -383,7 +383,9 @@
               <span class="pipe-arrow">→</span>
               <span class="pipe-step">Difficulties</span>
               <span class="pipe-arrow">→</span>
-              <span class="pipe-step"><strong>Future</strong></span>
+              <span class="pipe-step">Deal close</span>
+              <span class="pipe-arrow">→</span>
+              <span class="pipe-step"><strong>SaaS portal</strong></span>
             </div>
             <p style="margin-top:0.75rem;font-size:0.78rem;color:var(--muted)">Navigate: sidebar · <kbd>←</kbd> <kbd>→</kbd> keys · search box</p>
           </div>
@@ -1324,6 +1326,113 @@
             </div>
             <div class="note note-ok" style="margin-top:1rem">
               <strong>Bottom line:</strong> End-to-end today — scrape routing (5a/5b), sheet batch queue (#103–#105), vision/ImgBB/QA reliability (#105–#106). Next: site parsers (5c–5e) and per-color images.
+            </div>
+          </div>
+        </section>
+
+        <!-- DEAL CLOSE -->
+        <section class="slide" data-title="Pilot vs Enterprise" data-tags="deal close enterprise saas pilot sheets">
+          <div class="slide-inner">
+            <div class="tag">Deal narrative</div>
+            <h1>Pilot vs enterprise</h1>
+            <table class="dense">
+              <tr><th></th><th>Today (pilot)</th><th>After close (product)</th></tr>
+              <tr><td><strong>Control plane</strong></td><td>Google Sheets + Batch run GO</td><td>Next.js portal · RBAC · audit log</td></tr>
+              <tr><td><strong>Execution</strong></td><td>n8n workflow (64 nodes)</td><td>Same logic → API + workers over time</td></tr>
+              <tr><td><strong>Credentials</strong></td><td>n8n credential store</td><td>Encrypted vault per tenant</td></tr>
+              <tr><td><strong>Who it fits</strong></td><td>Small ops team, fast iteration</td><td>Enterprise merchandising + compliance</td></tr>
+            </table>
+            <div class="note note-ok" style="margin-top:0.75rem">
+              <strong>We are not throwing away the engine.</strong> We productize what already works.
+            </div>
+          </div>
+        </section>
+
+        <section class="slide" data-title="SaaS Portal Preview" data-tags="portal vercel nextjs credentials workflow tabs">
+          <div class="slide-inner">
+            <div class="tag">Product vision · v0 shipped in repo</div>
+            <h1>Portal — two tabs</h1>
+            <p class="lead">Folder <code>apps/portal</code> · deploy on Vercel (root directory = <code>apps/portal</code>). Same colors as this deck.</p>
+            <div class="grid-2">
+              <div class="card">
+                <h3>Tab 1 — Credentials</h3>
+                <ul>
+                  <li>Shopify · Google · OpenAI · Photoroom · ImgBB · Browserless</li>
+                  <li>Today: “via n8n” · Future: connect / rotate in app</li>
+                </ul>
+              </div>
+              <div class="card">
+                <h3>Tab 2 — Workflow</h3>
+                <ul>
+                  <li>Trigger &amp; batch · Scrape · Vision · QA · Shopify</li>
+                  <li>Mirror of n8n — later: live runs &amp; version tag</li>
+                </ul>
+              </div>
+            </div>
+            <p style="font-size:0.78rem;color:var(--muted);margin-top:0.75rem">Demo flow: <strong>this deck</strong> → <strong>live n8n</strong> → <strong>portal URL</strong>.</p>
+          </div>
+        </section>
+
+        <section class="slide" data-title="SaaS Architecture" data-tags="architecture backend frontend database ai rag postgres">
+          <div class="slide-inner">
+            <div class="tag">If deal closes</div>
+            <h1>Front · API · database · AI</h1>
+            <div class="card" style="font-family:monospace;font-size:0.7rem;line-height:1.75;color:var(--muted)">
+              <span style="color:var(--accent2)">Frontend</span> — Next.js on Vercel (portal, approvals UI)<br>
+              &nbsp;&nbsp;↓ HTTPS<br>
+              <span style="color:var(--accent)">Backend API</span> — auth, tenants, jobs, webhooks, audit<br>
+              &nbsp;&nbsp;├─ <span style="color:var(--text)">Postgres</span> — orgs, products, runs, prompts, lookup rules<br>
+              &nbsp;&nbsp;├─ <span style="color:var(--text)">Workers / n8n</span> — scrape · AI · Shopify (migrate gradually)<br>
+              &nbsp;&nbsp;└─ <span style="color:var(--text)">AI layer</span> — RAG on PromptLibrary · QA eval · copilot (future)<br>
+              <span style="color:var(--warn)">Secrets</span> — vault / KMS (replaces scattered n8n keys)
+            </div>
+            <div class="note note-future">
+              <strong>Week 1 after close:</strong> portal on Vercel · n8n stays private · webhook from app in Phase 3.
+            </div>
+          </div>
+        </section>
+
+        <section class="slide" data-title="What Goes Online" data-tags="vercel n8n hosting public private webhook">
+          <div class="slide-inner">
+            <div class="tag">Go-live map</div>
+            <h1>What customers see vs what stays private</h1>
+            <table>
+              <tr><th>Surface</th><th>Hosted</th><th>Role</th></tr>
+              <tr><td><strong>Portal + deck</strong></td><td>Vercel (public)</td><td>Product UI, sales, status</td></tr>
+              <tr><td><strong>n8n</strong></td><td>Private network</td><td>Workflow engine until API parity</td></tr>
+              <tr><td><strong>Google Sheet</strong></td><td>Google</td><td>Pilot ops — phased out per tenant</td></tr>
+              <tr><td><strong>Shopify</strong></td><td>Shopify</td><td>Draft products (output)</td></tr>
+            </table>
+            <p style="font-size:0.8rem;color:var(--muted);margin-top:0.75rem">Never expose n8n editor to the open internet — app is the customer-facing layer.</p>
+          </div>
+        </section>
+
+        <section class="slide" data-title="Decision — Close the Deal" data-tags="decision ask investment ceo close signoff">
+          <div class="slide-inner">
+            <div class="tag">Ask</div>
+            <h1>Decision checklist</h1>
+            <div class="grid-2">
+              <div class="card">
+                <h3>What you get today</h3>
+                <ul>
+                  <li>Working URL → Shopify draft pipeline</li>
+                  <li>Measurable QA + copyright gates</li>
+                  <li>Sheet batch + 26-brand routing</li>
+                  <li>CEO deck + live n8n demo</li>
+                </ul>
+              </div>
+              <div class="card">
+                <h3>What we build after yes</h3>
+                <ul>
+                  <li>Portal v1 on Vercel (credentials + runs)</li>
+                  <li>Postgres + tenant model</li>
+                  <li>Webhook: app → n8n → status in UI</li>
+                  <li>Weekly workflow improvements in git</li>
+                </ul>
+              </div>
+            </div>
+            <div class="note note-ok" style="margin-top:1rem">
+              <strong>Close = fund productization,</strong> not another year of sheet-only pilots.
             </div>
           </div>
         </section>
