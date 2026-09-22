@@ -1,55 +1,80 @@
-import { CREDENTIALS } from '@/lib/workflow-stages';
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { credentialIcon } from '@/lib/credential-icons';
 import styles from './portal.module.css';
 
+type Cred = { id: string; label: string; connected: boolean };
+
 export function CredentialsTab() {
+  const [items, setItems] = useState<Cred[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    const res = await fetch('/api/credentials');
+    const data = await res.json();
+    setItems(data.credentials ?? []);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function toggle(id: string, next: boolean) {
+    setItems((prev) => prev.map((c) => (c.id === id ? { ...c, connected: next } : c)));
+    await fetch('/api/credentials', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, connected: next }),
+    });
+  }
+
+  const connectedCount = items.filter((c) => c.connected).length;
+
   return (
-    <div>
-      <div className={styles.banner}>
-        <strong>v0 — read-only.</strong> Credentials still live in n8n today. After deal close,
-        this tab becomes the encrypted vault (per-tenant Shopify, OpenAI, Browserless, etc.).
-      </div>
+    <div className={styles.credLayout}>
+      <p className={styles.credSummary}>
+        <span className={styles.credSummaryNum}>{connectedCount}</span>
+        <span className={styles.credSummaryLabel}>of {items.length || '—'} linked</span>
+      </p>
 
-      <div className={styles.card}>
-        <h2>Integrations</h2>
-        <p>Status reflects the current pilot: execution in n8n, control in Google Sheets.</p>
-        <div className={styles.grid2}>
-          {CREDENTIALS.map((c) => (
-            <div key={c.id} className={styles.card}>
-              <div className={styles.credHead}>
-                <h3>{c.name}</h3>
-                <span className={styles.status}>via n8n</span>
-              </div>
-              <p>{c.role}</p>
-              <p className={styles.metaRow}>
-                <span className={styles.metaLabel}>Today: </span>
-                {c.pilot}
-              </p>
-              <p className={styles.metaRow}>
-                <span className={styles.metaLabel}>SaaS: </span>
-                {c.future}
-              </p>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className={styles.card} style={{ marginTop: '0.85rem' }}>
-        <h2>Backend &amp; database (planned)</h2>
-        <ul>
-          <li>
-            <strong style={{ color: 'var(--text)' }}>Postgres</strong> — organizations, users,
-            products, run history, prompt versions
-          </li>
-          <li>
-            <strong style={{ color: 'var(--text)' }}>Secrets</strong> — KMS / vault; no keys in git
-            or browser
-          </li>
-          <li>
-            <strong style={{ color: 'var(--text)' }}>AI layer</strong> — RAG on PromptLibrary +
-            disclosure rules; QA eval sets per site tier
-          </li>
-        </ul>
-      </div>
+      <ul className={styles.credGrid}>
+        {loading ? (
+          <li className={styles.credSkeleton} />
+        ) : (
+          items.map((c) => {
+            const Icon = credentialIcon(c.id);
+            return (
+              <li key={c.id} className={styles.credTile}>
+                <div className={styles.credTileLeft}>
+                  <span
+                    className={[
+                      styles.credIconWrap,
+                      c.connected ? styles.credIconOn : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                  >
+                    <Icon size={20} strokeWidth={2} aria-hidden />
+                  </span>
+                  <span className={styles.credName}>{c.label}</span>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={c.connected}
+                  aria-label={`${c.label} ${c.connected ? 'connected' : 'disconnected'}`}
+                  className={[styles.switch, c.connected ? styles.switchOn : ''].filter(Boolean).join(' ')}
+                  onClick={() => toggle(c.id, !c.connected)}
+                >
+                  <span className={styles.switchThumb} />
+                </button>
+              </li>
+            );
+          })
+        )}
+      </ul>
     </div>
   );
 }

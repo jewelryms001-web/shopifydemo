@@ -1,66 +1,176 @@
-import { WORKFLOW_STAGES, WORKFLOW_VERSION } from '@/lib/workflow-stages';
+'use client';
+
+import { ExternalLink, Play, RotateCcw } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { PIPELINE_STEPS } from '@/lib/demo-payload';
+import { pipelineIcon } from '@/lib/pipeline-icons';
 import styles from './portal.module.css';
 
+type DemoRun = {
+  id: number;
+  source_url: string;
+  status: string;
+  shopify_title: string | null;
+  shopify_handle: string | null;
+  shopify_price: string | null;
+  shopify_vendor: string | null;
+  shopify_image: string | null;
+  qa_score: number | null;
+  variant_count: number | null;
+  draft_url: string | null;
+  created_at: string;
+};
+
+const STEP_MS = 720;
+
 export function WorkflowTab() {
+  const [run, setRun] = useState<DemoRun | null>(null);
+  const [activeStep, setActiveStep] = useState(-1);
+  const [running, setRunning] = useState(false);
+  const [doneSteps, setDoneSteps] = useState<Set<string>>(new Set());
+
+  const loadLatest = useCallback(async () => {
+    const res = await fetch('/api/demo/latest');
+    const data = await res.json();
+    if (data.run) setRun(data.run);
+  }, []);
+
+  useEffect(() => {
+    loadLatest();
+  }, [loadLatest]);
+
+  async function playDemo() {
+    if (running) return;
+    setRunning(true);
+    setDoneSteps(new Set());
+    setActiveStep(0);
+
+    for (let i = 0; i < PIPELINE_STEPS.length; i++) {
+      setActiveStep(i);
+      await new Promise((r) => setTimeout(r, STEP_MS));
+      setDoneSteps((prev) => new Set(prev).add(PIPELINE_STEPS[i].id));
+    }
+
+    setActiveStep(-1);
+    const res = await fetch('/api/demo/run', { method: 'POST' });
+    const data = await res.json();
+    if (data.run) setRun(data.run);
+    setRunning(false);
+  }
+
   return (
-    <div>
-      <div className={styles.banner}>
-        <strong>{WORKFLOW_VERSION}</strong> — same pipeline as{' '}
-        <code style={{ color: 'var(--accent)' }}>ShopifyProductAdd.V2.json</code>. This view will
-        sync from n8n API (executions, version tag) in Phase 1.
-      </div>
-
-      <div className={styles.card}>
-        <h2>End-to-end pipeline</h2>
-        <div className={styles.pipeline}>
-          <span className={styles.pipeStep}><strong>URL / GO</strong></span>
-          <span className={styles.pipeArrow}>→</span>
-          <span className={styles.pipeStep}>Scrape</span>
-          <span className={styles.pipeArrow}>→</span>
-          <span className={styles.pipeStep}>Vision + Image</span>
-          <span className={styles.pipeArrow}>→</span>
-          <span className={styles.pipeStep}>QA ≥ 90</span>
-          <span className={styles.pipeArrow}>→</span>
-          <span className={styles.pipeStep}><strong>Shopify draft</strong></span>
+    <div className={styles.workflowLayout}>
+      <section className={styles.demoPanel}>
+        <div className={styles.demoTop}>
+          <button
+            type="button"
+            className={styles.runBtn}
+            onClick={playDemo}
+            disabled={running}
+          >
+            {running ? (
+              <span className={styles.runBtnInner}>
+                <span className={styles.spinner} aria-hidden />
+                Running
+              </span>
+            ) : (
+              <span className={styles.runBtnInner}>
+                <Play size={16} fill="currentColor" aria-hidden />
+                Demo run
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            className={styles.ghostBtn}
+            onClick={loadLatest}
+            disabled={running}
+            title="Reload last saved run"
+          >
+            <RotateCcw size={15} aria-hidden />
+          </button>
         </div>
-        <p>
-          Dual trigger: Google Sheets edit or Schedule batch with <code>Batch run = GO</code> (one
-          row per tick).
-        </p>
-      </div>
 
-      {WORKFLOW_STAGES.map((stage) => (
-        <div key={stage.id} className={styles.stage}>
-          <div className={styles.stageHead}>
-            <span className={styles.stageTitle}>{stage.title}</span>
-            <span className={styles.stageId}>{stage.id}</span>
-          </div>
-          <p>{stage.summary}</p>
-          <div className={styles.nodeList}>
-            {stage.nodes.map((n) => (
-              <span key={n} className={styles.nodeChip}>{n}</span>
-            ))}
-          </div>
-        </div>
-      ))}
+        <ol className={styles.stepRail} aria-label="Pipeline">
+          {PIPELINE_STEPS.map((step, i) => {
+            const Icon = pipelineIcon(step.icon);
+            const isActive = activeStep === i;
+            const isDone = doneSteps.has(step.id) || (!running && run?.status === 'complete');
+            return (
+              <li
+                key={step.id}
+                className={[
+                  styles.stepNode,
+                  isActive ? styles.stepNodeActive : '',
+                  isDone ? styles.stepNodeDone : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+              >
+                <span className={styles.stepIconWrap}>
+                  <Icon size={18} strokeWidth={2} aria-hidden />
+                </span>
+                <span className={styles.stepLabel}>{step.label}</span>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
 
-      <div className={styles.card} style={{ marginTop: '0.85rem' }}>
-        <h2>What goes online (Vercel + private n8n)</h2>
-        <ul>
-          <li>
-            <strong style={{ color: 'var(--text)' }}>Public:</strong> this portal, CEO deck,
-            marketing
-          </li>
-          <li>
-            <strong style={{ color: 'var(--text)' }}>Private:</strong> n8n editor &amp; webhooks
-            (VPN / IP allowlist)
-          </li>
-          <li>
-            <strong style={{ color: 'var(--text)' }}>Next:</strong> app webhook → trigger workflow →
-            status in Workflow tab
-          </li>
-        </ul>
-      </div>
+      <section
+        className={[styles.shopifyCard, run ? styles.shopifyCardLive : ''].filter(Boolean).join(' ')}
+        aria-live="polite"
+      >
+        {!run ? (
+          <div className={styles.shopifyEmpty}>
+            <ShoppingBagPlaceholder />
+            <span>Run demo to preview Shopify draft</span>
+          </div>
+        ) : (
+          <>
+            <div className={styles.shopifyMedia}>
+              {run.shopify_image ? (
+                <img src={run.shopify_image} alt="" className={styles.shopifyImg} />
+              ) : (
+                <ShoppingBagPlaceholder />
+              )}
+              {run.qa_score != null && (
+                <span className={styles.qaBadge}>{run.qa_score} QA</span>
+              )}
+            </div>
+            <div className={styles.shopifyMeta}>
+              <p className={styles.shopifyVendor}>{run.shopify_vendor}</p>
+              <h2 className={styles.shopifyTitle}>{run.shopify_title}</h2>
+              <p className={styles.shopifyPrice}>
+                £{run.shopify_price}
+                {run.variant_count != null && (
+                  <span className={styles.variantCount}>{run.variant_count} variants</span>
+                )}
+              </p>
+              {run.draft_url && (
+                <a
+                  className={styles.draftLink}
+                  href={run.draft_url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Draft in Shopify
+                  <ExternalLink size={14} aria-hidden />
+                </a>
+              )}
+            </div>
+          </>
+        )}
+      </section>
     </div>
+  );
+}
+
+function ShoppingBagPlaceholder() {
+  const Icon = pipelineIcon('bag');
+  return (
+    <span className={styles.placeholderIcon}>
+      <Icon size={28} strokeWidth={1.5} aria-hidden />
+    </span>
   );
 }
