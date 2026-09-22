@@ -34,21 +34,6 @@ function initSchema(database: Database.Database) {
       sort_order INTEGER NOT NULL DEFAULT 0
     );
 
-    CREATE TABLE IF NOT EXISTS demo_runs (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      source_url TEXT NOT NULL,
-      status TEXT NOT NULL,
-      shopify_title TEXT,
-      shopify_handle TEXT,
-      shopify_price TEXT,
-      shopify_vendor TEXT,
-      shopify_image TEXT,
-      qa_score INTEGER,
-      variant_count INTEGER,
-      draft_url TEXT,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
     CREATE TABLE IF NOT EXISTS products (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       product_url TEXT NOT NULL,
@@ -83,21 +68,6 @@ export type CredentialRow = {
   sort_order: number;
 };
 
-export type DemoRunRow = {
-  id: number;
-  source_url: string;
-  status: string;
-  shopify_title: string | null;
-  shopify_handle: string | null;
-  shopify_price: string | null;
-  shopify_vendor: string | null;
-  shopify_image: string | null;
-  qa_score: number | null;
-  variant_count: number | null;
-  draft_url: string | null;
-  created_at: string;
-};
-
 export type ProductRow = {
   id: number;
   product_url: string;
@@ -115,39 +85,6 @@ export function setCredentialConnected(id: string, connected: boolean) {
   ensureDb()
     .prepare('UPDATE credentials SET connected = ? WHERE id = ?')
     .run(connected ? 1 : 0, id);
-}
-
-export function getLatestDemoRun(): DemoRunRow | undefined {
-  return ensureDb()
-    .prepare('SELECT * FROM demo_runs ORDER BY id DESC LIMIT 1')
-    .get() as DemoRunRow | undefined;
-}
-
-export function insertDemoRun(run: Omit<DemoRunRow, 'id' | 'created_at'>) {
-  const r = ensureDb()
-    .prepare(`
-      INSERT INTO demo_runs (
-        source_url, status, shopify_title, shopify_handle, shopify_price,
-        shopify_vendor, shopify_image, qa_score, variant_count, draft_url
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `)
-    .run(
-      run.source_url,
-      run.status,
-      run.shopify_title,
-      run.shopify_handle,
-      run.shopify_price,
-      run.shopify_vendor,
-      run.shopify_image,
-      run.qa_score,
-      run.variant_count,
-      run.draft_url,
-    );
-  return Number(r.lastInsertRowid);
-}
-
-export function getDemoRunById(id: number): DemoRunRow | undefined {
-  return ensureDb().prepare('SELECT * FROM demo_runs WHERE id = ?').get(id) as DemoRunRow | undefined;
 }
 
 export function insertProduct(product: ProductRecord): number {

@@ -1,6 +1,6 @@
 # ShopifyProductAdd Portal
 
-Enterprise SaaS **shell** (Product + Run + Connect tabs). Matches the CEO deck color palette.
+Enterprise SaaS **shell** (Product + Connect tabs). Matches the CEO deck color palette.
 
 **Product tab:** paste a competitor URL → animated pipeline → sheet-aligned fields + Shopify-style preview card.  
 **Execution today:** `ShopifyProductAdd.V2.json` (n8n) + Google Sheets pilot.  
