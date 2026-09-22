@@ -47,7 +47,13 @@ Still works: edit **Product URL** on a single row for an immediate run (poll ~1 
 
 ## Re-run a failed row
 
-Clear **QA Status** / **AI Score** (and **Shopify Product URL** if redoing Shopify). Set **Batch run** = `GO` again or re-touch **Product URL**.
+| Failure | What to do |
+|---------|------------|
+| **Download ImgBB for Shopify** | Keep **Generated Image URL** (ImgBB). Set **Batch run** = `GO`. Latest workflow caches the Photoroom binary when possible and retries ImgBB HTTP with backoff. Use schedule **≥ 5 min** — ImgBB often blocks rapid repeat downloads. |
+| **FAIL_COPY** on rerun | **Title** / **Description** on the sheet may be your *last AI listing*, not the competitor. Overlap now uses **Source Title** / **Source Description** (filled on scrape). If missing, re-scrape once or paste competitor text into those columns. |
+| **QA PASS** but no Shopify draft | Set **Batch run** = `GO` — row is **not** skipped just because **AI Score** ≥ 90 when there is no **Shopify Product URL**. |
+
+Clear **Shopify Product URL** if you need a full Shopify re-create. Set **Batch run** = `GO` (only on rows you want — see below).
 
 ## Tuning
 
@@ -62,9 +68,11 @@ In n8n, open **Schedule batch** to change interval (default 5 minutes). Use **�
 
 For batch testing: use **Execute workflow** and ensure the run goes **Schedule batch → Read Master sheet rows → Batch route rows → Validate**.
 
-## Why it keeps running row 2
+## Why it runs a different row than you expected
 
-The workflow always picks the **first row that is not “done”** (top to bottom among `GO` rows on schedule).
+On **Schedule batch**, only **one** `GO` row runs per tick: the **lowest row number** with **Batch run** = `GO`. If row 2 still has `GO`, row 10 will not run until row 2 is `DONE` / cleared or finished.
+
+Set **Batch run** = `GO` **only** on the row you want next. Set **`DONE`** on finished rows so the queue does not jump back.
 
 Row 2 runs again when **any** of these are true:
 
