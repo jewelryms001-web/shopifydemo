@@ -1,13 +1,12 @@
 'use client';
 
-import { KeyRound, Package, Workflow } from 'lucide-react';
+import { KeyRound, Package } from 'lucide-react';
 import { useState } from 'react';
 import { CredentialsTab } from './CredentialsTab';
 import { ProductTab } from './ProductTab';
-import { WorkflowTab } from './WorkflowTab';
 import styles from './portal.module.css';
 
-type Tab = 'product' | 'workflow' | 'credentials';
+type Tab = 'product' | 'credentials';
 
 export function PortalShell() {
   const [tab, setTab] = useState<Tab>('product');
@@ -37,14 +36,6 @@ export function PortalShell() {
         </button>
         <button
           type="button"
-          className={tab === 'workflow' ? styles.tabActive : styles.tab}
-          onClick={() => setTab('workflow')}
-        >
-          <Workflow size={16} aria-hidden />
-          Run
-        </button>
-        <button
-          type="button"
           className={tab === 'credentials' ? styles.tabActive : styles.tab}
           onClick={() => setTab('credentials')}
         >
@@ -54,9 +45,7 @@ export function PortalShell() {
       </nav>
 
       <main className={styles.main}>
-        {tab === 'product' && <ProductTab />}
-        {tab === 'workflow' && <WorkflowTab />}
-        {tab === 'credentials' && <CredentialsTab />}
+        {tab === 'product' ? <ProductTab /> : <CredentialsTab />}
       </main>
     </div>
   );
