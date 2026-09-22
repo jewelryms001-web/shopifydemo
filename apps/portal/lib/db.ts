@@ -1,8 +1,16 @@
 import Database from 'better-sqlite3';
 import fs from 'fs';
 import path from 'path';
+import type { ProductRecord } from './product-types';
 
-const DATA_DIR = path.join(process.cwd(), 'data');
+function resolveDataDir() {
+  if (process.env.PORTAL_DB_DIR) return process.env.PORTAL_DB_DIR;
+  // Vercel serverless: only /tmp is writable
+  if (process.env.VERCEL) return path.join('/tmp', 'shopify-product-add-portal');
+  return path.join(process.cwd(), 'data');
+}
+
+const DATA_DIR = resolveDataDir();
 const DB_PATH = path.join(DATA_DIR, 'portal.db');
 
 let db: Database.Database | null = null;
@@ -40,6 +48,13 @@ function initSchema(database: Database.Database) {
       draft_url TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS products (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      product_url TEXT NOT NULL,
+      payload_json TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
 }
 
@@ -59,24 +74,6 @@ function seedIfEmpty(database: Database.Database) {
     'INSERT INTO credentials (id, label, connected, sort_order) VALUES (?, ?, ?, ?)',
   );
   for (const row of creds) ins.run(...row);
-
-  database.prepare(`
-    INSERT INTO demo_runs (
-      source_url, status, shopify_title, shopify_handle, shopify_price,
-      shopify_vendor, shopify_image, qa_score, variant_count, draft_url
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    'https://www.everlane.com/products/mens-organic-cotton-tee',
-    'complete',
-    'Organic Cotton Crew Tee — Stone',
-    'organic-cotton-crew-stone',
-    '38.00',
-    'Everlane',
-    'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=400',
-    94,
-    6,
-    'https://admin.shopify.com/store/demo/products/organic-cotton-crew-stone',
-  );
 }
 
 export type CredentialRow = {
@@ -98,6 +95,13 @@ export type DemoRunRow = {
   qa_score: number | null;
   variant_count: number | null;
   draft_url: string | null;
+  created_at: string;
+};
+
+export type ProductRow = {
+  id: number;
+  product_url: string;
+  payload_json: string;
   created_at: string;
 };
 
@@ -144,4 +148,43 @@ export function insertDemoRun(run: Omit<DemoRunRow, 'id' | 'created_at'>) {
 
 export function getDemoRunById(id: number): DemoRunRow | undefined {
   return ensureDb().prepare('SELECT * FROM demo_runs WHERE id = ?').get(id) as DemoRunRow | undefined;
+}
+
+export function insertProduct(product: ProductRecord): number {
+  const r = ensureDb()
+    .prepare('INSERT INTO products (product_url, payload_json) VALUES (?, ?)')
+    .run(product.productUrl, JSON.stringify(product));
+  return Number(r.lastInsertRowid);
+}
+
+export function getLatestProduct(): ProductRecord | undefined {
+  const row = ensureDb()
+    .prepare('SELECT * FROM products ORDER BY id DESC LIMIT 1')
+    .get() as ProductRow | undefined;
+  if (!row) return undefined;
+  try {
+    return JSON.parse(row.payload_json) as ProductRecord;
+  } catch {
+    return undefined;
+  }
+}
+
+export function getProductById(id: number): ProductRecord | undefined {
+  const row = ensureDb().prepare('SELECT * FROM products WHERE id = ?').get(id) as ProductRow | undefined;
+  if (!row) return undefined;
+  try {
+    return JSON.parse(row.payload_json) as ProductRecord;
+  } catch {
+    return undefined;
+  }
+}
+
+/** For health checks / debugging deploy issues. */
+export function dbDiagnostics() {
+  return {
+    dataDir: DATA_DIR,
+    dbPath: DB_PATH,
+    writable: fs.existsSync(DATA_DIR),
+    vercel: Boolean(process.env.VERCEL),
+  };
 }

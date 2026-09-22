@@ -1,0 +1,243 @@
+'use client';
+
+import { Link2, Play, RotateCcw } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import type { ProductRecord } from '@/lib/product-types';
+import { PIPELINE_STEPS } from '@/lib/demo-payload';
+import { pipelineIcon } from '@/lib/pipeline-icons';
+import { ShopifyPreviewCard } from './ShopifyPreviewCard';
+import styles from './portal.module.css';
+
+const DEFAULT_URL =
+  'https://shop.mango.com/us/en/p/men/shirts/linen/regular-fit-100-linen-shirt/37031400/51/00';
+
+const STEP_MS = 650;
+
+type FieldGroup = {
+  title: string;
+  fields: { key: keyof ProductRecord; label: string; multiline?: boolean }[];
+};
+
+const FIELD_GROUPS: FieldGroup[] = [
+  {
+    title: 'Source',
+    fields: [
+      { key: 'productUrl', label: 'Product URL' },
+      { key: 'vendor', label: 'Vendor' },
+      { key: 'productCategory', label: 'Product category' },
+      { key: 'sourceTitle', label: 'Source title' },
+      { key: 'sourceDescription', label: 'Source description', multiline: true },
+      { key: 'scrapeStatus', label: 'Scrape status' },
+      { key: 'scrapeMethod', label: 'Scrape method' },
+    ],
+  },
+  {
+    title: 'Variants',
+    fields: [
+      { key: 'variantProfile', label: 'Variant profile' },
+      { key: 'variantPresetId', label: 'Variant preset ID' },
+      { key: 'option1Name', label: 'Option 1 name' },
+      { key: 'option1Values', label: 'Option 1 values' },
+      { key: 'option2Name', label: 'Option 2 name' },
+      { key: 'option2Values', label: 'Option 2 values' },
+      { key: 'sizes', label: 'Sizes' },
+      { key: 'colors', label: 'Colors' },
+      { key: 'price', label: 'Price' },
+      { key: 'sku', label: 'SKU' },
+      { key: 'inventoryQuantity', label: 'Inventory qty' },
+    ],
+  },
+  {
+    title: 'Listing copy',
+    fields: [
+      { key: 'title', label: 'Title' },
+      { key: 'description', label: 'Description (HTML)', multiline: true },
+      { key: 'collection', label: 'Collection' },
+      { key: 'tags', label: 'Tags' },
+      { key: 'status', label: 'Status' },
+    ],
+  },
+  {
+    title: 'SEO & media',
+    fields: [
+      { key: 'seoTitle', label: 'SEO title' },
+      { key: 'seoDescription', label: 'SEO description', multiline: true },
+      { key: 'imageAlt', label: 'Image alt text' },
+      { key: 'productImageUrl', label: 'Scraped image URL' },
+      { key: 'generatedImageUrl', label: 'Generated image URL' },
+      { key: 'shopifyImageUrl', label: 'Shopify CDN image' },
+      { key: 'urlHandle', label: 'URL handle' },
+    ],
+  },
+  {
+    title: 'QA & Shopify',
+    fields: [
+      { key: 'qaStatus', label: 'QA status' },
+      { key: 'aiScore', label: 'AI score' },
+      { key: 'overlapPercent', label: 'Overlap %' },
+      { key: 'qaIssues', label: 'QA notes', multiline: true },
+      { key: 'taxonomyCategoryGid', label: 'Taxonomy GID' },
+      { key: 'shopifyProductUrl', label: 'Shopify product URL' },
+    ],
+  },
+];
+
+function formatValue(product: ProductRecord, key: keyof ProductRecord) {
+  const v = product[key];
+  if (v === null || v === undefined || v === '') return '—';
+  return String(v);
+}
+
+export function ProductTab() {
+  const [url, setUrl] = useState(DEFAULT_URL);
+  const [product, setProduct] = useState<ProductRecord | null>(null);
+  const [running, setRunning] = useState(false);
+  const [activeStep, setActiveStep] = useState(-1);
+  const [doneSteps, setDoneSteps] = useState<Set<string>>(new Set());
+  const [error, setError] = useState<string | null>(null);
+
+  const loadLatest = useCallback(async () => {
+    const res = await fetch('/api/product/latest');
+    const data = await res.json();
+    if (data.product) {
+      setProduct(data.product);
+      setUrl(data.product.productUrl || DEFAULT_URL);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadLatest();
+  }, [loadLatest]);
+
+  async function runPipeline() {
+    if (running) return;
+    setError(null);
+    setRunning(true);
+    setDoneSteps(new Set());
+    setActiveStep(0);
+    setProduct(null);
+
+    for (let i = 0; i < PIPELINE_STEPS.length; i++) {
+      setActiveStep(i);
+      await new Promise((r) => setTimeout(r, STEP_MS));
+      setDoneSteps((prev) => new Set(prev).add(PIPELINE_STEPS[i].id));
+    }
+
+    setActiveStep(-1);
+
+    try {
+      const res = await fetch('/api/product/process', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Request failed');
+        setRunning(false);
+        return;
+      }
+      setProduct(data.product);
+    } catch {
+      setError('Network error — try again');
+    }
+    setRunning(false);
+  }
+
+  return (
+    <div className={styles.productLayout}>
+      <div className={styles.productMain}>
+        <section className={styles.urlPanel}>
+          <label className={styles.urlLabel} htmlFor="product-url">
+            Competitor product URL
+          </label>
+          <div className={styles.urlRow}>
+            <span className={styles.urlIcon} aria-hidden>
+              <Link2 size={16} />
+            </span>
+            <input
+              id="product-url"
+              className={styles.urlInput}
+              type="url"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://shop.mango.com/…"
+              disabled={running}
+            />
+          </div>
+          <div className={styles.demoTop}>
+            <button type="button" className={styles.runBtn} onClick={runPipeline} disabled={running}>
+              {running ? (
+                <span className={styles.runBtnInner}>
+                  <span className={styles.spinner} aria-hidden />
+                  Processing…
+                </span>
+              ) : (
+                <span className={styles.runBtnInner}>
+                  <Play size={16} fill="currentColor" aria-hidden />
+                  Run pipeline
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              className={styles.ghostBtn}
+              onClick={loadLatest}
+              disabled={running}
+              title="Reload last saved product"
+            >
+              <RotateCcw size={15} aria-hidden />
+            </button>
+          </div>
+          {error && <p className={styles.errorBanner}>{error}</p>}
+
+          <ol className={styles.stepRailCompact} aria-label="Pipeline progress">
+            {PIPELINE_STEPS.map((step, i) => {
+              const Icon = pipelineIcon(step.icon);
+              const isActive = activeStep === i;
+              const isDone = doneSteps.has(step.id) || (!running && product != null);
+              return (
+                <li
+                  key={step.id}
+                  className={[
+                    styles.stepChip,
+                    isActive ? styles.stepChipActive : '',
+                    isDone ? styles.stepChipDone : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                >
+                  <Icon size={14} aria-hidden />
+                  {step.label}
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+
+        {product && (
+          <section className={styles.fieldStack} aria-label="Product fields">
+            {FIELD_GROUPS.map((group) => (
+              <details key={group.title} className={styles.fieldGroup} open={group.title === 'Listing copy'}>
+                <summary className={styles.fieldGroupTitle}>{group.title}</summary>
+                <dl className={styles.fieldGrid}>
+                  {group.fields.map(({ key, label, multiline }) => (
+                    <div key={key} className={multiline ? styles.fieldRowWide : styles.fieldRow}>
+                      <dt>{label}</dt>
+                      <dd>{formatValue(product, key)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </details>
+            ))}
+          </section>
+        )}
+      </div>
+
+      <aside className={styles.productAside}>
+        <p className={styles.previewLabel}>Shopify admin preview</p>
+        <ShopifyPreviewCard product={product} live={!running && product != null} />
+      </aside>
+    </div>
+  );
+}

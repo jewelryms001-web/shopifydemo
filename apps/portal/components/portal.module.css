@@ -1,10 +1,18 @@
-.shell {
+.shell,
+.shellWide {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  max-width: 960px;
   margin: 0 auto;
   padding: 1.5rem 1.25rem 2.5rem;
+}
+
+.shell {
+  max-width: 960px;
+}
+
+.shellWide {
+  max-width: 1180px;
 }
 
 .header {
@@ -549,4 +557,347 @@
   100% {
     background-position: -100% 0;
   }
+}
+
+/* —— Product tab —— */
+
+.productLayout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .productLayout {
+    grid-template-columns: 1.15fr 0.85fr;
+  }
+}
+
+.productMain {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.productAside {
+  position: sticky;
+  top: 1rem;
+}
+
+.previewLabel {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  margin-bottom: 0.45rem;
+  padding-left: 0.15rem;
+}
+
+.urlPanel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.1rem 1.05rem;
+}
+
+.urlLabel {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 0.45rem;
+}
+
+.urlRow {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.25);
+  margin-bottom: 0.75rem;
+}
+
+.urlIcon {
+  display: flex;
+  align-items: center;
+  padding: 0 0.65rem;
+  color: var(--muted);
+  border-right: 1px solid var(--border);
+}
+
+.urlInput {
+  flex: 1;
+  font: inherit;
+  font-size: 0.78rem;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  padding: 0.65rem 0.75rem;
+  min-width: 0;
+}
+
+.urlInput:focus {
+  outline: none;
+}
+
+.urlInput:disabled {
+  opacity: 0.65;
+}
+
+.errorBanner {
+  font-size: 0.75rem;
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  border-radius: 10px;
+  padding: 0.45rem 0.65rem;
+  margin-bottom: 0.65rem;
+}
+
+.stepRailCompact {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.85rem;
+}
+
+.stepChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.65rem;
+  font-weight: 600;
+  padding: 0.28rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+}
+
+.stepChipActive {
+  color: var(--text);
+  border-color: rgba(124, 108, 255, 0.45);
+  background: rgba(124, 108, 255, 0.15);
+}
+
+.stepChipDone {
+  color: var(--accent);
+  border-color: rgba(200, 245, 66, 0.35);
+  background: rgba(200, 245, 66, 0.08);
+}
+
+.fieldStack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.fieldGroup {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.35rem 0.85rem 0.75rem;
+}
+
+.fieldGroupTitle {
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.55rem 0.15rem;
+  list-style: none;
+  color: var(--text);
+}
+
+.fieldGroupTitle::-webkit-details-marker {
+  display: none;
+}
+
+.fieldGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.45rem 1rem;
+  margin: 0;
+}
+
+@media (min-width: 640px) {
+  .fieldGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.fieldRow,
+.fieldRowWide {
+  min-width: 0;
+}
+
+.fieldRowWide {
+  grid-column: 1 / -1;
+}
+
+.fieldRow dt,
+.fieldRowWide dt {
+  font-size: 0.62rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin-bottom: 0.12rem;
+}
+
+.fieldRow dd,
+.fieldRowWide dd {
+  font-size: 0.76rem;
+  line-height: 1.45;
+  word-break: break-word;
+  margin: 0;
+  color: var(--text);
+}
+
+/* Shopify admin-style preview */
+
+.shopifyCardAdmin {
+  min-height: 360px;
+}
+
+.shopifyAdminBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.shopifyAdminPill {
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.22rem 0.45rem;
+  border-radius: 6px;
+  background: rgba(124, 108, 255, 0.2);
+  color: var(--accent2);
+}
+
+.shopifyQaPass {
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: #34d399;
+}
+
+.shopifyQaWarn {
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: #fbbf24;
+}
+
+.shopifyAdminBody {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 480px) {
+  .shopifyAdminBody {
+    flex-direction: row;
+  }
+}
+
+.shopifyMediaTall {
+  flex: 0 0 42%;
+  aspect-ratio: 3 / 4;
+  max-height: 280px;
+  background: rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+.shopifyMediaPlaceholder {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.shopifyAdminMeta {
+  flex: 1;
+  padding: 0.85rem 0.9rem 1rem;
+  min-width: 0;
+}
+
+.shopifyTags {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  font-size: 0.68rem;
+  color: var(--muted);
+  margin: 0.35rem 0 0.55rem;
+  line-height: 1.4;
+}
+
+.shopifyDescHtml {
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: var(--muted);
+  margin-bottom: 0.65rem;
+  max-height: 5.5rem;
+  overflow: hidden;
+}
+
+.shopifyDescHtml p {
+  margin: 0 0 0.35rem;
+}
+
+.shopifyMiniDl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35rem 0.75rem;
+  margin: 0 0 0.65rem;
+  font-size: 0.68rem;
+}
+
+.shopifyMiniDl dt {
+  color: var(--muted);
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.shopifyMiniDl dd {
+  margin: 0;
+  font-weight: 500;
+  word-break: break-all;
+}
+
+.shopifySeoBlock {
+  border-top: 1px dashed var(--border);
+  padding-top: 0.55rem;
+  margin-bottom: 0.5rem;
+}
+
+.shopifySeoLabel {
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin-bottom: 0.25rem;
+}
+
+.shopifySeoTitle {
+  font-size: 0.72rem;
+  color: #8ab4f8;
+  font-weight: 600;
+  line-height: 1.35;
+  margin-bottom: 0.2rem;
+}
+
+.shopifySeoDesc {
+  font-size: 0.68rem;
+  color: var(--muted);
+  line-height: 1.4;
 }
