@@ -2,98 +2,71 @@
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  max-width: 1100px;
+  max-width: 960px;
   margin: 0 auto;
-  padding: 1.25rem 1.5rem 2rem;
+  padding: 1.5rem 1.25rem 2.5rem;
 }
 
 .header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  flex-wrap: wrap;
-  margin-bottom: 1.25rem;
+  margin-bottom: 1.35rem;
 }
 
 .brand {
   display: flex;
-  gap: 0.85rem;
+  gap: 0.75rem;
   align-items: center;
 }
 
 .brandMark {
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 12px;
+  width: 2.65rem;
+  height: 2.65rem;
+  border-radius: 14px;
   background: linear-gradient(135deg, var(--accent2), var(--accent));
   color: #08080d;
-  font-weight: 800;
-  font-size: 0.75rem;
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow: 0 8px 28px rgba(124, 108, 255, 0.35);
 }
 
 .title {
-  font-size: 1.25rem;
+  font-size: 1.15rem;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
 }
 
 .subtitle {
-  font-size: 0.8rem;
+  font-size: 0.72rem;
   color: var(--muted);
-  margin-top: 0.15rem;
-}
-
-.headerRight {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-}
-
-.pill {
-  font-size: 0.7rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 0.35rem 0.65rem;
-  border-radius: 999px;
-  background: rgba(200, 245, 66, 0.12);
-  color: var(--accent);
-  border: 1px solid rgba(200, 245, 66, 0.35);
-}
-
-.deckLink {
-  font-size: 0.8rem;
-  padding: 0.4rem 0.75rem;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--card);
-}
-
-.deckLink:hover {
-  background: var(--card-hover);
-  text-decoration: none;
+  margin-top: 0.12rem;
 }
 
 .tabs {
   display: flex;
-  gap: 0.5rem;
-  margin-bottom: 1.25rem;
+  gap: 0.45rem;
+  margin-bottom: 1.35rem;
 }
 
 .tab,
 .tabActive {
   font: inherit;
   cursor: pointer;
-  padding: 0.55rem 1.1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 1rem;
   border-radius: 12px;
   border: 1px solid var(--border);
   background: var(--card);
   color: var(--muted);
-  transition: 0.2s ease;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.15s ease;
 }
 
 .tab:hover {
@@ -112,162 +85,468 @@
   flex: 1;
 }
 
-.footer {
-  margin-top: 2rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--border);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem 1.25rem;
-  font-size: 0.72rem;
-  color: var(--muted);
+/* —— Workflow demo —— */
+
+.workflowLayout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
 }
 
-.card {
+@media (min-width: 720px) {
+  .workflowLayout {
+    grid-template-columns: 1.05fr 0.95fr;
+    align-items: start;
+  }
+}
+
+.demoPanel {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 1.1rem 1.25rem;
+  padding: 1rem 1.1rem 1.15rem;
 }
 
-.card h2 {
-  font-size: 1rem;
-  margin-bottom: 0.35rem;
-}
-
-.card h3 {
-  font-size: 0.88rem;
-  margin-bottom: 0.35rem;
-  color: var(--accent);
-}
-
-.card p,
-.card li {
-  font-size: 0.82rem;
-  color: var(--muted);
-  line-height: 1.55;
-}
-
-.card ul {
-  margin-left: 1.1rem;
-  margin-top: 0.35rem;
-}
-
-.grid2 {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 0.85rem;
-  margin-top: 0.85rem;
-}
-
-.pipeline {
+.demoTop {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem;
-  margin: 1rem 0;
-  font-size: 0.75rem;
+  gap: 0.5rem;
+  margin-bottom: 1.1rem;
 }
 
-.pipeStep {
-  padding: 0.35rem 0.65rem;
-  border-radius: 8px;
+.runBtn {
+  flex: 1;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+  border: none;
+  border-radius: 12px;
+  padding: 0.65rem 1rem;
+  color: #08080d;
+  background: linear-gradient(135deg, var(--accent), #e8ff7a);
+  transition:
+    transform 0.15s ease,
+    opacity 0.2s ease;
+}
+
+.runBtn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.runBtn:disabled {
+  opacity: 0.85;
+  cursor: wait;
+}
+
+.runBtnInner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+}
+
+.ghostBtn {
+  font: inherit;
+  cursor: pointer;
+  width: 2.65rem;
+  border-radius: 12px;
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.03);
   color: var(--muted);
-}
-
-.pipeStep strong {
-  color: var(--accent);
-}
-
-.pipeArrow {
-  color: var(--muted);
-  opacity: 0.6;
-}
-
-.stage {
-  margin-top: 0.75rem;
-  padding: 0.85rem 1rem;
-  border-radius: 14px;
-  border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.02);
-}
-
-.stageHead {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 0.5rem;
-  margin-bottom: 0.35rem;
-}
-
-.stageTitle {
-  font-size: 0.9rem;
-  font-weight: 600;
-}
-
-.stageId {
-  font-size: 0.65rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--accent2);
-}
-
-.nodeList {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  margin-top: 0.5rem;
-}
-
-.nodeChip {
-  font-size: 0.68rem;
-  padding: 0.2rem 0.45rem;
-  border-radius: 6px;
-  background: rgba(124, 108, 255, 0.15);
-  color: #d4ccff;
-  border: 1px solid rgba(124, 108, 255, 0.25);
-}
-
-.credHead {
-  display: flex;
-  justify-content: space-between;
   align-items: center;
-  margin-bottom: 0.5rem;
+  justify-content: center;
+  transition: background 0.2s ease, color 0.2s ease;
 }
 
-.status {
-  font-size: 0.68rem;
-  font-weight: 600;
-  padding: 0.25rem 0.5rem;
-  border-radius: 6px;
-  background: rgba(52, 211, 153, 0.15);
-  color: var(--ok);
-  border: 1px solid rgba(52, 211, 153, 0.35);
-}
-
-.metaRow {
-  margin-top: 0.45rem;
-  font-size: 0.75rem;
-}
-
-.metaLabel {
+.ghostBtn:hover:not(:disabled) {
+  background: var(--card-hover);
   color: var(--text);
+}
+
+.ghostBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(8, 8, 13, 0.2);
+  border-top-color: #08080d;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.stepRail {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.stepNode {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  color: var(--muted);
+  transition:
+    background 0.35s ease,
+    border-color 0.35s ease,
+    color 0.35s ease,
+    transform 0.35s ease;
+}
+
+.stepIconWrap {
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  transition:
+    background 0.35s ease,
+    border-color 0.35s ease,
+    box-shadow 0.35s ease;
+}
+
+.stepLabel {
+  font-size: 0.8rem;
   font-weight: 500;
 }
 
-.banner {
-  margin-bottom: 1rem;
-  padding: 0.85rem 1rem;
-  border-radius: 14px;
-  border: 1px solid rgba(124, 108, 255, 0.35);
-  background: rgba(124, 108, 255, 0.08);
-  font-size: 0.8rem;
-  color: var(--muted);
-  line-height: 1.5;
+.stepNodeActive {
+  color: var(--text);
+  background: rgba(124, 108, 255, 0.12);
+  border-color: rgba(124, 108, 255, 0.35);
+  transform: translateX(4px);
+  animation: stepPulse 0.9s ease-in-out infinite;
 }
 
-.banner strong {
+.stepNodeActive .stepIconWrap {
+  background: rgba(124, 108, 255, 0.25);
+  border-color: rgba(124, 108, 255, 0.5);
+  box-shadow: 0 0 20px rgba(124, 108, 255, 0.35);
+}
+
+.stepNodeDone {
   color: var(--text);
+}
+
+.stepNodeDone .stepIconWrap {
+  background: rgba(200, 245, 66, 0.15);
+  border-color: rgba(200, 245, 66, 0.45);
+  color: var(--accent);
+}
+
+@keyframes stepPulse {
+  0%,
+  100% {
+    box-shadow: inset 0 0 0 0 rgba(124, 108, 255, 0);
+  }
+  50% {
+    box-shadow: inset 0 0 24px rgba(124, 108, 255, 0.12);
+  }
+}
+
+/* Shopify preview */
+
+.shopifyCard {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  min-height: 280px;
+  display: flex;
+  flex-direction: column;
+  transition:
+    border-color 0.4s ease,
+    box-shadow 0.4s ease;
+}
+
+.shopifyCardLive {
+  border-color: rgba(200, 245, 66, 0.25);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  animation: cardIn 0.55s ease-out;
+}
+
+@keyframes cardIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.shopifyEmpty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  padding: 2rem 1rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.placeholderIcon {
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px dashed var(--border);
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+.shopifyMedia {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  max-height: 220px;
+  background: rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+.shopifyImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: imgReveal 0.6s ease-out;
+}
+
+@keyframes imgReveal {
+  from {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.qaBadge {
+  position: absolute;
+  top: 0.65rem;
+  right: 0.65rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.3rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(52, 211, 153, 0.9);
+  color: #042f1a;
+}
+
+.shopifyMeta {
+  padding: 0.9rem 1rem 1.1rem;
+}
+
+.shopifyVendor {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin-bottom: 0.25rem;
+}
+
+.shopifyTitle {
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.35;
+  margin-bottom: 0.45rem;
+}
+
+.shopifyPrice {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--accent);
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.variantCount {
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.draftLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--accent2);
+  padding: 0.4rem 0.65rem;
+  border-radius: 10px;
+  border: 1px solid rgba(124, 108, 255, 0.35);
+  background: rgba(124, 108, 255, 0.1);
+  text-decoration: none;
+  transition: background 0.2s ease;
+}
+
+.draftLink:hover {
+  background: rgba(124, 108, 255, 0.2);
+  text-decoration: none;
+}
+
+/* —— Credentials —— */
+
+.credLayout {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.1rem 1.15rem;
+}
+
+.credSummary {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+
+.credSummaryNum {
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: var(--accent);
+  line-height: 1;
+}
+
+.credSummaryLabel {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.credGrid {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.credTile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0.65rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.02);
+  transition: border-color 0.2s ease;
+}
+
+.credTile:hover {
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.credTileLeft {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.credIconWrap {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  transition:
+    color 0.25s ease,
+    background 0.25s ease,
+    border-color 0.25s ease;
+}
+
+.credIconOn {
+  color: var(--accent);
+  background: rgba(200, 245, 66, 0.12);
+  border-color: rgba(200, 245, 66, 0.35);
+}
+
+.credName {
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.switch {
+  flex-shrink: 0;
+  width: 2.6rem;
+  height: 1.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.35);
+  padding: 2px;
+  cursor: pointer;
+  transition: background 0.25s ease, border-color 0.25s ease;
+}
+
+.switchOn {
+  background: rgba(200, 245, 66, 0.25);
+  border-color: rgba(200, 245, 66, 0.45);
+}
+
+.switchThumb {
+  display: block;
+  width: 1.05rem;
+  height: 1.05rem;
+  border-radius: 50%;
+  background: var(--muted);
+  transition:
+    transform 0.25s ease,
+    background 0.25s ease;
+}
+
+.switchOn .switchThumb {
+  transform: translateX(1.15rem);
+  background: var(--accent);
+}
+
+.credSkeleton {
+  height: 3.25rem;
+  border-radius: 12px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.03) 0%,
+    rgba(255, 255, 255, 0.08) 50%,
+    rgba(255, 255, 255, 0.03) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.2s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
 }
