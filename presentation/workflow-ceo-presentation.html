@@ -586,10 +586,10 @@
                 <ul>
                   <li>Smart scrape router: HTTP · Shopify .json · Browserless</li>
                   <li>6-tier code extractors + AI gap-fill only</li>
-                  <li>Photoroom → ImgBB → Shopify CDN image upload</li>
-                  <li>Multi-variant builder (sizes × colors from VariantLibrary)</li>
-                  <li>QA score ≥ 90 + text overlap copyright check</li>
-                  <li>Collection assign + sheet status write-back</li>
+                  <li>Schedule batch · <strong>Batch run</strong> column (GO / DONE / SKIP)</li>
+                  <li>Vision: download image → Analyze → Photoroom → ImgBB → Shopify CDN</li>
+                  <li>QA retry: reuse ImgBB image · overlap vs <strong>Source Title</strong> (competitor)</li>
+                  <li>Multi-variant builder · collection assign · sheet write-back</li>
                 </ul>
               </div>
             </div>
@@ -615,15 +615,15 @@
             <div class="tag">System design</div>
             <h1>End-to-end architecture</h1>
             <div class="card" style="font-family:monospace;font-size:0.72rem;line-height:1.8;color:var(--muted)">
-              Google Sheets Trigger<br>
-              &nbsp;&nbsp;├─ <span style="color:var(--accent)">PASS row?</span> → skip (no duplicate)<br>
-              &nbsp;&nbsp;├─ <span style="color:var(--warn)">needs scrape?</span> → Route → HTTP | .json | Browserless<br>
-              &nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;→ Prepare page → AI scrape → Apply → Update sheet → Re-read formulas<br>
-              &nbsp;&nbsp;└─ Active product row (merge scrape + sheet formulas)<br>
-              &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ Has image? → Photoroom → ImgBB → Analyze image<br>
-              &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ AI write listing → Check overlap → AI QA score<br>
-              &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ QA ≥ 90? → Build Shopify product (variants)<br>
-              &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ Create draft → Upload image → Set stock → Collection → Sheet URLs
+              <span style="color:var(--accent2)">Start (either)</span> Google Sheets Trigger <em>or</em> Schedule batch<br>
+              &nbsp;&nbsp;→ Read Master sheet rows → Batch route rows → Validate sheet row (pick 1 row)<br>
+              &nbsp;&nbsp;├─ <span style="color:var(--warn)">needs scrape?</span> → HTTP | .json | Browserless → Apply scraped (+ Source Title/Description)<br>
+              &nbsp;&nbsp;└─ Active product row → Has image?<br>
+              &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ Reuse Photoroom? (skip if ImgBB on sheet + QA retry)<br>
+              &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ Download image for vision → Analyze image (binary)<br>
+              &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ Photoroom → Upload ImgBB → Resolve product image<br>
+              &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ AI write listing → Check overlap → AI QA score → QA ≥ 90?<br>
+              &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ Create draft → Fetch ImgBB binary (cache/retry) → Shopify image → Collection → Sheet (Batch run DONE)
             </div>
             <div class="note note-future">
               <strong>Design principle:</strong> Code extracts first (free, fast). AI fills gaps only. Browserless only for bot-protected domains (~20% of URLs).
@@ -631,19 +631,38 @@
           </div>
         </section>
 
+        <!-- BATCH + RELIABILITY -->
+        <section class="slide" data-title="Batch schedule & row pick" data-tags="batch schedule go done validate route">
+          <div class="slide-inner">
+            <div class="tag">Shipped · PRs #103–#106</div>
+            <h1>Batch schedule &amp; row selection</h1>
+            <p class="lead">Operator controls queue in column <strong>Batch run</strong>. Workflow always reads the <em>full</em> sheet — not only the row the trigger displayed.</p>
+            <table class="dense">
+              <tr><th>Node</th><th>Role</th></tr>
+              <tr><td><strong>Schedule batch</strong></td><td>Timer (~5 min) · one product per tick</td></tr>
+              <tr><td><strong>Read Master sheet rows</strong></td><td>Loads all product rows (fixes “empty URL only” trigger bug)</td></tr>
+              <tr><td><strong>Batch route rows</strong></td><td>Schedule: only <code>GO</code> rows · lowest row number first · tags <code>_batch_go_only</code></td></tr>
+              <tr><td><strong>Validate sheet row</strong></td><td>Picks one row · respects SKIP/DONE · <code>GO</code> can rerun after QA PASS if Shopify URL still empty</td></tr>
+            </table>
+            <div class="note note-ok">
+              <strong>Ops:</strong> Put <code>GO</code> on the row you want next; set <code>DONE</code> when finished. Trigger node output (often row 2) is <em>not</em> which product runs — check Validate in the execution.
+            </div>
+          </div>
+        </section>
+
         <!-- 4 TRIGGER -->
         <section class="slide" data-title="Phase 1 — Trigger" data-tags="trigger validate sheet google sheets">
           <div class="slide-inner">
-            <div class="tag">Phase 1 · Sheet trigger</div>
+            <div class="tag">Phase 1 · Triggers &amp; validation</div>
             <h1>Trigger & validation nodes</h1>
             <div class="node-flow">
               <div class="node-row">
                 <div class="node-icon ni-sheet">📗</div>
-                <div class="node-body"><div><div class="node-name">Google Sheets Trigger</div><div class="node-desc">Fires on row edit — Product URL is the start signal</div></div><span class="node-check">✓</span></div>
+                <div class="node-body"><div><div class="node-name">Google Sheets Trigger</div><div class="node-desc">Polls Product URL changes · then <strong>Read Master sheet rows</strong> (full tab)</div></div><span class="node-check">✓</span></div>
               </div>
               <div class="node-row">
                 <div class="node-icon ni-code">{ }</div>
-                <div class="node-body"><div><div class="node-name">Validate sheet row</div><div class="node-desc">Skip if QA PASS + score ≥ 90 (no duplicate Shopify product). Generate SKU if missing.</div></div><span class="node-check">✓</span></div>
+                <div class="node-body"><div><div class="node-name">Validate sheet row</div><div class="node-desc">One row per run · internal SKU · skip DONE/SKIP/Shopify URL · batch mode = GO rows only</div></div><span class="node-check">✓</span></div>
               </div>
               <div class="node-row">
                 <div class="node-icon ni-if">◇</div>
@@ -686,7 +705,7 @@
               </div>
               <div class="node-row">
                 <div class="node-icon ni-code">{ }</div>
-                <div class="node-body"><div><div class="node-name">Apply scraped data</div><div class="node-desc">Merges title, image, sizes, variants, competitor price into row</div></div><span class="node-check">✓</span></div>
+                <div class="node-body"><div><div class="node-name">Apply scraped data</div><div class="node-desc">Writes scrape fields + <strong>Source Title / Source Description</strong> for copyright overlap (not AI sheet copy)</div></div><span class="node-check">✓</span></div>
               </div>
               <div class="node-row">
                 <div class="node-icon ni-sheet">📗</div>
@@ -778,23 +797,27 @@
             <div class="node-flow">
               <div class="node-row">
                 <div class="node-icon ni-if">◇</div>
-                <div class="node-body"><div><div class="node-name">Has product image?</div><div class="node-desc">Blocks if no direct image URL — writes NEEDS_BROWSER / BLOCKED_NO_IMAGE</div></div><span class="node-check">✓</span></div>
+                <div class="node-body"><div><div class="node-name">Has product image? → Reuse Photoroom output?</div><div class="node-desc">QA retry with existing ImgBB skips Photoroom + re-upload when safe</div></div><span class="node-check">✓</span></div>
               </div>
               <div class="node-row">
-                <div class="node-icon ni-img">🖼</div>
-                <div class="node-body"><div><div class="node-name">Remove background Photoroom</div><div class="node-desc">Clean product shot on white — competitor logo removed from background</div></div><span class="node-check">✓</span></div>
-              </div>
-              <div class="node-row">
-                <div class="node-icon ni-img">☁</div>
-                <div class="node-body"><div><div class="node-name">Upload to ImgBB → Download → Upload to Shopify CDN</div><div class="node-desc">Base64 attachment to Shopify images.json API</div></div><span class="node-check">✓</span></div>
+                <div class="node-icon ni-http">🌐</div>
+                <div class="node-body"><div><div class="node-name">Download image for vision</div><div class="node-desc">HTTP → binary before OpenAI (fixes Wix URLs with commas e.g. <code>w_500,h_500</code>)</div></div><span class="node-check">✓</span></div>
               </div>
               <div class="node-row">
                 <div class="node-icon ni-ai">🤖</div>
-                <div class="node-body"><div><div class="node-name">Analyze image → AI write listing</div><div class="node-desc">Vision verifies color/material; AI writes 100% original UK copy from PromptLibrary</div></div><span class="node-check">✓</span></div>
+                <div class="node-body"><div><div class="node-name">Analyze image</div><div class="node-desc">GPT-4o vision on <strong>binary</strong> — color/material facts for listing + QA</div></div><span class="node-check">✓</span></div>
+              </div>
+              <div class="node-row">
+                <div class="node-icon ni-img">🖼</div>
+                <div class="node-body"><div><div class="node-name">Photoroom → Upload ImgBB → Resolve product image</div><div class="node-desc">Caches Photoroom binary for later Shopify upload (fewer ImgBB re-downloads)</div></div><span class="node-check">✓</span></div>
+              </div>
+              <div class="node-row">
+                <div class="node-icon ni-img">☁</div>
+                <div class="node-body"><div><div class="node-name">Download ImgBB for Shopify (code)</div><div class="node-desc">Cache → same-run binary → HTTP retry with backoff → Shopify attachment</div></div><span class="node-check">✓</span></div>
               </div>
               <div class="node-row">
                 <div class="node-icon ni-code">{ }</div>
-                <div class="node-body"><div><div class="node-name">Check text overlap → AI QA score listing</div><div class="node-desc">Algorithmic Jaccard check + AI quality score. Must be ≥ 90 to publish.</div></div><span class="node-check">✓</span></div>
+                <div class="node-body"><div><div class="node-name">Check text overlap → AI QA score listing</div><div class="node-desc">Overlap vs competitor Source fields · FAIL_COPY before score · need ≥ 90</div></div><span class="node-check">✓</span></div>
               </div>
             </div>
             <div class="note note-warn">
@@ -837,21 +860,16 @@
         <section class="slide" data-title="All Nodes Reference" data-tags="nodes reference list complete">
           <div class="slide-inner">
             <div class="tag">Reference</div>
-            <h1>All 47 nodes — status</h1>
+            <h1>64 nodes — grouped status</h1>
             <table>
-              <tr><th>Node</th><th>Type</th><th>Status</th></tr>
-              <tr><td>Google Sheets Trigger</td><td>Trigger</td><td><span class="badge badge-live">Live</span></td></tr>
-              <tr><td>Validate sheet row · Row ready · Needs scrape</td><td>Code / IF</td><td><span class="badge badge-live">Live</span></td></tr>
-              <tr><td>Route scrape method · Fetch page · Browserless · Normalize</td><td>Code / HTTP</td><td><span class="badge badge-live">Live</span></td></tr>
-              <tr><td>Prepare page · AI scrape · Apply scraped data</td><td>Code / AI</td><td><span class="badge badge-live">Live</span></td></tr>
-              <tr><td>Update sheet scraped · Re-read sheet · Active product row</td><td>Sheets / Code</td><td><span class="badge badge-live">Live</span></td></tr>
-              <tr><td>Photoroom · ImgBB · Analyze image · AI listing · QA</td><td>HTTP / AI</td><td><span class="badge badge-live">Live</span></td></tr>
-              <tr><td>Build Shopify product · Create product · Variant stock</td><td>Code / Shopify</td><td><span class="badge badge-live">Live</span></td></tr>
-              <tr><td>Collection assign · Sheet URL write-back</td><td>Shopify / Sheets</td><td><span class="badge badge-live">Live</span></td></tr>
-              <tr><td>ColorImageLibrary multi-upload per color</td><td>Code / Shopify</td><td><span class="badge badge-plan">Future</span></td></tr>
-              <tr><td>Slack/email FAIL alerts</td><td>Notify</td><td><span class="badge badge-plan">Future</span></td></tr>
-              <tr><td>Site-specific parsers (5d+)</td><td>Code</td><td><span class="badge badge-plan">Phase 5d+</span></td></tr>
-              <tr><td>Bulk batch scheduler</td><td>Schedule</td><td><span class="badge badge-plan">Future</span></td></tr>
+              <tr><th>Group</th><th>Key nodes</th><th>Status</th></tr>
+              <tr><td>Triggers &amp; batch</td><td>Google Sheets Trigger · Schedule batch · Read Master sheet rows · Batch route rows</td><td><span class="badge badge-live">Live</span></td></tr>
+              <tr><td>Validate &amp; scrape</td><td>Validate sheet row · Route scrape · Browserless · Apply scraped (+ Source Title)</td><td><span class="badge badge-live">Live</span></td></tr>
+              <tr><td>Image &amp; AI</td><td>Download image for vision · Analyze image · Reuse ImgBB · Resolve product image · Photoroom</td><td><span class="badge badge-live">Live</span></td></tr>
+              <tr><td>QA &amp; Shopify</td><td>Check text overlap · Build product · GraphQL enrich · ImgBB→Shopify binary</td><td><span class="badge badge-live">Live</span></td></tr>
+              <tr><td>ColorImageLibrary multi-upload</td><td>Per-color galleries</td><td><span class="badge badge-plan">Future</span></td></tr>
+              <tr><td>Slack/email FAIL alerts</td><td>Notify on QA FAIL</td><td><span class="badge badge-plan">Future</span></td></tr>
+              <tr><td>Site-specific parsers (5d+)</td><td>Zara / Levi depth</td><td><span class="badge badge-plan">Future</span></td></tr>
             </table>
           </div>
         </section>
@@ -873,7 +891,7 @@
               <tr><td><strong>vendor</strong></td><td colspan="3">LookupTables domain map</td><td><span class="badge badge-ok">90%</span></td></tr>
               <tr><td><strong>category / collection</strong></td><td colspan="3">LookupTables keyword match</td><td><span class="badge badge-ok">85–92%</span></td></tr>
               <tr><td><strong>seo_title / meta</strong></td><td>—</td><td>—</td><td>—</td><td><span class="badge badge-ok">AI generated</span></td></tr>
-              <tr><td><strong>copyright safety</strong></td><td>—</td><td>—</td><td>—</td><td><span class="badge badge-ok">Overlap gate</span></td></tr>
+              <tr><td><strong>copyright safety</strong></td><td>—</td><td>—</td><td>—</td><td><span class="badge badge-ok">Source Title overlap · fewer false FAIL_COPY on rerun</span></td></tr>
             </table>
             <div class="grid-3" style="margin-top:0.75rem">
               <div class="card"><h3>Title</h3><div class="acc-bar"><div class="acc-fill acc-high" style="width:96%"></div></div><p>96% avg extract</p></div>
@@ -910,8 +928,9 @@
               <tr><td>Bot protection</td><td>Smart <code>pickFetchStrategy()</code> — HTTP first, Browserless only for <code>BROWSER_DOMAINS</code> + Force browser flag</td><td><span class="badge badge-live">Built</span></td></tr>
               <tr><td>26 platforms</td><td>6-tier code extractors (JSON-LD · OG · __NEXT_DATA__ · Shopify .json · heuristics) + AI fills gaps only</td><td><span class="badge badge-live">Built</span></td></tr>
               <tr><td>Variant complexity</td><td>VariantLibrary sheet — UK/US presets, cartesian product, scrape overrides preset</td><td><span class="badge badge-live">Built</span></td></tr>
-              <tr><td>Copyright copy</td><td>AI rewrite + Jaccard text overlap gate + QA score must be ≥ 90 before Shopify create</td><td><span class="badge badge-live">Built</span></td></tr>
-              <tr><td>Image pipeline</td><td>Scene7/CDN detection · Photoroom bg removal · ImgBB → Shopify CDN binary upload</td><td><span class="badge badge-live">Built</span></td></tr>
+              <tr><td>Copyright copy</td><td>Overlap vs <strong>Source Title/Description</strong> (competitor) · not AI-filled sheet Title on retry</td><td><span class="badge badge-live">Built</span></td></tr>
+              <tr><td>Image pipeline</td><td>Vision via downloaded binary (Wix-safe) · ImgBB cache/retry for Shopify · Photoroom reuse on QA retry</td><td><span class="badge badge-live">Built</span></td></tr>
+              <tr><td>Batch queue</td><td>Schedule + Batch run GO · one row/tick · full-sheet read</td><td><span class="badge badge-live">Built</span></td></tr>
             </table>
             <div class="grid-3" style="margin-top:0.75rem">
               <div class="card stat"><div class="num">80%</div><div class="lbl">URLs work without browser</div></div>
@@ -932,7 +951,7 @@
             <table class="dense">
               <tr><th>Required</th><th>Sheet / source</th><th>If missing</th><th>Hardness</th></tr>
               <tr><td><strong>Product URL</strong> (single product page)</td><td>You paste</td><td>Category/home URLs fail — need <code>/products/</code> or <code>/p/.../id</code></td><td><span class="badge hard-easy">Easy</span></td></tr>
-              <tr><td><strong>Image URL</strong></td><td>Scrape or manual</td><td>Stops at <em>Analyze image</em></td><td><span class="badge hard-mid">Site-dependent</span></td></tr>
+              <tr><td><strong>Image URL</strong></td><td>Scrape or manual</td><td>Stops at vision download / Analyze</td><td><span class="badge hard-mid">Wix/CDN OK after binary vision fix</span></td></tr>
               <tr><td><strong>Title + description</strong></td><td>Scrape + AI</td><td>QA / copy fails</td><td><span class="badge hard-easy">AI fixes</span></td></tr>
               <tr><td><strong>Vendor</strong></td><td>Scrape or LookupTables</td><td>Empty brand on Shopify</td><td><span class="badge hard-easy">Lookup OK</span></td></tr>
               <tr><td><strong>Sizes / colors / variants</strong></td><td>Scrape or VariantLibrary</td><td>Single-variant fallback only</td><td><span class="badge hard-mid">Hard on Mode B/C</span></td></tr>
@@ -1175,8 +1194,8 @@
               <tr><td>Shopify create + variants + collection</td><td>5–15s</td><td>API calls</td></tr>
               <tr><td><strong>Total end-to-end</strong></td><td><strong>2–4 min</strong></td><td>One URL = one product</td></tr>
             </table>
-            <div class="note note-warn">
-              <strong>Batch note:</strong> Workflow processes one row per trigger. For 50 URLs, expect ~2–3 hours sequential. Bulk scheduler = future build.
+            <div class="note note-ok">
+              <strong>Batch note:</strong> <strong>Schedule batch</strong> runs ~1 <code>GO</code> row per 5 min (set interval ≥ product duration). 50 URLs ≈ 4+ hours unattended — keep ImgBB rate limits in mind.
             </div>
           </div>
         </section>
@@ -1261,6 +1280,8 @@
               <tr><td>VariantLibrary tab</td><td>UK/US presets · option columns</td><td>PR #82</td><td><span class="badge badge-live">Built</span></td></tr>
               <tr><td>Expand browser domains</td><td>Lululemon, CK, Tommy, Abercrombie, Ralph Lauren</td><td>PR #84 · <code>BROWSER_DOMAINS</code></td><td><span class="badge badge-live">Built</span></td></tr>
               <tr><td>Expand Shopify .json list</td><td>Skims, Dôen, Tecovas, Fashion Nova…</td><td>PR #84 · <code>SHOPIFY_JSON_DOMAINS</code></td><td><span class="badge badge-live">Built</span></td></tr>
+              <tr><td>Sheet batch queue</td><td>Schedule batch · Batch route · Batch run column</td><td>PRs #103–#105</td><td><span class="badge badge-live">Built</span></td></tr>
+              <tr><td>Vision + ImgBB reliability</td><td>Download image for vision · ImgBB cache/retry · overlap Source fields</td><td>PRs #105–#106</td><td><span class="badge badge-live">Built</span></td></tr>
               <tr><td>Site-specific parsers</td><td>Mango media JSON, Macy's variants…</td><td>No dedicated parsers</td><td><span class="badge badge-plan">Future</span></td></tr>
               <tr><td>Color images per variant</td><td>Multi-image gallery per color</td><td>One hero image only</td><td><span class="badge badge-plan">Future</span></td></tr>
             </table>
@@ -1279,7 +1300,7 @@
               <div class="card">
                 <h3>Immediate actions</h3>
                 <ul>
-                  <li>Re-import <code>ShopifyProductAdd.V2.json</code> + lookup sheets after PR #84/#85</li>
+                  <li>Re-import <code>ShopifyProductAdd.V2.json</code> from <code>main</code> (batch + vision fixes through PR #106)</li>
                   <li>Set Browserless API credential (Query Auth · param <code>token</code>)</li>
                   <li>Test Everlane (Mode A) + Mango (Mode B) with real URLs</li>
                   <li>Use product page URLs only — not category pages</li>
