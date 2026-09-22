@@ -16,7 +16,7 @@
     },
     {
       "parameters": {
-        "content": "## Sheet tabs\n\n**Master_Sheetv1** \u2014 paste Product URL + optional Variant preset ID + Prompt ID\n\n**VariantLibrary** \u2014 edit presets (UK/US sizes, 10 colors, any Shopify option combo)\n\n**LookupTables** \u2014 vendor, category, collection only (no variant data)\n\n**DisclosureLibrary** \u2014 care/fit disclosures by category (auto \u2192 Shopify metafield)\n\n**PromptLibrary** \u2014 AI prompts by Prompt ID\n\nVariant preset ID examples: `uk-shirts`, `us-jeans`, `uk-shoes`, `bags`, `custom`\n\n**QA retry:** If **Generated Image URL** is filled (ImgBB), Photoroom + ImgBB are skipped \u2014 only AI copy re-runs."
+        "content": "## Sheet tabs\n\n**Master_Sheetv1** \u2014 paste Product URL + optional Variant preset ID + Prompt ID\n\n**VariantLibrary** \u2014 edit presets (UK/US sizes, 10 colors, any Shopify option combo)\n\n**LookupTables** \u2014 vendor, category, collection only (no variant data)\n\n**DisclosureLibrary** \u2014 care/fit disclosures by category (auto \u2192 Shopify metafield)\n\n**PromptLibrary** \u2014 AI prompts by Prompt ID\n\nVariant preset ID examples: `uk-shirts`, `us-jeans`, `uk-shoes`, `bags`, `custom`\n\n**QA retry:** If **Generated Image URL** is filled (ImgBB), Photoroom + ImgBB are skipped \u2014 only AI copy re-runs.\n\n**Analyze image:** Product image is downloaded first (binary). Required for Wix URLs with commas in the path (`w_500,h_500`)."
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -169,12 +169,12 @@
         "resource": "image",
         "operation": "analyze",
         "text": "Analyze this fashion product image. Extract ONLY what you can visibly verify. Do NOT invent specifications.\n\nReturn JSON only:\n{\n  \"verified_facts\": [],\n  \"color\": \"\",\n  \"material\": \"\",\n  \"product_type\": \"\",\n  \"gender\": \"\"\n}",
-        "inputType": "url",
+        "inputType": "base64",
         "options": {
           "simplify": true,
           "detail": "low"
         },
-        "imageUrls": "={{ $('Active product row').first().json['Product image URL'] || $('Active product row').first().json.validated_image_url }}"
+        "binaryPropertyName": "data"
       },
       "type": "@n8n/n8n-nodes-langchain.openAi",
       "typeVersion": 2.3,
@@ -1826,6 +1826,40 @@
       ],
       "id": "0021cc07-6828-40f5-ad30-5b261ce33a3c",
       "name": "Batch route rows"
+    },
+    {
+      "parameters": {
+        "url": "={{ (() => { const row = $('Active product row').first().json; let u = String(row['Product image URL'] || row.validated_image_url || '').trim(); u = u.replace(/&amp;/g, '&'); if (!u || /\\.html(\\?|$|#)/i.test(u)) { const src = row['Product URL'] || row.source_product_url || 'this product'; throw new Error('No product image URL for ' + src); } return u; })() }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          },
+          "timeout": 120000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (compatible; ShopifyProductAdd/2.0)"
+            },
+            {
+              "name": "Accept",
+              "value": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -1170,
+        0
+      ],
+      "id": "5bd57d0f-f541-443c-a6e1-f81eb528a55b",
+      "name": "Download image for vision"
     }
   ],
   "connections": {
@@ -2422,7 +2456,7 @@
         ],
         [
           {
-            "node": "Analyze image",
+            "node": "Download image for vision",
             "type": "main",
             "index": 0
           }
@@ -2507,6 +2541,17 @@
         [
           {
             "node": "Validate sheet row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download image for vision": {
+      "main": [
+        [
+          {
+            "node": "Analyze image",
             "type": "main",
             "index": 0
           }
