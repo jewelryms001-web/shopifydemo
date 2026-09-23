@@ -11,6 +11,7 @@ Internal test store for **men's and women's clothing and accessories** targeting
 | **Kickoff Presentation (Markdown)** — Ashik Bhai call, pricing, Jira/Excel | [presentation/ASHIK-BHAI-SHOPIFY-KICKOFF.md](./presentation/ASHIK-BHAI-SHOPIFY-KICKOFF.md) |
 | **n8n workflow fixes** — ShopifyProductAdd.V1 | [docs/N8N-WORKFLOW-FIX-GUIDE.md](./docs/N8N-WORKFLOW-FIX-GUIDE.md) |
 | **n8n workflow JSON (latest)** | [ShopifyProductAdd.V2.json](./ShopifyProductAdd.V2.json) |
+| **n8n workflow (Vercel portal webhook)** | [PortalShopiProAddV5.10.7.json](./PortalShopiProAddV5.10.7.json) |
 | **Google Sheet input template** | [sheet-input-template.csv](./sheet-input-template.csv) |
 | **Sheet columns, batch runs, skip logic** | [docs/SHEET-COLUMNS-AND-BATCH-GUIDE.md](./docs/SHEET-COLUMNS-AND-BATCH-GUIDE.md) |
 | **n8n New Joiner Guide (HTML, 10 pages)** — setup, QA, debugging | [docs/n8n-onboarding-guide.html](./docs/n8n-onboarding-guide.html) |

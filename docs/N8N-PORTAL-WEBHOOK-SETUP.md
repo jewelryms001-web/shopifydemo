@@ -1,5 +1,7 @@
 # Portal (Vercel) → n8n → Google Sheet — lil-by-lil setup
 
+**Workflow file to import:** [`PortalShopiProAddV5.10.7.json`](../PortalShopiProAddV5.10.7.json) (built from V2 + portal webhook — regenerate with `python3 scripts/build-portal-workflow-v5.py`).
+
 No n8n **REST API key** required. The portal calls your **Webhook** URL, then reads the **same Google Sheet** n8n updates.
 
 ## Flow
@@ -31,22 +33,16 @@ Product tab → POST /api/jobs/start
 
 Use the **same spreadsheet ID** as in `ShopifyProductAdd.V2.json` unless you use a copy.
 
-## 3. n8n Webhook (14-day trial is enough)
+## 3. n8n — import portal workflow
 
-1. Duplicate workflow → **ShopifyProductAdd-Portal**.
-2. Add **Webhook** node (POST), path e.g. `portal-product`.
-3. First **Code** node after webhook:
+1. In n8n: **Import from file** → `PortalShopiProAddV5.10.7.json`.
+2. Open node **Portal Webhook** → copy **Production URL** (path `portal-product`) → Vercel `N8N_WEBHOOK_URL`.
+3. Optional: n8n **Settings → Variables** → `PORTAL_WEBHOOK_SECRET` = same value as Vercel `N8N_WEBHOOK_SECRET` (checks header `X-Portal-Secret`).
+4. Activate workflow. Re-attach credentials if prompted (`Google Sheets account`, `Shopify account`, etc.).
 
-   - Read `$json.body.product_url` (or `$json.product_url`).
-   - Optional: reject if header `X-Portal-Secret` ≠ your secret.
-   - Output the same fields as **Active product row** (`Product URL`, etc.).
+Built-in path: **Portal Webhook** → **Portal webhook intake** → **Read Master sheet rows** → **Batch route rows** (picks row by URL) → rest of V2 pipeline.
 
-4. Connect into your existing scrape → AI → Shopify path (or let sheet trigger handle the row the portal appended).
-
-5. Copy **Production Webhook URL** → Vercel `N8N_WEBHOOK_URL`.
-6. Set `N8N_WEBHOOK_SECRET` on Vercel and check it in n8n Code node.
-
-**Tip:** Portal appends **Product URL** in column A if that URL is not already on the sheet. Your workflow can still use the Google Sheets trigger when Price/URL changes.
+**Tip:** Portal appends **Product URL** in column A if that URL is not already on the sheet.
 
 ## 4. Vercel
 
