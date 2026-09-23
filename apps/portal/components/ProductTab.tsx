@@ -95,6 +95,8 @@ export function ProductTab() {
   const [activeStep, setActiveStep] = useState(-1);
   const [doneSteps, setDoneSteps] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
+  const [mode, setMode] = useState<'n8n' | 'demo' | 'loading'>('loading');
+  const [statusHint, setStatusHint] = useState<string | null>(null);
 
   const loadLatest = useCallback(async () => {
     const res = await fetch('/api/product/latest');
@@ -108,6 +110,40 @@ export function ProductTab() {
   useEffect(() => {
     loadLatest();
   }, [loadLatest]);
+
+  useEffect(() => {
+    fetch('/api/integration/mode')
+      .then((r) => r.json())
+      .then((d) => setMode(d.mode === 'n8n' ? 'n8n' : 'demo'))
+      .catch(() => setMode('demo'));
+  }, []);
+
+  async function pollJob(jobId: string) {
+    const maxAttempts = 120;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const res = await fetch(`/api/jobs/${jobId}`);
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Job poll failed');
+      }
+      if (data.status === 'complete' && data.product) {
+        return data.product as ProductRecord;
+      }
+      if (data.status === 'failed') {
+        throw new Error(data.error || 'Workflow failed');
+      }
+      const hint = data.sheetPreview;
+      if (hint?.title) {
+        setStatusHint(`Sheet: ${hint.title.slice(0, 48)}…`);
+      } else if (hint?.scrapeStatus) {
+        setStatusHint(`Sheet scrape: ${hint.scrapeStatus}`);
+      } else {
+        setStatusHint('Waiting for n8n → Google Sheet…');
+      }
+      await new Promise((r) => setTimeout(r, 3000));
+    }
+    throw new Error('Timed out waiting for sheet (try again or check n8n execution)');
+  }
 
   async function runPipeline() {
     if (running) return;
@@ -124,9 +160,10 @@ export function ProductTab() {
     }
 
     setActiveStep(-1);
+    setStatusHint(null);
 
     try {
-      const res = await fetch('/api/product/process', {
+      const res = await fetch('/api/jobs/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url }),
@@ -137,11 +174,21 @@ export function ProductTab() {
         setRunning(false);
         return;
       }
-      setProduct(data.product);
-    } catch {
-      setError('Network error — try again');
+      if (data.mode === 'demo' && data.product) {
+        setProduct(data.product);
+        setRunning(false);
+        return;
+      }
+      if (data.jobId) {
+        setStatusHint('n8n started — reading Google Sheet when ready…');
+        const product = await pollJob(data.jobId);
+        setProduct(product);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Network error — try again');
     }
     setRunning(false);
+    setStatusHint(null);
   }
 
   return (
@@ -189,6 +236,13 @@ export function ProductTab() {
               <RotateCcw size={15} aria-hidden />
             </button>
           </div>
+          {mode === 'n8n' && (
+            <p className={styles.modeBanner}>Live: Vercel → n8n → Google Sheet</p>
+          )}
+          {mode === 'demo' && (
+            <p className={styles.modeBannerMuted}>Demo mode (set env vars on Vercel for live n8n)</p>
+          )}
+          {statusHint && running && <p className={styles.statusHint}>{statusHint}</p>}
           {error && <p className={styles.errorBanner}>{error}</p>}
 
           <ol className={styles.stepRailCompact} aria-label="Pipeline progress">

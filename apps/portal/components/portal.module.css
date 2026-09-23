@@ -658,6 +658,25 @@
   margin-bottom: 0.65rem;
 }
 
+.modeBanner {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--accent);
+  margin-bottom: 0.5rem;
+}
+
+.modeBannerMuted {
+  font-size: 0.68rem;
+  color: var(--muted);
+  margin-bottom: 0.5rem;
+}
+
+.statusHint {
+  font-size: 0.72rem;
+  color: var(--accent2);
+  margin-bottom: 0.5rem;
+}
+
 .stepRailCompact {
   list-style: none;
   display: flex;
