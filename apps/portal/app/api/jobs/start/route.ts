@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { ensureSheetRowForUrl } from '@/lib/google-sheets';
+import { prepareSheetRowForProductUrl } from '@/lib/google-sheets';
 import { createJob, updateJobStatus } from '@/lib/jobs-pg';
 import { getIntegrationMode } from '@/lib/integration';
 import { triggerN8nProductUrl } from '@/lib/n8n-webhook';
@@ -30,7 +30,7 @@ export async function POST(req: Request) {
 
   try {
     const job = await createJob(url);
-    await ensureSheetRowForUrl(url);
+    await prepareSheetRowForProductUrl(url);
     await triggerN8nProductUrl(url, job.id);
     await updateJobStatus(job.id, 'running');
     return NextResponse.json({

@@ -1,0 +1,320 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { csvToRecords } from './csv-parse';
+import { normalizeProductUrl } from './sheet-to-product';
+
+export type SheetEnrichment = Record<string, string>;
+
+let cache: {
+  vendors: Record<string, string>[];
+  productTypes: Record<string, string>[];
+  collections: Record<string, string>[];
+  prompts: Record<string, string>[];
+  variants: Record<string, string>[];
+} | null = null;
+
+function dataDir() {
+  const candidates = [
+    process.env.PORTAL_LOOKUP_DIR,
+    path.join(process.cwd(), 'data'),
+    path.join(process.cwd(), '..', '..', 'lookup'),
+    path.join(process.cwd(), '..', '..'),
+  ].filter(Boolean) as string[];
+
+  for (const base of candidates) {
+    const vendorPath = path.join(base, 'lookup-vendor-domain-map.csv');
+    const vendorAlt = path.join(base, 'data', 'lookup-vendor-domain-map.csv');
+    if (fs.existsSync(vendorPath)) return base;
+    if (fs.existsSync(vendorAlt)) return path.join(base, 'data');
+  }
+  return path.join(process.cwd(), 'data');
+}
+
+function readCsv(name: string): Record<string, string>[] {
+  const dir = dataDir();
+  const filePath = path.join(dir, name);
+  if (!fs.existsSync(filePath)) return [];
+  return csvToRecords(fs.readFileSync(filePath, 'utf8'));
+}
+
+function loadLookupTables() {
+  if (cache) return cache;
+  cache = {
+    vendors: readCsv('lookup-vendor-domain-map.csv'),
+    productTypes: readCsv('lookup-product-type-map.csv'),
+    collections: readCsv('lookup-collection-map.csv'),
+    prompts: readCsv('sheet-prompt-library.csv'),
+    variants: readCsv('sheet-variant-library.csv'),
+  };
+  return cache;
+}
+
+export function detectGenderFromUrl(url: string): 'men' | 'women' | 'kids' | null {
+  const u = url.toLowerCase();
+  if (/\/women\/|\/mujer\/|womens-/.test(u)) return 'women';
+  if (/\/men\/|\/hombre\/|\/mens\/|-mens-|mens-/.test(u)) return 'men';
+  if (/\/kids\/|\/boys\/|\/girls\/|\/children\//.test(u)) return 'kids';
+  return null;
+}
+
+function genderMatches(rowGender: string, urlGender: 'men' | 'women' | 'kids' | null) {
+  const g = rowGender.trim().toLowerCase();
+  if (!g) return true;
+  if (!urlGender) return true;
+  return g === urlGender;
+}
+
+function keywordMatches(
+  keyword: string,
+  matchWhere: string,
+  searchText: string,
+  url: string,
+) {
+  const kw = keyword.trim().toLowerCase();
+  if (!kw) return false;
+  const where = (matchWhere || 'any').toLowerCase();
+  const hay =
+    where === 'url'
+      ? url.toLowerCase()
+      : where === 'title'
+        ? searchText.toLowerCase()
+        : searchText.toLowerCase();
+  return hay.includes(kw);
+}
+
+function pickBestMapRow(
+  rows: Record<string, string>[],
+  url: string,
+  urlGender: 'men' | 'women' | 'kids' | null,
+  searchText: string,
+) {
+  const hits = rows
+    .filter((r) => genderMatches(r.gender || '', urlGender))
+    .filter((r) =>
+      keywordMatches(r.keyword || '', r.match_where || 'any', searchText, url),
+    )
+    .map((r) => ({
+      row: r,
+      priority: Number(r.priority) || 999,
+      keywordLen: (r.keyword || '').length,
+    }))
+    .sort((a, b) => a.priority - b.priority || b.keywordLen - a.keywordLen);
+  return hits[0]?.row ?? null;
+}
+
+function resolveVendor(url: string) {
+  const { vendors } = loadLookupTables();
+  const lower = url.toLowerCase();
+  for (const row of vendors) {
+    const domain = (row.domain || '').trim().toLowerCase();
+    if (domain && lower.includes(domain)) return row.vendor || '';
+  }
+  return '';
+}
+
+function resolveVariantPreset(variantProfile: string) {
+  const { variants } = loadLookupTables();
+  const profile = variantProfile.trim();
+  const matches = variants.filter((v) => (v.match_profile || '') === profile);
+  const uk = matches.find((v) => (v.preset_id || '').startsWith('uk-'));
+  const pick = uk || matches[0];
+  if (!pick) {
+    return {
+      variantPresetId: '',
+      option1Name: '',
+      option1Values: '',
+      option2Name: '',
+      option2Values: '',
+      option3Name: '',
+      option3Values: '',
+    };
+  }
+  return {
+    variantPresetId: pick.preset_id || '',
+    option1Name: pick.option1_name || '',
+    option1Values: pick.option1_values || '',
+    option2Name: pick.option2_name || '',
+    option2Values: pick.option2_values || '',
+    option3Name: pick.option3_name || '',
+    option3Values: pick.option3_values || '',
+  };
+}
+
+function applyUrlCategoryHints(
+  url: string,
+  urlGender: 'men' | 'women' | 'kids' | null,
+  typeRow: Record<string, string> | null,
+) {
+  const u = url.toLowerCase();
+  const base = typeRow?.product_type || '';
+  if (urlGender === 'men' || u.includes('/men/') || u.includes('/mens/')) {
+    if (u.includes('/linen/') || u.includes('linen-shirt'))
+      return {
+        product_type: 'Men > Shirts > Linen',
+        variant_profile: 'clothing_alpha',
+        collection_handle: 'mens-shirts',
+      };
+    if (u.includes('/jeans/') || u.includes('/denim/'))
+      return {
+        product_type: 'Men > Jeans > Straight',
+        variant_profile: 'clothing_numeric',
+        collection_handle: 'mens-pants',
+      };
+    if (u.includes('/shorts/'))
+      return {
+        product_type: 'Men > Shorts > Casual',
+        variant_profile: 'clothing_alpha',
+        collection_handle: 'mens-pants',
+      };
+    if (u.includes('/pants/') || u.includes('/trouser/'))
+      return {
+        product_type: 'Men > Pants > Casual',
+        variant_profile: 'clothing_alpha',
+        collection_handle: 'mens-pants',
+      };
+  }
+  if (!base) return null;
+  return {
+    product_type: base,
+    variant_profile: typeRow?.variant_profile || 'clothing_alpha',
+    collection_handle: typeRow?.collection_handle || '',
+  };
+}
+
+function resolvePromptId(productCategory: string, url: string) {
+  const cat = productCategory.toLowerCase();
+  const u = url.toLowerCase();
+
+  if (
+    (cat.includes('linen') && cat.includes('shirt')) ||
+    (u.includes('/linen/') && (u.includes('/shirt') || u.includes('/shirts/')))
+  )
+    return 'mango-linen-qa90';
+  if (cat.includes('jean')) return 'mens-jeans-qa90';
+  if (cat.includes('dress')) return 'womens-dress-qa90';
+  if (cat.includes('trouser') || (cat.includes('women') && cat.includes('pant')))
+    return 'womens-trouser-qa90';
+  if (
+    cat.includes('t-shirt') ||
+    /\btee\b/.test(u) ||
+    u.includes('t-shirt') ||
+    u.includes('/tees/')
+  )
+    return 'mens-tee-qa90';
+  if (
+    cat.includes('sweatshirt') ||
+    cat.includes('hoodie') ||
+    (cat.includes('fleece') && cat.includes('men'))
+  )
+    return 'mens-knit-qa90';
+  if (cat.includes('men') && cat.includes('shirt')) return 'mens-shirt-qa90';
+  return 'default';
+}
+
+function promptFields(promptId: string): Record<string, string> {
+  const { prompts } = loadLookupTables();
+  const row =
+    prompts.find((p) => (p.prompt_id || '').trim() === promptId) ||
+    prompts.find((p) => (p.prompt_id || '').trim() === 'default');
+  if (!row) return { 'Prompt ID': promptId };
+  return {
+    'Prompt ID': promptId,
+    'Prompt Title': row['Prompt Title'] || '',
+    'Prompt Description': row['Prompt Description'] || '',
+    'Prompt Tags': row['Prompt Tags'] || '',
+    'Prompt SEO title': row['Prompt SEO title'] || '',
+    'Prompt SEO description': row['Prompt SEO description'] || '',
+    'Prompt Image alt': row['Prompt Image alt'] || '',
+    'Prompt Category': row['Prompt Category'] || '',
+  };
+}
+
+/** Columns wiped on each portal run so n8n can refill scrape/AI/Shopify output. */
+export const SHEET_COLUMNS_TO_CLEAR = [
+  'Force browser',
+  'Title',
+  'Description',
+  'Product image URL',
+  'Competitor price',
+  'Competitor currency',
+  'Sizes',
+  'Colors',
+  'Lengths',
+  'Scraped variants',
+  'Price',
+  'SKU',
+  'Inventory quantity',
+  'Disclosure preset ID',
+  'Shopify Category',
+  'Disclosures',
+  'Status',
+  'Tags',
+  'SEO title',
+  'SEO description',
+  'Image alt text',
+  'Scrape Status',
+  'Scrape method',
+  'Source Product URL',
+  'Source Title',
+  'Source Description',
+  'QA Status',
+  'AI Score',
+  'Overlap %',
+  'QA Issues',
+  'URL handle',
+  'Generated Image URL',
+  'Shopify Image URL',
+  'Shopify Product URL',
+  'Batch run',
+] as const;
+
+/**
+ * Mirror sheet formula lookups: vendor, category, variants, collection, prompt library.
+ */
+export function enrichProductUrl(productUrl: string): SheetEnrichment {
+  const url = normalizeProductUrl(productUrl);
+  const { productTypes, collections } = loadLookupTables();
+  const urlGender = detectGenderFromUrl(url);
+  const searchText = url;
+
+  const typeRow = pickBestMapRow(productTypes, url, urlGender, searchText);
+  const hinted = applyUrlCategoryHints(url, urlGender, typeRow);
+  const productCategory = hinted?.product_type || typeRow?.product_type || '';
+  const variantProfile =
+    hinted?.variant_profile || typeRow?.variant_profile || 'clothing_alpha';
+  const collectionFromType =
+    hinted?.collection_handle || typeRow?.collection_handle || '';
+
+  const collRow = pickBestMapRow(collections, url, urlGender, searchText);
+  const collection = collRow?.collection_handle || collectionFromType;
+
+  const vendor = resolveVendor(url);
+  const variant = resolveVariantPreset(variantProfile);
+  const promptId = resolvePromptId(productCategory, url);
+  const prompts = promptFields(promptId);
+
+  const out: SheetEnrichment = {
+    'Product URL': url,
+    Vendor: vendor,
+    'Product category': productCategory,
+    'Variant profile': variantProfile,
+    'Variant preset ID': variant.variantPresetId,
+    'Option 1 name': variant.option1Name,
+    'Option 1 values': variant.option1Values,
+    'Option 2 name': variant.option2Name,
+    'Option 2 values': variant.option2Values,
+    'Option 3 name': variant.option3Name,
+    'Option 3 values': variant.option3Values,
+    Collection: collection,
+    'Shopify Category': productCategory,
+    ...prompts,
+    'Batch run': '',
+  };
+
+  for (const col of SHEET_COLUMNS_TO_CLEAR) {
+    if (col in out) continue;
+    out[col] = '';
+  }
+
+  return out;
+}
