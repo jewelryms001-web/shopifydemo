@@ -33,7 +33,18 @@ function sheetsClient() {
   return google.sheets({ version: 'v4', auth });
 }
 
-/** Ensure a row exists with Product URL in column A (append if missing). */
+function columnLetter(index: number) {
+  let n = index + 1;
+  let letters = '';
+  while (n > 0) {
+    n -= 1;
+    letters = String.fromCharCode(65 + (n % 26)) + letters;
+    n = Math.floor(n / 26);
+  }
+  return letters;
+}
+
+/** Write Product URL on first empty URL row, else append (avoids always landing on row 15+). */
 export async function ensureSheetRowForUrl(productUrl: string) {
   if (!sheetsConfigured()) return;
   const normalized = normalizeProductUrl(productUrl);
@@ -43,9 +54,33 @@ export async function ensureSheetRowForUrl(productUrl: string) {
   const sheets = sheetsClient();
   const range = process.env.GOOGLE_SHEETS_RANGE!;
   const tab = range.split('!')[0] || 'Products';
+  const res = await sheets.spreadsheets.values.get({
+    spreadsheetId: process.env.GOOGLE_SHEETS_ID!,
+    range,
+  });
+  const values = res.data.values || [];
+  if (values.length === 0) return;
+
+  const headers = values[0].map((h) => String(h).trim());
+  const urlIdx = headers.indexOf('Product URL');
+  const col = urlIdx >= 0 ? columnLetter(urlIdx) : 'A';
+
+  for (let i = 1; i < values.length; i++) {
+    const rowUrl = String(values[i]?.[urlIdx] ?? '').trim();
+    if (rowUrl) continue;
+    const rowNum = i + 1;
+    await sheets.spreadsheets.values.update({
+      spreadsheetId: process.env.GOOGLE_SHEETS_ID!,
+      range: `${tab}!${col}${rowNum}`,
+      valueInputOption: 'USER_ENTERED',
+      requestBody: { values: [[normalized]] },
+    });
+    return;
+  }
+
   await sheets.spreadsheets.values.append({
     spreadsheetId: process.env.GOOGLE_SHEETS_ID!,
-    range: `${tab}!A:A`,
+    range: `${tab}!${col}:${col}`,
     valueInputOption: 'USER_ENTERED',
     insertDataOption: 'INSERT_ROWS',
     requestBody: { values: [[normalized]] },
