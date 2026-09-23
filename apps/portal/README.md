@@ -27,7 +27,7 @@ Open [http://localhost:3000](http://localhost:3000).
 3. Framework preset: Next.js.
 4. Deploy.
 
-Optional env (later): `N8N_BASE_URL`, `N8N_API_KEY` for run history.
+**Live integration (no n8n API key):** see [`docs/N8N-PORTAL-WEBHOOK-SETUP.md`](../docs/N8N-PORTAL-WEBHOOK-SETUP.md) and `apps/portal/.env.example` — Render Postgres + Webhook + Google Sheet poll.
 
 ## Related paths
 
