@@ -7,11 +7,12 @@ import {
   updateJobStatus,
 } from '@/lib/jobs-pg';
 import {
-  isSheetRowCompleteForJob,
   isSheetRowPreviewable,
   mapSheetRowToProduct,
   normalizeSheetCellUrl,
   sheetRowFingerprint,
+  sheetRowOutcomeForJob,
+  sheetRowQaFailureMessage,
 } from '@/lib/sheet-to-product';
 import { insertProduct } from '@/lib/db';
 
@@ -48,11 +49,13 @@ async function finalizeJobFromRow(
   jobId: string,
   productUrl: string,
   row: Record<string, string>,
+  outcome: 'complete' | 'failed',
+  errorMessage?: string | null,
 ) {
   const product = mapSheetRowToProduct(row, productUrl);
   insertProduct(product);
   await insertRunSnapshot(jobId, productUrl, product);
-  await updateJobStatus(jobId, 'complete');
+  await updateJobStatus(jobId, outcome, errorMessage ?? null);
   return product;
 }
 
@@ -64,21 +67,27 @@ export async function GET(_req: Request, { params }: Params) {
   }
 
   if (job.status === 'failed') {
+    const saved = await getRunSnapshotByJobId(job.id);
+    const row = await findSheetRowByUrl(job.product_url);
+    const sheetProduct = row ? mapSheetRowToProduct(row, job.product_url) : null;
     return NextResponse.json({
       jobId: job.id,
       status: job.status,
       error: job.error_message,
+      product: saved || sheetProduct,
+      qaFailed: true,
     });
   }
 
   const row = await findSheetRowByUrl(job.product_url);
   const sheetPreview = row ? buildSheetPreview(row) : null;
   const sheetProduct = row ? mapSheetRowToProduct(row, job.product_url) : null;
-  const completeForJob =
-    row && isSheetRowCompleteForJob(row, job.sheet_baseline_fp);
+  const outcome = row ? sheetRowOutcomeForJob(row, job.sheet_baseline_fp) : 'running';
+  const completeForJob = outcome === 'success';
+  const qaFailedForJob = outcome === 'qa_failed';
   const waitingForFresh =
     row &&
-    !completeForJob &&
+    outcome === 'running' &&
     job.status !== 'complete' &&
     isSheetRowPreviewable(row) &&
     sheetRowFingerprint(row) === (job.sheet_baseline_fp || '');
@@ -99,10 +108,32 @@ export async function GET(_req: Request, { params }: Params) {
   }
 
   if (row && completeForJob) {
-    const product = await finalizeJobFromRow(job.id, job.product_url, row);
+    const product = await finalizeJobFromRow(job.id, job.product_url, row, 'complete');
     return NextResponse.json({
       jobId: job.id,
       status: 'complete',
+      product,
+      sheetProduct: product,
+      sheetPreview,
+      sheetRowFound: true,
+      polledAt: new Date().toISOString(),
+    });
+  }
+
+  if (row && qaFailedForJob) {
+    const message = sheetRowQaFailureMessage(row);
+    const product = await finalizeJobFromRow(
+      job.id,
+      job.product_url,
+      row,
+      'failed',
+      message,
+    );
+    return NextResponse.json({
+      jobId: job.id,
+      status: 'failed',
+      qaFailed: true,
+      error: message,
       product,
       sheetProduct: product,
       sheetPreview,
@@ -124,6 +155,8 @@ export async function GET(_req: Request, { params }: Params) {
     sheetProduct: partialProduct || sheetProduct,
     partialProduct,
     completeForJob: false,
+    qaFailedForJob: false,
+    sheetOutcome: outcome,
     waitingForFreshSheet: waitingForFresh,
     staleCompleteHint: row ? staleCompleteHint(row, job.sheet_baseline_fp) : undefined,
     polledAt: new Date().toISOString(),

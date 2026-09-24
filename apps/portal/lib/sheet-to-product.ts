@@ -121,13 +121,61 @@ export function sheetRowFingerprint(row: Record<string, string>) {
 /**
  * Terminal row for this portal Run — must differ from baseline captured right after sheet prep.
  */
+function fingerprintChanged(
+  row: Record<string, string>,
+  baselineFingerprint: string | null | undefined,
+) {
+  if (!baselineFingerprint) return true;
+  return sheetRowFingerprint(row) !== baselineFingerprint;
+}
+
 export function isSheetRowCompleteForJob(
   row: Record<string, string>,
   baselineFingerprint: string | null | undefined,
 ) {
   if (!isSheetRowComplete(row)) return false;
-  if (!baselineFingerprint) return true;
-  return sheetRowFingerprint(row) !== baselineFingerprint;
+  return fingerprintChanged(row, baselineFingerprint);
+}
+
+/** n8n QA node wrote FAIL, FAIL_COPY, etc. — pipeline stopped without Shopify. */
+export function isSheetRowQaFailed(row: Record<string, string>) {
+  const qa = String(row['QA Status'] || '').trim().toUpperCase();
+  if (!qa || qa === 'PASS') return false;
+  return qa.startsWith('FAIL');
+}
+
+/** QA failed after scrape + copy — treat as finished Run (not “still processing”). */
+export function isSheetRowQaFailedForJob(
+  row: Record<string, string>,
+  baselineFingerprint: string | null | undefined,
+) {
+  if (!isSheetRowQaFailed(row)) return false;
+  const hasPipelineOutput = Boolean(
+    String(row['Title'] || '').trim() && String(row['Scrape Status'] || '').trim(),
+  );
+  if (!hasPipelineOutput) return false;
+  return fingerprintChanged(row, baselineFingerprint);
+}
+
+export function sheetRowQaFailureMessage(row: Record<string, string>) {
+  const qa = String(row['QA Status'] || '').trim();
+  const issues = String(row['QA Issues'] || '').trim();
+  const score = String(row['AI Score'] || '').trim();
+  const parts = [`QA ${qa || 'FAIL'}`];
+  if (score) parts.push(`score ${score}`);
+  if (issues) parts.push(issues.slice(0, 280));
+  return parts.join(' — ');
+}
+
+export type SheetRowJobOutcome = 'running' | 'success' | 'qa_failed';
+
+export function sheetRowOutcomeForJob(
+  row: Record<string, string>,
+  baselineFingerprint: string | null | undefined,
+): SheetRowJobOutcome {
+  if (isSheetRowCompleteForJob(row, baselineFingerprint)) return 'success';
+  if (isSheetRowQaFailedForJob(row, baselineFingerprint)) return 'qa_failed';
+  return 'running';
 }
 
 /** Match n8n batch “row done” logic — enough to show product in portal. */
@@ -154,6 +202,6 @@ export function isSheetRowPreviewable(row: Record<string, string>) {
   if (shopify.startsWith('http')) return true;
   if (title && scrape) return true;
   const qa = String(row['QA Status'] || '').trim().toUpperCase();
-  if (title && (qa === 'PASS' || qa === 'FAIL')) return true;
+  if (title && (qa === 'PASS' || qa.startsWith('FAIL'))) return true;
   return false;
 }
