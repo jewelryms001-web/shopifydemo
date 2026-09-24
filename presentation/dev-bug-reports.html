@@ -212,6 +212,7 @@
       <a href="#qa-copy">QA &amp; FAIL_COPY</a>
       <a href="#batch">Batch &amp; sheet routing</a>
       <a href="#scrape">Scrape &amp; browser</a>
+      <a href="#portal">Portal (Render)</a>
       <a href="#qa-matrix">QA manual matrix</a>
       <a href="#decisions">Keep / add / TBD</a>
       <div class="legend">
@@ -226,7 +227,7 @@
       <div class="meta-bar">
         <strong>Workflow:</strong> <code>ShopifyProductAdd.V2.json</code> &nbsp;|&nbsp;
         <strong>Sheet:</strong> Master_Sheetv1 &nbsp;|&nbsp;
-        <strong>Last updated:</strong> 2026-09-22 &nbsp;|&nbsp;
+        <strong>Last updated:</strong> 2026-09-24 &nbsp;|&nbsp;
         <strong>Repo docs:</strong> <code>docs/BATCH-RUN-GUIDE.md</code>, <code>docs/SHOPIFY-TAXONOMY.md</code>
       </div>
 
@@ -255,6 +256,9 @@
             <tr><td class="mono">QA-01</td><td>FAIL_COPY wrong baseline</td><td class="pass">Fixed</td><td>Low if Source columns filled</td></tr>
             <tr><td class="mono">BAT-01</td><td>Batch picks wrong row</td><td class="pass">Fixed</td><td>Low — sheet discipline</td></tr>
             <tr><td class="mono">SCR-01</td><td>Bot sites / no image</td><td class="watch">Watch</td><td>Ongoing per retailer</td></tr>
+            <tr><td class="mono">PRT-01</td><td>Portal snapshot before Shopify URL</td><td class="pass">Fixed (PR #130)</td><td>Low after Render redeploy</td></tr>
+            <tr><td class="mono">SCR-02</td><td><strong>Scrape method</strong> empty on success</td><td class="fail">Fix later</td><td>High — n8n sheet write gap</td></tr>
+            <tr><td class="mono">LKP-01</td><td>URL-only category (jeans → tops)</td><td class="fail">Fix later</td><td>Medium — lookup maps / 2nd pass</td></tr>
           </tbody>
         </table>
       </section>
@@ -484,6 +488,86 @@
             <dd class="fail">Missing Browserless credential; blocked proxy; JS-only image gallery.</dd>
           </dl>
         </article>
+
+        <article class="card" id="scr-02">
+          <div class="card-head">
+            <h3>SCR-02 — Scrape method blank when Scrape Status = SCRAPED</h3>
+            <span class="badge badge-watch">Fix later — n8n</span>
+            <span class="id">Portal shows sheet column only</span>
+          </div>
+          <dl>
+            <dt>What you see</dt>
+            <dd>
+              Sheet has <strong>Scrape Status</strong> = <code>SCRAPED</code> and good title/image, but <strong>Scrape method</strong> is empty in sheet and portal.
+              Failure paths may show <code>http</code> / <code>blocked</code> / <code>browser</code>; success paths (e.g. Mango JSON-LD) often never write the column.
+            </dd>
+            <dt>Root cause</dt>
+            <dd>Final Google Sheets update nodes map <strong>Scrape method</strong> on error branches only, not on every successful scrape write.</dd>
+            <dt>Fix (planned)</dt>
+            <dd>
+              <ul>
+                <li>In n8n, on <strong>Apply scraped data</strong> / post-scrape sheet write, set <strong>Scrape method</strong> from internal <code>scrape_method</code> (<code>http</code>, <code>browser</code>, <code>json_ld</code>, etc.) on <strong>all</strong> paths.</li>
+                <li>Re-import / patch workflow; Publish; one portal Run or Refresh sheet to verify.</li>
+              </ul>
+            </dd>
+            <dt>Workaround</dt>
+            <dd>Trust <strong>Scrape Status</strong> + source columns; manual note in sheet if needed for QA audits.</dd>
+          </dl>
+        </article>
+      </section>
+
+      <section id="portal">
+        <h2>Portal (Render) — sheet poll &amp; snapshots</h2>
+
+        <article class="card" id="prt-01">
+          <div class="card-head">
+            <h3>PRT-01 — Shopify URL on sheet but missing in portal / History</h3>
+            <span class="badge badge-fixed">Fixed</span>
+            <span class="id">PR #130 · merged 2026-09-24</span>
+          </div>
+          <dl>
+            <dt>What you see</dt>
+            <dd>
+              Row shows <strong>QA PASS</strong> and later <strong>Shopify Product URL</strong> in Google Sheets, but Product tab or History snapshot has empty Shopify URL.
+              Example: Mango jeans URL with draft on sheet but portal fields frozen earlier.
+            </dd>
+            <dt>Root cause</dt>
+            <dd>Portal treated <strong>QA PASS + Title</strong> as “Run complete” and saved Postgres snapshot <strong>before</strong> n8n wrote Shopify draft URL.</dd>
+            <dt>Fix (keep)</dt>
+            <dd>
+              <ul>
+                <li><code>isSheetRowComplete</code> — require <strong>Shopify Product URL</strong> (or <strong>Batch run = DONE</strong>), not QA alone.</li>
+                <li>Poll hint: “QA passed — waiting for Shopify Product URL”.</li>
+                <li><code>mergeProductFromLiveSheet</code> — backfill from live sheet when loading old completed jobs.</li>
+              </ul>
+            </dd>
+            <dt>Deploy</dt>
+            <dd>Redeploy Render portal from <code>main</code> after merge. Old History rows stay empty unless <strong>Refresh sheet</strong> or new Run.</dd>
+            <dt>Related ops</dt>
+            <dd>Portal-only: deactivate <strong>Schedule batch</strong> + <strong>Google Sheets Trigger</strong>; keep <strong>Portal Webhook</strong> (avoids double executions).</dd>
+          </dl>
+        </article>
+
+        <article class="card" id="lkp-01">
+          <div class="card-head">
+            <h3>LKP-01 — Wrong Product category from URL-only portal prep</h3>
+            <span class="badge badge-watch">Fix later — lookup</span>
+            <span class="id">e.g. jeans URL → Women &gt; Tops &gt; Shirt</span>
+          </div>
+          <dl>
+            <dt>What you see</dt>
+            <dd>Portal prep fills <strong>Product category</strong> / <strong>Collection</strong> / <strong>Prompt ID</strong> from URL keywords before scrape; jeans or plus-size paths can match shirt/tops rules.</dd>
+            <dt>Fix (planned)</dt>
+            <dd>
+              <ul>
+                <li>Extend <code>lookup-product-type-map.csv</code> / collection map for jeans, plus-size, path segments.</li>
+                <li>Optional: second lookup pass after scrape Title (sheet formula or n8n) — see <code>docs/PORTAL-AUTOMATION-ROADMAP.md</code>.</li>
+              </ul>
+            </dd>
+            <dt>Workaround</dt>
+            <dd>Manual Prompt ID / category on sheet for edge URLs; verify taxonomy GID after AI title.</dd>
+          </dl>
+        </article>
       </section>
 
       <section id="qa-matrix">
@@ -559,6 +643,22 @@
               <td>Row 2 steals run</td>
               <td><em>pending</em></td>
               <td><em>Keep batch route</em></td>
+            </tr>
+            <tr>
+              <td>Portal Run → Shopify URL in UI</td>
+              <td>Portal Run on Mango URL; wait for full n8n run</td>
+              <td>Product tab + History show same <strong>Shopify Product URL</strong> as sheet (PR #130)</td>
+              <td>PASS on sheet but empty Shopify in portal snapshot</td>
+              <td><em>pending</em></td>
+              <td><em>Fixed — verify after Render deploy</em></td>
+            </tr>
+            <tr>
+              <td>Scrape method on success</td>
+              <td>Any SCRAPED row (Mango JSON-LD OK)</td>
+              <td><strong>Scrape method</strong> filled (<code>http</code> / <code>json_ld</code> / <code>browser</code>)</td>
+              <td>SCRAPED but method column empty (SCR-02)</td>
+              <td><em>pending</em></td>
+              <td><em>Fix later in n8n</em></td>
             </tr>
           </tbody>
         </table>
