@@ -1,7 +1,7 @@
 'use client';
 
-import { ExternalLink, RefreshCw } from 'lucide-react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { ExternalLink, Eye, RefreshCw } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ProductRecord } from '@/lib/product-types';
 import type { RunHistoryRow } from '@/lib/run-history';
@@ -21,8 +21,11 @@ function shortUrl(url: string) {
   }
 }
 
+function sameUrl(a: string, b: string) {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
 export function HistoryTab() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const urlParam = searchParams.get('url') || '';
 
@@ -30,23 +33,21 @@ export function HistoryTab() {
   const [loading, setLoading] = useState(true);
   const [configured, setConfigured] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
-  const [urlFilter, setUrlFilter] = useState(urlParam);
+  const [urlSearch, setUrlSearch] = useState('');
+  const [selectedUrl, setSelectedUrl] = useState<string | null>(urlParam.trim() || null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ProductRecord | null>(null);
   const [detailMeta, setDetailMeta] = useState<HistoryListItem | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
   useEffect(() => {
-    setUrlFilter(urlParam);
+    if (urlParam.trim()) setSelectedUrl(urlParam.trim());
   }, [urlParam]);
 
   const load = useCallback(async () => {
     setLoading(true);
     setMessage(null);
-    const q = urlFilter.trim()
-      ? `?limit=150&url=${encodeURIComponent(urlFilter.trim())}`
-      : '?limit=150';
-    const res = await fetch(`/api/runs/history${q}`);
+    const res = await fetch('/api/runs/history?limit=150');
     const data = await res.json();
     if (!res.ok) {
       setMessage(data.error || 'Failed to load history');
@@ -58,7 +59,7 @@ export function HistoryTab() {
     setMessage(data.message || null);
     setRuns(data.runs || []);
     setLoading(false);
-  }, [urlFilter]);
+  }, []);
 
   useEffect(() => {
     load();
@@ -85,13 +86,25 @@ export function HistoryTab() {
     return [...map.values()].sort((a, b) => b.lastAt.localeCompare(a.lastAt));
   }, [runs]);
 
-  const filteredRuns = useMemo(() => {
-    if (!urlParam.trim()) return runs;
-    const want = urlParam.trim().toLowerCase();
-    return runs.filter((r) => r.productUrl.toLowerCase().includes(want));
-  }, [runs, urlParam]);
+  const filteredUrlNav = useMemo(() => {
+    const q = urlSearch.trim().toLowerCase();
+    if (!q) return urlNav;
+    return urlNav.filter(
+      (item) =>
+        item.url.toLowerCase().includes(q) ||
+        item.vendor.toLowerCase().includes(q) ||
+        shortUrl(item.url).toLowerCase().includes(q),
+    );
+  }, [urlNav, urlSearch]);
 
-  async function selectRun(run: HistoryListItem) {
+  const runsForSelectedUrl = useMemo(() => {
+    if (!selectedUrl) return [];
+    return runs
+      .filter((r) => sameUrl(r.productUrl, selectedUrl))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }, [runs, selectedUrl]);
+
+  async function viewRun(run: HistoryListItem) {
     setSelectedId(run.snapshotId);
     setDetailLoading(true);
     setDetail(null);
@@ -107,16 +120,6 @@ export function HistoryTab() {
     }
   }
 
-  function navigateToUrl(url: string) {
-    const q = new URLSearchParams();
-    q.set('url', url);
-    router.push(`/history?${q.toString()}`);
-  }
-
-  function clearUrlNav() {
-    router.push('/history');
-  }
-
   function statusPill(status: string | null, qa: string) {
     const qaU = qa.toUpperCase();
     if (qaU.startsWith('FAIL')) return styles.historyPillFail;
@@ -126,30 +129,19 @@ export function HistoryTab() {
     return styles.historyPillMuted;
   }
 
+  function pickUrl(url: string) {
+    setSelectedUrl(url);
+    setSelectedId(null);
+    setDetail(null);
+    setDetailMeta(null);
+  }
+
   return (
     <div className={styles.historyLayout}>
       <div className={styles.historyToolbar}>
-        <nav className={styles.historyBreadcrumb} aria-label="History navigation">
-          <button type="button" className={styles.historyCrumbBtn} onClick={clearUrlNav}>
-            All products
-          </button>
-          {urlParam && (
-            <>
-              <span className={styles.historyCrumbSep}>/</span>
-              <span className={styles.historyCrumbCurrent}>{shortUrl(urlParam)}</span>
-            </>
-          )}
-        </nav>
-        <input
-          className={styles.historyFilter}
-          type="search"
-          placeholder="Filter URL text…"
-          value={urlFilter}
-          onChange={(e) => setUrlFilter(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') navigateToUrl(urlFilter.trim());
-          }}
-        />
+        <p className={styles.analysisIntro}>
+          Pick a product URL on the left, then use <strong>View</strong> on a run to open snapshot data.
+        </p>
         <button type="button" className={styles.textToolBtn} onClick={load} disabled={loading}>
           <RefreshCw size={14} className={loading ? styles.spinIcon : ''} aria-hidden />
           Refresh
@@ -171,13 +163,27 @@ export function HistoryTab() {
 
       {runs.length > 0 && (
         <div className={styles.historyBrowser}>
-          <aside className={styles.historyNav} aria-label="Products by URL">
-            <p className={styles.historyNavTitle}>Products ({urlNav.length})</p>
+          <aside className={styles.historyNav} aria-label="Product URLs">
+            <div className={styles.historyNavSearchWrap}>
+              <input
+                className={styles.historyNavSearch}
+                type="search"
+                placeholder="Search URLs…"
+                value={urlSearch}
+                onChange={(e) => setUrlSearch(e.target.value)}
+                aria-label="Search product URLs"
+              />
+            </div>
+            <p className={styles.historyNavTitle}>
+              URLs ({filteredUrlNav.length}
+              {urlSearch.trim() ? ` of ${urlNav.length}` : ''})
+            </p>
             <ul className={styles.historyNavList}>
-              {urlNav.map((item) => {
-                const active =
-                  urlParam.trim().toLowerCase() === item.url.trim().toLowerCase() ||
-                  (urlParam && item.url.toLowerCase().includes(urlParam.toLowerCase()));
+              {filteredUrlNav.length === 0 && (
+                <li className={styles.historyNavEmpty}>No URLs match your search.</li>
+              )}
+              {filteredUrlNav.map((item) => {
+                const active = selectedUrl ? sameUrl(selectedUrl, item.url) : false;
                 return (
                   <li key={item.url}>
                     <button
@@ -185,7 +191,7 @@ export function HistoryTab() {
                       className={[styles.historyNavItem, active ? styles.historyNavItemActive : '']
                         .filter(Boolean)
                         .join(' ')}
-                      onClick={() => navigateToUrl(item.url)}
+                      onClick={() => pickUrl(item.url)}
                     >
                       <span className={styles.historyNavVendor}>{item.vendor}</span>
                       <span className={styles.historyNavUrl}>{shortUrl(item.url)}</span>
@@ -209,70 +215,87 @@ export function HistoryTab() {
           </aside>
 
           <div className={styles.historyMain}>
-            <div className={styles.historyTableWrap}>
-              <table className={styles.historyTable}>
-                <thead>
-                  <tr>
-                    <th>When</th>
-                    <th>Competitor URL</th>
-                    <th>Title</th>
-                    <th>QA</th>
-                    <th>Score</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredRuns.map((run) => {
-                    const selected = selectedId === run.snapshotId;
-                    return (
-                      <tr
-                        key={run.snapshotId}
-                        className={selected ? styles.historyRowSelected : styles.historyRowClickable}
-                        onClick={() => selectRun(run)}
-                      >
-                        <td className={styles.historyTime}>
-                          {new Date(run.createdAt).toLocaleString()}
-                        </td>
-                        <td>
-                          <a
-                            className={styles.historyExternalLink}
-                            href={run.productUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            {shortUrl(run.productUrl)}
-                            <ExternalLink size={12} aria-hidden />
-                          </a>
-                          <button
-                            type="button"
-                            className={styles.historyLinkBtn}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              navigateToUrl(run.productUrl);
-                            }}
-                          >
-                            Filter runs
-                          </button>
-                        </td>
-                        <td>{run.title.slice(0, 40)}</td>
-                        <td>
-                          <span
-                            className={`${styles.historyPill} ${statusPill(run.jobStatus, run.qaStatus)}`}
-                          >
-                            {run.qaStatus}
-                          </span>
-                        </td>
-                        <td>{run.aiScore ?? '—'}</td>
+            {!selectedUrl && (
+              <p className={styles.modeBannerMuted}>Select a URL on the left to see its runs.</p>
+            )}
+
+            {selectedUrl && (
+              <>
+                <div className={styles.historySelectedUrlBar}>
+                  <span className={styles.historySelectedUrlLabel}>Selected URL</span>
+                  <span className={styles.historyMono} title={selectedUrl}>
+                    {shortUrl(selectedUrl)}
+                  </span>
+                  <a
+                    className={styles.textToolBtn}
+                    href={selectedUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <ExternalLink size={14} aria-hidden />
+                    Open site
+                  </a>
+                </div>
+
+                <div className={styles.historyTableWrap}>
+                  <table className={styles.historyTable}>
+                    <thead>
+                      <tr>
+                        <th>When</th>
+                        <th>QA tester</th>
+                        <th>Title</th>
+                        <th>QA</th>
+                        <th>Score</th>
+                        <th aria-label="Actions" />
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                    </thead>
+                    <tbody>
+                      {runsForSelectedUrl.length === 0 && (
+                        <tr>
+                          <td colSpan={6} className={styles.historyEmptyCell}>
+                            No runs for this URL in the latest batch.
+                          </td>
+                        </tr>
+                      )}
+                      {runsForSelectedUrl.map((run) => {
+                        const viewing = selectedId === run.snapshotId;
+                        return (
+                          <tr key={run.snapshotId} className={viewing ? styles.historyRowSelected : undefined}>
+                            <td className={styles.historyTime}>
+                              {new Date(run.createdAt).toLocaleString()}
+                            </td>
+                            <td>{run.qaTesterName || '—'}</td>
+                            <td>{run.title.slice(0, 48)}</td>
+                            <td>
+                              <span
+                                className={`${styles.historyPill} ${statusPill(run.jobStatus, run.qaStatus)}`}
+                              >
+                                {run.qaStatus}
+                              </span>
+                            </td>
+                            <td>{run.aiScore ?? '—'}</td>
+                            <td>
+                              <button
+                                type="button"
+                                className={styles.historyViewBtn}
+                                onClick={() => viewRun(run)}
+                              >
+                                <Eye size={14} aria-hidden />
+                                View
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
 
             <div className={styles.historyDetailPane}>
-              {!selectedId && (
-                <p className={styles.modeBannerMuted}>Click a run to see all snapshot fields.</p>
+              {!selectedId && selectedUrl && (
+                <p className={styles.modeBannerMuted}>Click View on a run to see snapshot fields.</p>
               )}
               {detailLoading && <p className={styles.statusHintMuted}>Loading snapshot…</p>}
               {detailMeta && detail && !detailLoading && (
@@ -281,7 +304,9 @@ export function HistoryTab() {
                     <div>
                       <p className={styles.historyDetailTitle}>{detail.title || 'Untitled'}</p>
                       <p className={styles.historyMono}>
-                        Job {detailMeta.jobId} · {detailMeta.jobStatus}
+                        {new Date(detailMeta.createdAt).toLocaleString()} · Job {detailMeta.jobId} ·{' '}
+                        {detailMeta.jobStatus}
+                        {detailMeta.qaTesterName ? ` · ${detailMeta.qaTesterName}` : ''}
                       </p>
                     </div>
                     <a

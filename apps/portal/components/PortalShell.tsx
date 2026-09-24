@@ -4,6 +4,7 @@ import { KeyRound, Package } from 'lucide-react';
 import { useState } from 'react';
 import { CredentialsTab } from './CredentialsTab';
 import { ProductTab } from './ProductTab';
+import { QaAuthBar } from './QaAuthBar';
 import styles from './portal.module.css';
 
 type Tab = 'product' | 'credentials';
@@ -23,6 +24,7 @@ export function PortalShell() {
             <p className={styles.subtitle}>URL → scrape → AI copy → Shopify draft</p>
           </div>
         </div>
+        <QaAuthBar />
       </header>
 
       <nav className={styles.tabs} aria-label="Main">

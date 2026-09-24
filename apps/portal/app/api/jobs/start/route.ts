@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { findSheetRowByUrl, prepareSheetRowForProductUrl } from '@/lib/google-sheets';
+import { getSessionUserId } from '@/lib/qa-auth';
 import { createJob, updateJobSheetBaseline, updateJobStatus } from '@/lib/jobs-pg';
 import { sheetRowFingerprint } from '@/lib/sheet-to-product';
 import { getIntegrationMode } from '@/lib/integration';
@@ -33,7 +34,14 @@ export async function POST(req: Request) {
   }
 
   try {
-    const job = await createJob(url);
+    const qaUserId = await getSessionUserId();
+    if (!qaUserId) {
+      return NextResponse.json(
+        { error: 'Sign in as a QA tester before running the pipeline.' },
+        { status: 401 },
+      );
+    }
+    const job = await createJob(url, qaUserId);
     await prepareSheetRowForProductUrl(url);
     const baselineRow = await findSheetRowByUrl(url);
     if (baselineRow) {

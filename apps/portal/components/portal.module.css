@@ -1305,6 +1305,77 @@
   background: var(--card);
   max-height: 70vh;
   overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.historyNavSearchWrap {
+  padding: 0.65rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.historyNavSearch {
+  width: 100%;
+  font: inherit;
+  font-size: 0.78rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--text);
+}
+
+.historyNavEmpty {
+  padding: 0.75rem;
+  font-size: 0.72rem;
+  color: var(--muted);
+  list-style: none;
+}
+
+.historySelectedUrlBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  font-size: 0.72rem;
+}
+
+.historySelectedUrlLabel {
+  font-size: 0.62rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.historyViewBtn {
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.35rem 0.55rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+}
+
+.historyViewBtn:hover {
+  background: var(--card-hover);
+  border-color: var(--accent2);
+}
+
+.historyEmptyCell {
+  color: var(--muted);
+  text-align: center;
+  padding: 1rem !important;
 }
 
 .historyNavTitle {
@@ -1506,4 +1577,106 @@
   display: flex;
   align-items: center;
   gap: 0.4rem;
+}
+
+.qaAuthBar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.qaAuthUser {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.authPanel {
+  max-width: 420px;
+  margin: 2rem auto;
+  padding: 1.25rem 1.35rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.authTitle {
+  font-size: 1.1rem;
+  margin: 0 0 0.35rem;
+}
+
+.authSubtitle {
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin: 0 0 1rem;
+}
+
+.authForm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.authLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.authInput {
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--text);
+}
+
+.authSwitch {
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin: 0.85rem 0 0;
+}
+
+.authSwitch a {
+  color: var(--accent);
+}
+
+.analyticsFilters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 0.65rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.analyticsFilterField {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.analyticsSelect {
+  font: inherit;
+  font-size: 0.78rem;
+  padding: 0.45rem 0.5rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--text);
 }
