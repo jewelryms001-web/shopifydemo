@@ -31,7 +31,15 @@
     "boot": "aa-1-13-9",
     "bag": "aa-1-5-3",
     "bags": "aa-1-5-3",
-    "accessory": "aa-1-1"
+    "accessory": "aa-1-1",
+    "linen": "aa-1-13-7",
+    "short": "aa-1-13-11",
+    "shorts": "aa-1-13-11",
+    "skirt": "aa-1-13-1",
+    "blazer": "aa-1-13-3",
+    "polo": "aa-1-13-7",
+    "blouse": "aa-1-13-7",
+    "legging": "aa-1-13-11"
   },
   "constants": {
     "SHIRTS": "aa-1-13-7",

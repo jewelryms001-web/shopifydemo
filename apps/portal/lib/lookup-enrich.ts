@@ -11,6 +11,7 @@ let cache: {
   collections: Record<string, string>[];
   prompts: Record<string, string>[];
   variants: Record<string, string>[];
+  taxonomyKeywords: Record<string, string>;
 } | null = null;
 
 function dataDir() {
@@ -37,6 +38,20 @@ function readCsv(name: string): Record<string, string>[] {
   return csvToRecords(fs.readFileSync(filePath, 'utf8'));
 }
 
+function loadTaxonomyKeywords(): Record<string, string> {
+  const dir = dataDir();
+  const filePath = path.join(dir, 'shopify-taxonomy-gids.json');
+  if (!fs.existsSync(filePath)) return {};
+  try {
+    const raw = JSON.parse(fs.readFileSync(filePath, 'utf8')) as {
+      keywords?: Record<string, string>;
+    };
+    return raw.keywords || {};
+  } catch {
+    return {};
+  }
+}
+
 function loadLookupTables() {
   if (cache) return cache;
   cache = {
@@ -45,8 +60,43 @@ function loadLookupTables() {
     collections: readCsv('lookup-collection-map.csv'),
     prompts: readCsv('sheet-prompt-library.csv'),
     variants: readCsv('sheet-variant-library.csv'),
+    taxonomyKeywords: loadTaxonomyKeywords(),
   };
   return cache;
+}
+
+function resolveShopifyCategoryGid(
+  typeRow: Record<string, string> | null,
+  productCategory: string,
+  url: string,
+) {
+  const { taxonomyKeywords } = loadLookupTables();
+  const prefix = 'gid://shopify/TaxonomyCategory/';
+  const candidates: string[] = [];
+  const kw = (typeRow?.shopify_taxonomy_keyword || '').trim().toLowerCase();
+  if (kw) candidates.push(kw);
+  const cat = productCategory.toLowerCase();
+  const u = url.toLowerCase();
+  if (cat.includes('jean') || u.includes('/jeans/')) candidates.push('jeans', 'jean');
+  if (cat.includes('dress') || u.includes('/dress')) candidates.push('dress');
+  if (cat.includes('t-shirt') || cat.includes('tee')) candidates.push('t-shirt', 'tshirt');
+  if (cat.includes('hoodie') || cat.includes('fleece') || cat.includes('sweatshirt'))
+    candidates.push('hoodie', 'sweatshirt');
+  if (cat.includes('jacket') || cat.includes('coat')) candidates.push('jacket', 'coat');
+  if (cat.includes('shoe') || cat.includes('sneaker') || cat.includes('boot'))
+    candidates.push('sneaker', 'shoe');
+  if (cat.includes('bag')) candidates.push('bag');
+  if (cat.includes('short')) candidates.push('shorts', 'short');
+  if (cat.includes('skirt')) candidates.push('skirt');
+  if (cat.includes('shirt') || cat.includes('blouse') || u.includes('/linen/'))
+    candidates.push('shirt', 'shirts', 'linen');
+  if (cat.includes('pant') || cat.includes('trouser')) candidates.push('pant', 'pants', 'trouser');
+
+  for (const c of candidates) {
+    const slug = taxonomyKeywords[c];
+    if (slug) return `${prefix}${slug}`;
+  }
+  return '';
 }
 
 export function detectGenderFromUrl(url: string): 'men' | 'women' | 'kids' | null {
@@ -181,40 +231,60 @@ function applyUrlCategoryHints(
   };
 }
 
-function resolvePromptId(productCategory: string, url: string) {
+function resolvePromptId(
+  productCategory: string,
+  url: string,
+  gender: 'men' | 'women' | 'kids' | null,
+) {
   const cat = productCategory.toLowerCase();
   const u = url.toLowerCase();
+  const isMen = gender === 'men' || cat.includes('men >') || /\/men\/|\/mens\//.test(u);
+  const isWomen = gender === 'women' || cat.includes('women >') || /\/women\//.test(u);
 
   if (
     (cat.includes('linen') && cat.includes('shirt')) ||
     (u.includes('/linen/') && (u.includes('/shirt') || u.includes('/shirts/')))
   )
     return 'mango-linen-qa90';
-  if (cat.includes('jean')) return 'mens-jeans-qa90';
-  if (cat.includes('dress')) return 'womens-dress-qa90';
-  if (cat.includes('trouser') || (cat.includes('women') && cat.includes('pant')))
+
+  if (cat.includes('jean'))
+    return isWomen ? 'womens-jeans-qa90' : 'mens-jeans-qa90';
+  if (cat.includes('dress') || (isWomen && u.includes('/dress')))
+    return 'womens-dress-qa90';
+  if (cat.includes('skirt')) return 'womens-skirt-qa90';
+  if (isWomen && (cat.includes('trouser') || cat.includes('pant')))
     return 'womens-trouser-qa90';
+  if (isWomen && (cat.includes('blouse') || cat.includes('top') || cat.includes('shirt')))
+    return 'womens-top-qa90';
+  if (isWomen && (cat.includes('jacket') || cat.includes('coat') || cat.includes('hoodie')))
+    return 'womens-outerwear-qa90';
+
+  if (isMen && (cat.includes('short') || u.includes('/shorts/'))) return 'mens-shorts-qa90';
+  if (isMen && (cat.includes('pant') || u.includes('/pants/'))) return 'mens-pants-qa90';
   if (
     cat.includes('t-shirt') ||
     /\btee\b/.test(u) ||
     u.includes('t-shirt') ||
     u.includes('/tees/')
   )
-    return 'mens-tee-qa90';
+    return isWomen ? 'womens-top-qa90' : 'mens-tee-qa90';
   if (
     cat.includes('sweatshirt') ||
     cat.includes('hoodie') ||
-    (cat.includes('fleece') && cat.includes('men'))
+    cat.includes('fleece') ||
+    cat.includes('outerwear')
   )
-    return 'mens-knit-qa90';
-  if (cat.includes('men') && cat.includes('shirt')) return 'mens-shirt-qa90';
-  return 'default';
+    return isMen ? 'mens-knit-qa90' : 'womens-outerwear-qa90';
+  if (isMen && cat.includes('shirt')) return 'mens-shirt-qa90';
+  if (gender === 'kids') return 'kids-fashion-qa90';
+  return 'generic-fashion-qa90';
 }
 
 function promptFields(promptId: string): Record<string, string> {
   const { prompts } = loadLookupTables();
   const row =
     prompts.find((p) => (p.prompt_id || '').trim() === promptId) ||
+    prompts.find((p) => (p.prompt_id || '').trim() === 'generic-fashion-qa90') ||
     prompts.find((p) => (p.prompt_id || '').trim() === 'default');
   if (!row) return { 'Prompt ID': promptId };
   return {
@@ -245,7 +315,6 @@ export const SHEET_COLUMNS_TO_CLEAR = [
   'SKU',
   'Inventory quantity',
   'Disclosure preset ID',
-  'Shopify Category',
   'Disclosures',
   'Status',
   'Tags',
@@ -290,8 +359,9 @@ export function enrichProductUrl(productUrl: string): SheetEnrichment {
 
   const vendor = resolveVendor(url);
   const variant = resolveVariantPreset(variantProfile);
-  const promptId = resolvePromptId(productCategory, url);
+  const promptId = resolvePromptId(productCategory, url, urlGender);
   const prompts = promptFields(promptId);
+  const shopifyCategoryGid = resolveShopifyCategoryGid(typeRow, productCategory, url);
 
   const out: SheetEnrichment = {
     'Product URL': url,
@@ -306,7 +376,7 @@ export function enrichProductUrl(productUrl: string): SheetEnrichment {
     'Option 3 name': variant.option3Name,
     'Option 3 values': variant.option3Values,
     Collection: collection,
-    'Shopify Category': productCategory,
+    'Shopify Category': shopifyCategoryGid,
     ...prompts,
     'Batch run': '',
   };
