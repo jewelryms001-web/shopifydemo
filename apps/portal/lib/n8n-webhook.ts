@@ -28,4 +28,22 @@ export async function triggerN8nProductUrl(productUrl: string, jobId: string) {
     const text = await res.text().catch(() => '');
     throw new Error(`n8n webhook HTTP ${res.status}${text ? `: ${text.slice(0, 200)}` : ''}`);
   }
+
+  return { sentAt: new Date().toISOString() };
+}
+
+export function n8nExecutionsDashboardUrl() {
+  const explicit = process.env.N8N_EXECUTIONS_URL?.trim();
+  if (explicit) return explicit;
+  const webhook = process.env.N8N_WEBHOOK_URL?.trim();
+  if (!webhook) return null;
+  try {
+    const u = new URL(webhook);
+    if (u.hostname.includes('.app.n8n.cloud')) {
+      return `https://${u.hostname}/home/executions`;
+    }
+  } catch {
+    /* ignore */
+  }
+  return null;
 }

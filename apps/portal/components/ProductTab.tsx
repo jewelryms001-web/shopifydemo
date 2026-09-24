@@ -139,6 +139,7 @@ export function ProductTab() {
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<'n8n' | 'demo' | 'loading'>('loading');
   const [statusHint, setStatusHint] = useState<string | null>(null);
+  const [n8nExecUrl, setN8nExecUrl] = useState<string | null>(null);
 
   const loadLatest = useCallback(async () => {
     const res = await fetch('/api/product/latest');
@@ -160,7 +161,7 @@ export function ProductTab() {
       .catch(() => setMode('demo'));
   }, []);
 
-  async function pollJob(jobId: string) {
+  async function pollJob(jobId: string, n8nExecutionsUrl?: string) {
     const maxAttempts = 120;
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       const res = await fetch(`/api/jobs/${jobId}`);
@@ -184,7 +185,13 @@ export function ProductTab() {
       setDoneSteps(progress.done);
       setActiveStep(progress.active);
 
-      if (data.sheetHint && data.sheetRowFound === false) {
+      if (data.waitingHint && !hint?.scrapeStatus && !hint?.title) {
+        setStatusHint(
+          n8nExecutionsUrl
+            ? `${data.waitingHint} → ${n8nExecutionsUrl}`
+            : String(data.waitingHint),
+        );
+      } else if (data.sheetHint && data.sheetRowFound === false) {
         setStatusHint(data.sheetHint);
       } else if (hint?.shopifyProductUrl?.startsWith('http')) {
         setStatusHint('Shopify product created — finishing…');
@@ -221,6 +228,7 @@ export function ProductTab() {
     setActiveStep(0);
     setProduct(null);
     setStatusHint(null);
+    setN8nExecUrl(null);
 
     try {
       const res = await fetch('/api/jobs/start', {
@@ -243,8 +251,17 @@ export function ProductTab() {
       if (data.jobId) {
         setDoneSteps(new Set(['queue']));
         setActiveStep(1);
-        setStatusHint('Sheet row prepared — n8n webhook sent…');
-        const product = await pollJob(data.jobId);
+        const when = data.webhookSentAt
+          ? new Date(data.webhookSentAt).toLocaleTimeString()
+          : 'just now';
+        const execUrl = data.n8nExecutionsUrl as string | undefined;
+        setStatusHint(
+          execUrl
+            ? `n8n webhook sent at ${when} — open Executions (portal polls sheet every 3s; no live n8n in UI)`
+            : `n8n webhook sent at ${when} — check n8n Executions; portal polls sheet every 3s`,
+        );
+        if (execUrl) setN8nExecUrl(execUrl);
+        const product = await pollJob(data.jobId, execUrl);
         setProduct(product);
       }
     } catch (e) {
@@ -308,6 +325,13 @@ export function ProductTab() {
             <p className={styles.modeBannerMuted}>Demo mode (set env vars on Vercel for live n8n)</p>
           )}
           {statusHint && running && <p className={styles.statusHint}>{statusHint}</p>}
+          {n8nExecUrl && running && (
+            <p className={styles.statusHint}>
+              <a href={n8nExecUrl} target="_blank" rel="noreferrer">
+                Open n8n Executions (real-time)
+              </a>
+            </p>
+          )}
           {error && <p className={styles.errorBanner}>{error}</p>}
 
           <ol className={styles.stepRailCompact} aria-label="Pipeline progress">
