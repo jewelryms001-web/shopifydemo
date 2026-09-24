@@ -29,20 +29,27 @@ Expect **200**, not 404. Then check **Executions**.
 
 **Do not re-import full `sheet-products.csv`** (rows 2+ are formulas for Google Sheets).
 
-Use **[`sheet-first-test-row.csv`](../sheet-first-test-row.csv)**:
+### Portal auto-prep (recommended)
 
-| Row | What |
-|-----|------|
-| **1** | Headers (already on your tab) |
-| **2** | **Product URL** + **Prompt ID** only — see CSV row 2 |
+When you paste a URL in the **Product** tab and run, the portal **before n8n**:
 
-Optional: paste row 2 values by hand:
+1. Finds the row (same URL → reuse row; else first empty **Product URL** row).
+2. **Clears** scrape/AI/Shopify output columns (QA, Shopify Product URL, Title, etc.).
+3. **Fills lookups** from repo CSVs (bundled in `apps/portal/data/`): **Vendor**, **Product category** (e.g. Men > Shirts > Linen, Men > Pants > Casual), **Variant preset** + options, **Collection**, **Prompt ID** + prompt library text.
 
-- **Product URL:** Mango linen URL  
-- **Prompt ID:** `mango-linen-qa90`  
-- **Batch run:** leave **empty** for portal (portal ignores batch)
+You only need headers on the master tab; optional seed row in **[`sheet-first-test-row.csv`](../sheet-first-test-row.csv)**.
 
-Clear on row 2 before retest: **Shopify Product URL**, **QA Status**, **AI Score**, **Scrape Status**.
+Example after auto-prep (Mango linen URL):
+
+| Column | Value |
+|--------|--------|
+| Vendor | Mango |
+| Product category | Men > Shirts > Linen |
+| Variant preset ID | uk-shirts |
+| Prompt ID | mango-linen-qa90 |
+| Batch run | *(empty)* |
+
+Manual sheet test (no portal): use row 2 in `sheet-first-test-row.csv` or paste URL + lookup columns by hand.
 
 **Delete extra blank rows 3–20** if you only test one product (stops URL landing on row 15).
 
