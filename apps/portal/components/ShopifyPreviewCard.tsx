@@ -8,9 +8,11 @@ import styles from './portal.module.css';
 type Props = {
   product: ProductRecord | null;
   live?: boolean;
+  /** Bumps image cache when user clicks Refresh preview. */
+  refreshKey?: number;
 };
 
-export function ShopifyPreviewCard({ product, live }: Props) {
+export function ShopifyPreviewCard({ product, live, refreshKey = 0 }: Props) {
   if (!product) {
     const Bag = pipelineIcon('bag');
     return (
@@ -25,8 +27,12 @@ export function ShopifyPreviewCard({ product, live }: Props) {
     );
   }
 
-  const previewImage =
+  const rawImage =
     product.shopifyImageUrl || product.generatedImageUrl || product.productImageUrl;
+  const previewImage =
+    rawImage && refreshKey > 0
+      ? `${rawImage}${rawImage.includes('?') ? '&' : '?'}portalRefresh=${refreshKey}`
+      : rawImage;
   const sizeCount = product.option1Values
     ? product.option1Values.split(',').filter(Boolean).length
     : 0;
