@@ -24,15 +24,20 @@ We **no longer** run `CREATE TABLE IF NOT EXISTS` on each request. Schema change
 
 ## Existing DB already created by the old lazy SQL?
 
-If `product_jobs` / `run_sheet_snapshots` **already exist** before the first Prisma deploy, `migrate deploy` may fail on “relation already exists”. **Baseline once** (from your machine with production `DATABASE_URL`, or Render shell):
+Render **start** runs `scripts/prisma-migrate-deploy.mjs`. If Prisma returns **P3005** (database not empty, no `_prisma_migrations`), it automatically runs:
+
+```bash
+prisma migrate resolve --applied 20250924180000_init_portal_jobs
+prisma migrate deploy
+```
+
+Manual baseline (only if auto-baseline fails):
 
 ```bash
 cd apps/portal
 npx prisma migrate resolve --applied 20250924180000_init_portal_jobs
 npx prisma migrate deploy
 ```
-
-That marks the init migration as applied without re-running CREATE TABLE. New migrations after that apply normally.
 
 ---
 

@@ -7,7 +7,7 @@
     "sync-lookup-data": "node scripts/sync-lookup-data.mjs",
     "prebuild": "node scripts/sync-lookup-data.mjs && prisma generate",
     "build": "next build",
-    "start": "prisma migrate deploy && next start -H 0.0.0.0 -p ${PORT:-3000}",
+    "start": "node scripts/prisma-migrate-deploy.mjs && next start -H 0.0.0.0 -p ${PORT:-3000}",
     "lint": "next lint",
     "postinstall": "prisma generate && node -e \"try{require('better-sqlite3');console.log('better-sqlite3 ok')}catch(e){console.warn('better-sqlite3 build:',e.message);process.exit(0)}\"",
     "db:migrate": "prisma migrate dev",
