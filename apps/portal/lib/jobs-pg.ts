@@ -58,6 +58,7 @@ async function ensureSchema() {
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
         CREATE INDEX IF NOT EXISTS run_sheet_snapshots_job_idx ON run_sheet_snapshots (job_id);
+        CREATE INDEX IF NOT EXISTS run_sheet_snapshots_created_idx ON run_sheet_snapshots (created_at DESC);
       `);
     })();
   }
@@ -148,4 +149,74 @@ export async function getRunSnapshotByJobId(
     }
   }
   return row.payload_json as ProductRecord;
+}
+
+export type SnapshotListRow = {
+  id: string;
+  job_id: string;
+  product_url: string;
+  created_at: string;
+  payload_json: ProductRecord | string;
+  job_status: JobStatus | null;
+  error_message: string | null;
+};
+
+export async function getRunSnapshotById(snapshotId: string): Promise<SnapshotListRow | null> {
+  const p = getPool();
+  if (!p) return null;
+  await ensureSchema();
+  const r = await p.query(
+    `SELECT s.id, s.job_id, s.product_url, s.created_at, s.payload_json,
+            j.status AS job_status, j.error_message
+     FROM run_sheet_snapshots s
+     LEFT JOIN product_jobs j ON j.id = s.job_id
+     WHERE s.id = $1`,
+    [snapshotId],
+  );
+  return (r.rows[0] as SnapshotListRow) || null;
+}
+
+export async function listRunSnapshots(limit = 50, productUrl?: string): Promise<SnapshotListRow[]> {
+  const p = getPool();
+  if (!p) return [];
+  await ensureSchema();
+  const cap = Math.min(Math.max(limit, 1), 200);
+  if (productUrl?.trim()) {
+    const r = await p.query(
+      `SELECT s.id, s.job_id, s.product_url, s.created_at, s.payload_json,
+              j.status AS job_status, j.error_message
+       FROM run_sheet_snapshots s
+       LEFT JOIN product_jobs j ON j.id = s.job_id
+       WHERE s.product_url ILIKE $2
+       ORDER BY s.created_at DESC
+       LIMIT $1`,
+      [cap, `%${productUrl.trim()}%`],
+    );
+    return r.rows as SnapshotListRow[];
+  }
+  const r = await p.query(
+    `SELECT s.id, s.job_id, s.product_url, s.created_at, s.payload_json,
+            j.status AS job_status, j.error_message
+     FROM run_sheet_snapshots s
+     LEFT JOIN product_jobs j ON j.id = s.job_id
+     ORDER BY s.created_at DESC
+     LIMIT $1`,
+    [cap],
+  );
+  return r.rows as SnapshotListRow[];
+}
+
+export async function countJobsByStatus(): Promise<{ total: number; complete: number; failed: number }> {
+  const p = getPool();
+  if (!p) return { total: 0, complete: 0, failed: 0 };
+  await ensureSchema();
+  const r = await p.query(`
+    SELECT
+      COUNT(*)::int AS total,
+      COUNT(*) FILTER (WHERE status = 'complete')::int AS complete,
+      COUNT(*) FILTER (WHERE status = 'failed')::int AS failed
+    FROM product_jobs
+  `);
+  const row = r.rows[0] as { total: number; complete: number; failed: number };
+  return row;
 }
