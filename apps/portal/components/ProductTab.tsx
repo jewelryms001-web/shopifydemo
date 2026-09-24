@@ -13,6 +13,47 @@ const DEFAULT_URL =
 
 const STEP_MS = 650;
 
+type SheetPreview = {
+  scrapeStatus?: string;
+  qaStatus?: string;
+  title?: string;
+  productImageUrl?: string;
+  generatedImageUrl?: string;
+  shopifyProductUrl?: string;
+};
+
+/** Drive the step rail from Google Sheet columns (n8n writes these as it runs). */
+function applySheetProgress(hint: SheetPreview | null | undefined, queueStarted: boolean) {
+  const done = new Set<string>();
+  if (queueStarted) done.add('queue');
+
+  const scrape = String(hint?.scrapeStatus || '').trim();
+  const title = String(hint?.title || '').trim();
+  const qa = String(hint?.qaStatus || '').trim();
+  const hasImage = Boolean(
+    String(hint?.productImageUrl || '').trim() ||
+      String(hint?.generatedImageUrl || '').trim(),
+  );
+  const shopify = String(hint?.shopifyProductUrl || '').trim();
+
+  if (scrape) done.add('scrape');
+  if (hasImage) done.add('vision');
+  if (title) done.add('copy');
+  if (qa) done.add('qa');
+  if (shopify.startsWith('http')) done.add('shopify');
+
+  let active = 0;
+  for (let i = 0; i < PIPELINE_STEPS.length; i++) {
+    if (!done.has(PIPELINE_STEPS[i].id)) {
+      active = i;
+      break;
+    }
+    if (i === PIPELINE_STEPS.length - 1) active = -1;
+  }
+
+  return { done, active };
+}
+
 type FieldGroup = {
   title: string;
   fields: { key: keyof ProductRecord; label: string; multiline?: boolean }[];
@@ -127,22 +168,41 @@ export function ProductTab() {
         throw new Error(data.error || 'Job poll failed');
       }
       if (data.status === 'complete' && data.product) {
+        setDoneSteps(new Set(PIPELINE_STEPS.map((s) => s.id)));
+        setActiveStep(-1);
         return data.product as ProductRecord;
       }
       if (data.status === 'failed') {
         throw new Error(data.error || 'Workflow failed');
       }
-      const hint = data.sheetPreview;
-      if (hint?.title) {
+      const hint = data.sheetPreview as SheetPreview | null;
+      const progress = applySheetProgress(hint, true);
+      setDoneSteps(progress.done);
+      setActiveStep(progress.active);
+
+      if (hint?.shopifyProductUrl?.startsWith('http')) {
+        setStatusHint('Shopify product created — finishing…');
+      } else if (hint?.title) {
         setStatusHint(`Sheet: ${hint.title.slice(0, 48)}…`);
       } else if (hint?.scrapeStatus) {
         setStatusHint(`Sheet scrape: ${hint.scrapeStatus}`);
+      } else if (attempt === 0) {
+        setStatusHint('n8n triggered — check Executions; sheet updates every few seconds…');
       } else {
-        setStatusHint('Waiting for n8n → Google Sheet…');
+        setStatusHint('Waiting for Google Sheet (n8n may still be running)…');
       }
       await new Promise((r) => setTimeout(r, 3000));
     }
     throw new Error('Timed out waiting for sheet (try again or check n8n execution)');
+  }
+
+  async function runDemoAnimation() {
+    for (let i = 0; i < PIPELINE_STEPS.length; i++) {
+      setActiveStep(i);
+      await new Promise((r) => setTimeout(r, STEP_MS));
+      setDoneSteps((prev) => new Set(prev).add(PIPELINE_STEPS[i].id));
+    }
+    setActiveStep(-1);
   }
 
   async function runPipeline() {
@@ -152,14 +212,6 @@ export function ProductTab() {
     setDoneSteps(new Set());
     setActiveStep(0);
     setProduct(null);
-
-    for (let i = 0; i < PIPELINE_STEPS.length; i++) {
-      setActiveStep(i);
-      await new Promise((r) => setTimeout(r, STEP_MS));
-      setDoneSteps((prev) => new Set(prev).add(PIPELINE_STEPS[i].id));
-    }
-
-    setActiveStep(-1);
     setStatusHint(null);
 
     try {
@@ -175,12 +227,15 @@ export function ProductTab() {
         return;
       }
       if (data.mode === 'demo' && data.product) {
+        await runDemoAnimation();
         setProduct(data.product);
         setRunning(false);
         return;
       }
       if (data.jobId) {
-        setStatusHint('n8n started — reading Google Sheet when ready…');
+        setDoneSteps(new Set(['queue']));
+        setActiveStep(1);
+        setStatusHint('Sheet row prepared — n8n webhook sent…');
         const product = await pollJob(data.jobId);
         setProduct(product);
       }
@@ -237,7 +292,9 @@ export function ProductTab() {
             </button>
           </div>
           {mode === 'n8n' && (
-            <p className={styles.modeBanner}>Live: Vercel → n8n → Google Sheet</p>
+            <p className={styles.modeBanner}>
+              Live: portal → sheet + n8n webhook → poll sheet (steps follow sheet columns)
+            </p>
           )}
           {mode === 'demo' && (
             <p className={styles.modeBannerMuted}>Demo mode (set env vars on Vercel for live n8n)</p>

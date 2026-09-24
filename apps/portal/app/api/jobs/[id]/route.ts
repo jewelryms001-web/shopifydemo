@@ -55,6 +55,9 @@ export async function GET(_req: Request, { params }: Params) {
           scrapeStatus: row['Scrape Status'] || '',
           qaStatus: row['QA Status'] || '',
           title: row['Title'] || '',
+          productImageUrl: row['Product image URL'] || '',
+          generatedImageUrl: row['Generated Image URL'] || '',
+          shopifyProductUrl: row['Shopify Product URL'] || '',
         }
       : null,
   });
