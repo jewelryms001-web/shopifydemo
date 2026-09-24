@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
 import { fetchSheetRowIfComplete } from '@/lib/google-sheets';
 import { getJob, updateJobStatus } from '@/lib/jobs-pg';
-import { mapSheetRowToProduct } from '@/lib/sheet-to-product';
+import {
+  isSheetRowPreviewable,
+  mapSheetRowToProduct,
+  normalizeSheetCellUrl,
+} from '@/lib/sheet-to-product';
 import { insertProduct } from '@/lib/db';
 
 export const runtime = 'nodejs';
@@ -47,18 +51,31 @@ export async function GET(_req: Request, { params }: Params) {
     });
   }
 
+  const sheetPreview = row
+    ? {
+        scrapeStatus: row['Scrape Status'] || '',
+        qaStatus: row['QA Status'] || '',
+        title: row['Title'] || '',
+        productImageUrl: row['Product image URL'] || '',
+        generatedImageUrl: row['Generated Image URL'] || '',
+        shopifyProductUrl: normalizeSheetCellUrl(row['Shopify Product URL'] || ''),
+        vendor: row['Vendor'] || '',
+      }
+    : null;
+
+  const partialProduct =
+    row && isSheetRowPreviewable(row)
+      ? mapSheetRowToProduct(row, job.product_url)
+      : undefined;
+
   return NextResponse.json({
     jobId: job.id,
     status: job.status === 'queued' ? 'running' : job.status,
-    sheetPreview: row
-      ? {
-          scrapeStatus: row['Scrape Status'] || '',
-          qaStatus: row['QA Status'] || '',
-          title: row['Title'] || '',
-          productImageUrl: row['Product image URL'] || '',
-          generatedImageUrl: row['Generated Image URL'] || '',
-          shopifyProductUrl: row['Shopify Product URL'] || '',
-        }
-      : null,
+    sheetRowFound: Boolean(row),
+    sheetPreview,
+    partialProduct,
+    sheetHint: row
+      ? undefined
+      : 'No sheet row found for this URL. On Render, GOOGLE_SHEETS_ID and GOOGLE_SHEETS_RANGE must match n8n (Master_Sheetv1!A:BF).',
   });
 }

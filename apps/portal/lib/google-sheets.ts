@@ -3,7 +3,11 @@ import {
   enrichProductUrl,
   SHEET_COLUMNS_TO_CLEAR,
 } from './lookup-enrich';
-import { isSheetRowComplete, normalizeProductUrl } from './sheet-to-product';
+import {
+  isSheetRowComplete,
+  normalizeProductUrl,
+  productUrlsMatch,
+} from './sheet-to-product';
 
 function getAuth() {
   const raw = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
@@ -62,6 +66,7 @@ async function loadSheetGrid(): Promise<SheetGrid | null> {
   const res = await sheets.spreadsheets.values.get({
     spreadsheetId: process.env.GOOGLE_SHEETS_ID!,
     range,
+    valueRenderOption: 'UNFORMATTED_VALUE',
   });
   const values = (res.data.values || []).map((row) =>
     row.map((c) => String(c ?? '')),
@@ -150,12 +155,24 @@ async function writeSheetRow(
  * On each portal URL: clear stale outputs, apply lookup/prompt/variant enrichment, write row.
  */
 export async function prepareSheetRowForProductUrl(productUrl: string) {
+  if (!sheetsConfigured()) {
+    throw new Error('Google Sheets env vars not configured on portal');
+  }
   const grid = await loadSheetGrid();
-  if (!grid) return;
+  if (!grid) {
+    throw new Error(
+      'Could not read Google Sheet — check GOOGLE_SHEETS_ID, GOOGLE_SHEETS_RANGE, and service account access',
+    );
+  }
+  if (grid.headers.indexOf('Product URL') < 0) {
+    throw new Error('Sheet header row is missing "Product URL" column');
+  }
 
   const enrichment = enrichProductUrl(productUrl);
   const slot = rowIndexForUrl(grid, productUrl);
-  if (!slot) return;
+  if (!slot) {
+    throw new Error('Could not find a row slot for Product URL on the sheet');
+  }
 
   const rowValues = buildRowValues(grid.headers, enrichment);
   await writeSheetRow(
@@ -165,6 +182,13 @@ export async function prepareSheetRowForProductUrl(productUrl: string) {
     rowValues,
     grid.values.length,
   );
+
+  const verify = await findSheetRowByUrl(productUrl);
+  if (!verify) {
+    throw new Error(
+      `Sheet row was written but portal cannot read URL back — confirm tab is ${grid.tab} (same as n8n Master_Sheetv1)`,
+    );
+  }
 }
 
 /** @deprecated Use prepareSheetRowForProductUrl */
@@ -176,30 +200,38 @@ export async function findSheetRowByUrl(
   productUrl: string,
 ): Promise<Record<string, string> | null> {
   if (!sheetsConfigured()) return null;
-  const normalized = normalizeProductUrl(productUrl);
   const sheets = sheetsClient();
   const range = process.env.GOOGLE_SHEETS_RANGE!;
   const res = await sheets.spreadsheets.values.get({
     spreadsheetId: process.env.GOOGLE_SHEETS_ID!,
     range,
+    valueRenderOption: 'UNFORMATTED_VALUE',
   });
   const values = res.data.values;
   if (!values || values.length < 2) return null;
 
   const headers = values[0].map((h) => String(h).trim());
   const urlIdx = headers.indexOf('Product URL');
+  const sourceIdx = headers.indexOf('Source Product URL');
   if (urlIdx < 0) return null;
 
-  for (let i = 1; i < values.length; i++) {
-    const rowArr = values[i];
-    const rowUrl = String(rowArr[urlIdx] ?? '').trim();
-    if (!rowUrl) continue;
-    if (normalizeProductUrl(rowUrl) !== normalized) continue;
+  function rowFromArray(rowArr: unknown[]) {
     const row: Record<string, string> = {};
     headers.forEach((h, j) => {
       row[h] = String(rowArr[j] ?? '').trim();
     });
     return row;
+  }
+
+  for (let i = 1; i < values.length; i++) {
+    const rowArr = values[i];
+    const rowUrl = String(rowArr[urlIdx] ?? '').trim();
+    const sourceUrl =
+      sourceIdx >= 0 ? String(rowArr[sourceIdx] ?? '').trim() : '';
+    if (!rowUrl && !sourceUrl) continue;
+    if (rowUrl && productUrlsMatch(rowUrl, productUrl)) return rowFromArray(rowArr);
+    if (sourceUrl && productUrlsMatch(sourceUrl, productUrl))
+      return rowFromArray(rowArr);
   }
   return null;
 }

@@ -76,3 +76,17 @@ Still required (from repo CSVs):
 | `GO` | Schedule batch (one row every ~5 min) |
 
 Portal path: **leave Batch run empty**.
+
+---
+
+## UI stuck loading but n8n executions go green
+
+The portal **does not** watch n8n — it **polls the Google Sheet** every 3s until the row looks finished.
+
+| Symptom | Likely cause |
+|---------|----------------|
+| Status: **No sheet row found for this URL** | Render `GOOGLE_SHEETS_ID` / `GOOGLE_SHEETS_RANGE` ≠ n8n tab, or service account cannot read the sheet |
+| **Queue** done, **Scrape** spinning, no preview | Row found (lookup columns) but n8n has not written **Scrape Status** / **Title** yet — or writes a **different row** |
+| Many executions per Run | **Google Sheets trigger** on Product URL **and** portal webhook both fire — expect ~2× runs; avoid clicking Run repeatedly |
+
+Check **Master_Sheetv1** row for your URL while n8n runs: **Title**, **Scrape Status**, **Shopify Product URL** should fill in order.
