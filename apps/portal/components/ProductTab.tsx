@@ -586,11 +586,6 @@ export function ProductTab() {
               Forget saved run
             </button>
           </div>
-          {mode === 'n8n' && qaUser && (
-            <p className={styles.modeBanner}>
-              Signed in as {qaUser.displayName} — this Run will appear in history and analytics.
-            </p>
-          )}
           {mode === 'n8n' && authChecked && !qaUser && (
             <p className={styles.errorBanner}>
               QA sign-in required to run. Use Register or Sign in (top-right).
