@@ -2,6 +2,34 @@ import type { ProductRecord } from './product-types';
 import { EMPTY_PRODUCT } from './product-types';
 
 /** Map Google Sheet header row → ProductRecord (same columns as sheet-products.csv). */
+/** Fill gaps in a saved snapshot from the live sheet (e.g. Shopify URL written after early snapshot). */
+export function mergeProductFromLiveSheet(
+  base: ProductRecord | null | undefined,
+  live: ProductRecord | null | undefined,
+): ProductRecord | null {
+  if (!base && !live) return null;
+  if (!base) return live ?? null;
+  if (!live) return base;
+  const out: ProductRecord = { ...base };
+  if (
+    !String(out.shopifyProductUrl || '').startsWith('http') &&
+    String(live.shopifyProductUrl || '').startsWith('http')
+  ) {
+    out.shopifyProductUrl = live.shopifyProductUrl;
+  }
+  if (!String(out.shopifyImageUrl || '').trim() && live.shopifyImageUrl) {
+    out.shopifyImageUrl = live.shopifyImageUrl;
+  }
+  if (!String(out.scrapeMethod || '').trim() && live.scrapeMethod) {
+    out.scrapeMethod = live.scrapeMethod;
+  }
+  if (!String(out.urlHandle || '').trim() && live.urlHandle) {
+    out.urlHandle = live.urlHandle;
+  }
+  if (out.status === 'DRAFT' && live.status) out.status = live.status;
+  return out;
+}
+
 export function mapSheetRowToProduct(
   row: Record<string, string>,
   productUrl: string,
@@ -178,18 +206,24 @@ export function sheetRowOutcomeForJob(
   return 'running';
 }
 
-/** Match n8n batch “row done” logic — enough to show product in portal. */
+/** True when QA passed but Shopify draft URL is not on the sheet yet (n8n still running). */
+export function isSheetRowWaitingForShopify(row: Record<string, string>) {
+  const shopifyUrl = normalizeSheetCellUrl(row['Shopify Product URL'] || '');
+  if (shopifyUrl.startsWith('http')) return false;
+  const qa = String(row['QA Status'] || '').trim().toUpperCase();
+  if (qa !== 'PASS' && qa !== 'PASS_NO_IMAGE') return false;
+  return Boolean(String(row['Title'] || '').trim() && String(row['Scrape Status'] || '').trim());
+}
+
+/**
+ * Portal Run is “complete” only when the sheet has a Shopify product URL (or operator DONE).
+ * QA PASS alone is not enough — n8n writes Shopify URL after QA/image steps.
+ */
 export function isSheetRowComplete(row: Record<string, string>) {
   const shopifyUrl = normalizeSheetCellUrl(row['Shopify Product URL'] || '');
   if (shopifyUrl.startsWith('http')) return true;
   const batch = String(row['Batch run'] || '').trim().toUpperCase();
   if (batch === 'DONE') return true;
-  const qa = String(row['QA Status'] || '').trim().toUpperCase();
-  if (qa === 'PASS' && String(row['Title'] || '').trim()) return true;
-  const status = String(row['Status'] || '').trim().toUpperCase();
-  if (status === 'LIVE' || status === 'LIVE_DRAFT') {
-    return Boolean(String(row['Title'] || '').trim() && String(row['Scrape Status'] || '').trim());
-  }
   return false;
 }
 

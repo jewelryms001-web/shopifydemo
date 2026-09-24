@@ -8,7 +8,9 @@ import {
 } from '@/lib/jobs-pg';
 import {
   isSheetRowPreviewable,
+  isSheetRowWaitingForShopify,
   mapSheetRowToProduct,
+  mergeProductFromLiveSheet,
   normalizeSheetCellUrl,
   sheetRowFingerprint,
   sheetRowOutcomeForJob,
@@ -94,7 +96,7 @@ export async function GET(_req: Request, { params }: Params) {
 
   if (job.status === 'complete') {
     const saved = await getRunSnapshotByJobId(job.id);
-    const snapshot = saved || sheetProduct;
+    const snapshot = mergeProductFromLiveSheet(saved || sheetProduct, sheetProduct);
     return NextResponse.json({
       jobId: job.id,
       status: 'complete',
@@ -164,10 +166,12 @@ export async function GET(_req: Request, { params }: Params) {
       ? undefined
       : 'No sheet row found for this URL. On Render, GOOGLE_SHEETS_ID and GOOGLE_SHEETS_RANGE must match n8n (Master_Sheetv1!A:BF).',
     waitingHint:
-      row &&
-      !completeForJob &&
-      !(sheetPreview?.scrapeStatus || sheetPreview?.title)
-        ? 'Row has portal lookups (e.g. Vendor) but n8n has not written Scrape Status yet — open n8n Executions; green runs that finish in 1–2s are often "nothing to process" (row skipped).'
-        : undefined,
+      row && isSheetRowWaitingForShopify(row)
+        ? 'QA passed on sheet — waiting for Shopify Product URL (n8n draft step still running).'
+        : row &&
+            !completeForJob &&
+            !(sheetPreview?.scrapeStatus || sheetPreview?.title)
+          ? 'Row has portal lookups (e.g. Vendor) but n8n has not written Scrape Status yet — open n8n Executions; green runs that finish in 1–2s are often "nothing to process" (row skipped).'
+          : undefined,
   });
 }
