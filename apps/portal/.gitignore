@@ -4,3 +4,5 @@
 .env*.local
 .vercel
 /data
+
+/lib/generated/prisma
