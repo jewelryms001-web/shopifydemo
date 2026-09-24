@@ -76,9 +76,34 @@ export function normalizeProductUrl(url: string) {
   }
 }
 
+/** Google Sheets may return `=https://…` when valueRenderOption is FORMULA. */
+export function normalizeSheetCellUrl(value: string) {
+  let v = String(value ?? '').trim();
+  if (v.startsWith('=')) v = v.slice(1).trim();
+  return v;
+}
+
+export function productUrlsMatch(a: string, b: string) {
+  const na = normalizeProductUrl(a);
+  const nb = normalizeProductUrl(b);
+  if (na === nb) return true;
+  try {
+    const ua = new URL(na);
+    const ub = new URL(nb);
+    ua.hash = '';
+    ub.hash = '';
+    ua.search = '';
+    ub.search = '';
+    if (ua.href.replace(/\/$/, '') === ub.href.replace(/\/$/, '')) return true;
+  } catch {
+    /* ignore */
+  }
+  return false;
+}
+
 /** Match n8n batch “row done” logic — enough to show product in portal. */
 export function isSheetRowComplete(row: Record<string, string>) {
-  const shopifyUrl = String(row['Shopify Product URL'] || '').trim();
+  const shopifyUrl = normalizeSheetCellUrl(row['Shopify Product URL'] || '');
   if (shopifyUrl.startsWith('http')) return true;
   const batch = String(row['Batch run'] || '').trim().toUpperCase();
   if (batch === 'DONE') return true;
@@ -88,5 +113,18 @@ export function isSheetRowComplete(row: Record<string, string>) {
   if (status === 'LIVE' || status === 'LIVE_DRAFT') {
     return Boolean(String(row['Title'] || '').trim() && String(row['Scrape Status'] || '').trim());
   }
+  return false;
+}
+
+/** Enough sheet data to show a live preview while n8n is still running. */
+export function isSheetRowPreviewable(row: Record<string, string>) {
+  if (isSheetRowComplete(row)) return true;
+  const title = String(row['Title'] || '').trim();
+  const scrape = String(row['Scrape Status'] || '').trim();
+  const shopify = normalizeSheetCellUrl(row['Shopify Product URL'] || '');
+  if (shopify.startsWith('http')) return true;
+  if (title && scrape) return true;
+  const qa = String(row['QA Status'] || '').trim().toUpperCase();
+  if (title && (qa === 'PASS' || qa === 'FAIL')) return true;
   return false;
 }

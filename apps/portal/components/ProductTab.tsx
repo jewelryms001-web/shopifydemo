@@ -20,6 +20,7 @@ type SheetPreview = {
   productImageUrl?: string;
   generatedImageUrl?: string;
   shopifyProductUrl?: string;
+  vendor?: string;
 };
 
 /** Drive the step rail from Google Sheet columns (n8n writes these as it runs). */
@@ -172,6 +173,9 @@ export function ProductTab() {
         setActiveStep(-1);
         return data.product as ProductRecord;
       }
+      if (data.partialProduct) {
+        setProduct(data.partialProduct as ProductRecord);
+      }
       if (data.status === 'failed') {
         throw new Error(data.error || 'Workflow failed');
       }
@@ -180,12 +184,16 @@ export function ProductTab() {
       setDoneSteps(progress.done);
       setActiveStep(progress.active);
 
-      if (hint?.shopifyProductUrl?.startsWith('http')) {
+      if (data.sheetHint && data.sheetRowFound === false) {
+        setStatusHint(data.sheetHint);
+      } else if (hint?.shopifyProductUrl?.startsWith('http')) {
         setStatusHint('Shopify product created — finishing…');
       } else if (hint?.title) {
         setStatusHint(`Sheet: ${hint.title.slice(0, 48)}…`);
       } else if (hint?.scrapeStatus) {
         setStatusHint(`Sheet scrape: ${hint.scrapeStatus}`);
+      } else if (hint?.vendor) {
+        setStatusHint(`Sheet row found (${hint.vendor}) — waiting for scrape…`);
       } else if (attempt === 0) {
         setStatusHint('n8n triggered — check Executions; sheet updates every few seconds…');
       } else {
