@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { DevPageShell } from '@/components/DevPageShell';
 import { HistoryTab } from '@/components/HistoryTab';
 
@@ -10,9 +11,11 @@ export default function HistoryPage() {
   return (
     <DevPageShell
       title="Run history"
-      description="Dev-only — Postgres run snapshots. Not shown in main navigation."
+      description="Dev-only — browse by URL, open competitor sites, full snapshot fields."
     >
-      <HistoryTab />
+      <Suspense fallback={<p>Loading history…</p>}>
+        <HistoryTab />
+      </Suspense>
     </DevPageShell>
   );
 }

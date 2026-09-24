@@ -1,29 +1,51 @@
 'use client';
 
-import { ChevronDown, ChevronRight, RefreshCw } from 'lucide-react';
-import { Fragment, useCallback, useEffect, useState } from 'react';
+import { ExternalLink, RefreshCw } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ProductRecord } from '@/lib/product-types';
 import type { RunHistoryRow } from '@/lib/run-history';
+import { ProductSnapshotFields } from './ProductSnapshotFields';
+import { ShopifyPreviewCard } from './ShopifyPreviewCard';
 import styles from './portal.module.css';
 
 type HistoryListItem = Omit<RunHistoryRow, 'payload'> & { hasPayload?: boolean };
 
+function shortUrl(url: string) {
+  try {
+    const u = new URL(url);
+    const path = u.pathname.length > 36 ? `${u.pathname.slice(0, 36)}…` : u.pathname;
+    return `${u.hostname}${path}`;
+  } catch {
+    return url.length > 48 ? `${url.slice(0, 48)}…` : url;
+  }
+}
+
 export function HistoryTab() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const urlParam = searchParams.get('url') || '';
+
   const [runs, setRuns] = useState<HistoryListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [configured, setConfigured] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
-  const [urlFilter, setUrlFilter] = useState('');
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [urlFilter, setUrlFilter] = useState(urlParam);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ProductRecord | null>(null);
+  const [detailMeta, setDetailMeta] = useState<HistoryListItem | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+
+  useEffect(() => {
+    setUrlFilter(urlParam);
+  }, [urlParam]);
 
   const load = useCallback(async () => {
     setLoading(true);
     setMessage(null);
     const q = urlFilter.trim()
-      ? `?limit=80&url=${encodeURIComponent(urlFilter.trim())}`
-      : '?limit=80';
+      ? `?limit=150&url=${encodeURIComponent(urlFilter.trim())}`
+      : '?limit=150';
     const res = await fetch(`/api/runs/history${q}`);
     const data = await res.json();
     if (!res.ok) {
@@ -42,17 +64,40 @@ export function HistoryTab() {
     load();
   }, [load]);
 
-  async function toggleExpand(snapshotId: string) {
-    if (expandedId === snapshotId) {
-      setExpandedId(null);
-      setDetail(null);
-      return;
+  const urlNav = useMemo(() => {
+    const map = new Map<string, { url: string; count: number; lastAt: string; vendor: string }>();
+    for (const r of runs) {
+      const key = r.productUrl.trim().toLowerCase();
+      if (!key) continue;
+      const prev = map.get(key);
+      if (!prev) {
+        map.set(key, {
+          url: r.productUrl,
+          count: 1,
+          lastAt: r.createdAt,
+          vendor: r.vendor,
+        });
+      } else {
+        prev.count += 1;
+        if (r.createdAt > prev.lastAt) prev.lastAt = r.createdAt;
+      }
     }
-    setExpandedId(snapshotId);
+    return [...map.values()].sort((a, b) => b.lastAt.localeCompare(a.lastAt));
+  }, [runs]);
+
+  const filteredRuns = useMemo(() => {
+    if (!urlParam.trim()) return runs;
+    const want = urlParam.trim().toLowerCase();
+    return runs.filter((r) => r.productUrl.toLowerCase().includes(want));
+  }, [runs, urlParam]);
+
+  async function selectRun(run: HistoryListItem) {
+    setSelectedId(run.snapshotId);
     setDetailLoading(true);
     setDetail(null);
+    setDetailMeta(run);
     try {
-      const res = await fetch(`/api/runs/history/${snapshotId}`);
+      const res = await fetch(`/api/runs/history/${run.snapshotId}`);
       const data = await res.json();
       if (res.ok && data.run?.payload) {
         setDetail(data.run.payload as ProductRecord);
@@ -60,6 +105,16 @@ export function HistoryTab() {
     } finally {
       setDetailLoading(false);
     }
+  }
+
+  function navigateToUrl(url: string) {
+    const q = new URLSearchParams();
+    q.set('url', url);
+    router.push(`/history?${q.toString()}`);
+  }
+
+  function clearUrlNav() {
+    router.push('/history');
   }
 
   function statusPill(status: string | null, qa: string) {
@@ -74,12 +129,26 @@ export function HistoryTab() {
   return (
     <div className={styles.historyLayout}>
       <div className={styles.historyToolbar}>
+        <nav className={styles.historyBreadcrumb} aria-label="History navigation">
+          <button type="button" className={styles.historyCrumbBtn} onClick={clearUrlNav}>
+            All products
+          </button>
+          {urlParam && (
+            <>
+              <span className={styles.historyCrumbSep}>/</span>
+              <span className={styles.historyCrumbCurrent}>{shortUrl(urlParam)}</span>
+            </>
+          )}
+        </nav>
         <input
           className={styles.historyFilter}
           type="search"
-          placeholder="Filter by URL fragment…"
+          placeholder="Filter URL text…"
           value={urlFilter}
           onChange={(e) => setUrlFilter(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') navigateToUrl(urlFilter.trim());
+          }}
         />
         <button type="button" className={styles.textToolBtn} onClick={load} disabled={loading}>
           <RefreshCw size={14} className={loading ? styles.spinIcon : ''} aria-hidden />
@@ -90,124 +159,152 @@ export function HistoryTab() {
       {!configured && (
         <p className={styles.modeBannerMuted}>
           {message ||
-            'Postgres not configured. Set DATABASE_URL on Render — snapshots are saved when a Run finishes (complete or QA fail).'}
+            'Postgres not configured. Set DATABASE_URL on Render — snapshots are saved when a Run finishes.'}
         </p>
       )}
-
-      {configured && message && <p className={styles.modeBannerMuted}>{message}</p>}
 
       {loading && runs.length === 0 && <p className={styles.statusHintMuted}>Loading run history…</p>}
 
       {!loading && configured && runs.length === 0 && (
-        <p className={styles.modeBannerMuted}>
-          No snapshots yet. Finish a Run on the Product tab (success or QA fail). Runs
-          before the history feature was deployed are not backfilled.
-        </p>
+        <p className={styles.modeBannerMuted}>No snapshots yet — finish a Run on the Product tab.</p>
       )}
 
       {runs.length > 0 && (
-        <div className={styles.historyTableWrap}>
-          <table className={styles.historyTable}>
-            <thead>
-              <tr>
-                <th aria-label="Expand" />
-                <th>When</th>
-                <th>Title</th>
-                <th>Vendor</th>
-                <th>QA</th>
-                <th>Score</th>
-                <th>Job</th>
-              </tr>
-            </thead>
-            <tbody>
-              {runs.map((run) => {
-                const open = expandedId === run.snapshotId;
+        <div className={styles.historyBrowser}>
+          <aside className={styles.historyNav} aria-label="Products by URL">
+            <p className={styles.historyNavTitle}>Products ({urlNav.length})</p>
+            <ul className={styles.historyNavList}>
+              {urlNav.map((item) => {
+                const active =
+                  urlParam.trim().toLowerCase() === item.url.trim().toLowerCase() ||
+                  (urlParam && item.url.toLowerCase().includes(urlParam.toLowerCase()));
                 return (
-                  <Fragment key={run.snapshotId}>
-                    <tr>
-                      <td>
-                        <button
-                          type="button"
-                          className={styles.historyExpandBtn}
-                          onClick={() => toggleExpand(run.snapshotId)}
-                          aria-expanded={open}
-                        >
-                          {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                        </button>
-                      </td>
-                      <td className={styles.historyTime}>
-                        {new Date(run.createdAt).toLocaleString()}
-                      </td>
-                      <td>{run.title.slice(0, 48)}</td>
-                      <td>{run.vendor}</td>
-                      <td>
-                        <span className={`${styles.historyPill} ${statusPill(run.jobStatus, run.qaStatus)}`}>
-                          {run.qaStatus}
-                        </span>
-                      </td>
-                      <td>{run.aiScore ?? '—'}</td>
-                      <td className={styles.historyMono}>{run.jobStatus || '—'}</td>
-                    </tr>
-                    {open && (
-                      <tr className={styles.historyDetailRow}>
-                        <td colSpan={7}>
-                          {detailLoading && <p className={styles.statusHintMuted}>Loading snapshot…</p>}
-                          {!detailLoading && detail && (
-                            <dl className={styles.historyDetailDl}>
-                              <div>
-                                <dt>Product URL</dt>
-                                <dd className={styles.historyMono}>{run.productUrl}</dd>
-                              </div>
-                              <div>
-                                <dt>Job ID</dt>
-                                <dd className={styles.historyMono}>{run.jobId}</dd>
-                              </div>
-                              <div>
-                                <dt>Prompt</dt>
-                                <dd>{run.promptId}</dd>
-                              </div>
-                              <div>
-                                <dt>Category</dt>
-                                <dd>{run.productCategory}</dd>
-                              </div>
-                              <div>
-                                <dt>Overlap %</dt>
-                                <dd>{run.overlapPercent ?? '—'}</dd>
-                              </div>
-                              <div>
-                                <dt>Shopify URL</dt>
-                                <dd>
-                                  {run.shopifyProductUrl ? (
-                                    <a href={run.shopifyProductUrl} target="_blank" rel="noreferrer">
-                                      {run.shopifyProductUrl.slice(0, 64)}…
-                                    </a>
-                                  ) : (
-                                    '—'
-                                  )}
-                                </dd>
-                              </div>
-                              {run.errorMessage && (
-                                <div className={styles.historyDetailWide}>
-                                  <dt>Portal message</dt>
-                                  <dd>{run.errorMessage}</dd>
-                                </div>
-                              )}
-                              {detail.qaIssues && (
-                                <div className={styles.historyDetailWide}>
-                                  <dt>QA issues</dt>
-                                  <dd>{detail.qaIssues}</dd>
-                                </div>
-                              )}
-                            </dl>
-                          )}
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
+                  <li key={item.url}>
+                    <button
+                      type="button"
+                      className={[styles.historyNavItem, active ? styles.historyNavItemActive : '']
+                        .filter(Boolean)
+                        .join(' ')}
+                      onClick={() => navigateToUrl(item.url)}
+                    >
+                      <span className={styles.historyNavVendor}>{item.vendor}</span>
+                      <span className={styles.historyNavUrl}>{shortUrl(item.url)}</span>
+                      <span className={styles.historyNavMeta}>
+                        {item.count} run{item.count === 1 ? '' : 's'}
+                      </span>
+                    </button>
+                    <a
+                      className={styles.historyNavOpen}
+                      href={item.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      title="Open competitor site"
+                    >
+                      <ExternalLink size={12} aria-hidden />
+                    </a>
+                  </li>
                 );
               })}
-            </tbody>
-          </table>
+            </ul>
+          </aside>
+
+          <div className={styles.historyMain}>
+            <div className={styles.historyTableWrap}>
+              <table className={styles.historyTable}>
+                <thead>
+                  <tr>
+                    <th>When</th>
+                    <th>Competitor URL</th>
+                    <th>Title</th>
+                    <th>QA</th>
+                    <th>Score</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredRuns.map((run) => {
+                    const selected = selectedId === run.snapshotId;
+                    return (
+                      <tr
+                        key={run.snapshotId}
+                        className={selected ? styles.historyRowSelected : styles.historyRowClickable}
+                        onClick={() => selectRun(run)}
+                      >
+                        <td className={styles.historyTime}>
+                          {new Date(run.createdAt).toLocaleString()}
+                        </td>
+                        <td>
+                          <a
+                            className={styles.historyExternalLink}
+                            href={run.productUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {shortUrl(run.productUrl)}
+                            <ExternalLink size={12} aria-hidden />
+                          </a>
+                          <button
+                            type="button"
+                            className={styles.historyLinkBtn}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigateToUrl(run.productUrl);
+                            }}
+                          >
+                            Filter runs
+                          </button>
+                        </td>
+                        <td>{run.title.slice(0, 40)}</td>
+                        <td>
+                          <span
+                            className={`${styles.historyPill} ${statusPill(run.jobStatus, run.qaStatus)}`}
+                          >
+                            {run.qaStatus}
+                          </span>
+                        </td>
+                        <td>{run.aiScore ?? '—'}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className={styles.historyDetailPane}>
+              {!selectedId && (
+                <p className={styles.modeBannerMuted}>Click a run to see all snapshot fields.</p>
+              )}
+              {detailLoading && <p className={styles.statusHintMuted}>Loading snapshot…</p>}
+              {detailMeta && detail && !detailLoading && (
+                <>
+                  <div className={styles.historyDetailHead}>
+                    <div>
+                      <p className={styles.historyDetailTitle}>{detail.title || 'Untitled'}</p>
+                      <p className={styles.historyMono}>
+                        Job {detailMeta.jobId} · {detailMeta.jobStatus}
+                      </p>
+                    </div>
+                    <a
+                      className={styles.textToolBtn}
+                      href={detail.productUrl || detailMeta.productUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <ExternalLink size={14} aria-hidden />
+                      Open competitor
+                    </a>
+                  </div>
+                  <div className={styles.historyDetailSplit}>
+                    <ShopifyPreviewCard product={detail} live />
+                    <ProductSnapshotFields product={detail} />
+                  </div>
+                  {detailMeta.errorMessage && (
+                    <p className={styles.errorBanner}>{detailMeta.errorMessage}</p>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>
