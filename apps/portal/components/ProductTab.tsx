@@ -1,10 +1,18 @@
 'use client';
 
-import { Link2, Play, RotateCcw } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { Link2, Play, RefreshCw, RotateCcw, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ProductRecord } from '@/lib/product-types';
 import { PIPELINE_STEPS } from '@/lib/demo-payload';
 import { pipelineIcon } from '@/lib/pipeline-icons';
+import {
+  clearActiveJob,
+  clearRunSnapshot,
+  readActiveJob,
+  readRunSnapshot,
+  writeActiveJob,
+  writeRunSnapshot,
+} from '@/lib/portal-session';
 import { ShopifyPreviewCard } from './ShopifyPreviewCard';
 import styles from './portal.module.css';
 
@@ -12,6 +20,7 @@ const DEFAULT_URL =
   'https://shop.mango.com/us/en/p/men/shirts/linen/regular-fit-100-linen-shirt/37031400/51/00';
 
 const STEP_MS = 650;
+const POLL_MS = 3000;
 
 type SheetPreview = {
   scrapeStatus?: string;
@@ -23,7 +32,6 @@ type SheetPreview = {
   vendor?: string;
 };
 
-/** Drive the step rail from Google Sheet columns (n8n writes these as it runs). */
 function applySheetProgress(hint: SheetPreview | null | undefined, queueStarted: boolean) {
   const done = new Set<string>();
   if (queueStarted) done.add('queue');
@@ -130,6 +138,27 @@ function formatValue(product: ProductRecord, key: keyof ProductRecord) {
   return String(v);
 }
 
+function confirmRefreshSheet(hasProduct: boolean) {
+  if (!hasProduct) return true;
+  return window.confirm(
+    'Refresh from Google Sheet?\n\nThis replaces the fields and preview below with the live sheet row for this URL. Your last finished Run stays saved — use “Restore last run” to bring it back.',
+  );
+}
+
+function confirmClearUrl(hasProduct: boolean, running: boolean, hasUrl: boolean) {
+  if (running) {
+    window.alert('Wait for the pipeline to finish before clearing the URL.');
+    return false;
+  }
+  if (!hasUrl) return true;
+  if (hasProduct) {
+    return window.confirm(
+      'Clear the competitor URL?\n\nField data below stays until you refresh from sheet or start a new Run.',
+    );
+  }
+  return true;
+}
+
 export function ProductTab() {
   const [url, setUrl] = useState(DEFAULT_URL);
   const [product, setProduct] = useState<ProductRecord | null>(null);
@@ -140,19 +169,25 @@ export function ProductTab() {
   const [mode, setMode] = useState<'n8n' | 'demo' | 'loading'>('loading');
   const [statusHint, setStatusHint] = useState<string | null>(null);
   const [n8nExecUrl, setN8nExecUrl] = useState<string | null>(null);
-
-  const loadLatest = useCallback(async () => {
-    const res = await fetch('/api/product/latest');
-    const data = await res.json();
-    if (data.product) {
-      setProduct(data.product);
-      setUrl(data.product.productUrl || DEFAULT_URL);
-    }
-  }, []);
+  const [previewRefreshKey, setPreviewRefreshKey] = useState(0);
+  const [hasSavedRun, setHasSavedRun] = useState(false);
+  const [sheetRefreshing, setSheetRefreshing] = useState(false);
+  const runningRef = useRef(false);
 
   useEffect(() => {
-    loadLatest();
-  }, [loadLatest]);
+    runningRef.current = running;
+  }, [running]);
+
+  useEffect(() => {
+    const snap = readRunSnapshot();
+    if (snap?.product) {
+      setProduct(snap.product);
+      setUrl(snap.url || DEFAULT_URL);
+      setHasSavedRun(true);
+      setDoneSteps(new Set(PIPELINE_STEPS.map((s) => s.id)));
+      setActiveStep(-1);
+    }
+  }, []);
 
   useEffect(() => {
     fetch('/api/integration/mode')
@@ -161,40 +196,41 @@ export function ProductTab() {
       .catch(() => setMode('demo'));
   }, []);
 
-  async function pollJob(jobId: string, n8nExecutionsUrl?: string) {
-    const maxAttempts = 120;
-    for (let attempt = 0; attempt < maxAttempts; attempt++) {
-      const res = await fetch(`/api/jobs/${jobId}`);
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Job poll failed');
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (runningRef.current) {
+        e.preventDefault();
+        e.returnValue = '';
       }
-      if (data.status === 'complete' && data.product) {
-        setDoneSteps(new Set(PIPELINE_STEPS.map((s) => s.id)));
-        setActiveStep(-1);
-        return data.product as ProductRecord;
-      }
-      if (data.partialProduct) {
-        setProduct(data.partialProduct as ProductRecord);
-      }
-      if (data.status === 'failed') {
-        throw new Error(data.error || 'Workflow failed');
-      }
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, []);
+
+  const applyPollPayload = useCallback(
+    (data: Record<string, unknown>, n8nExecutionsUrl?: string, attempt = 0) => {
       const hint = data.sheetPreview as SheetPreview | null;
+      const fromSheet = (data.sheetProduct || data.partialProduct) as
+        | ProductRecord
+        | undefined;
+      if (fromSheet) setProduct(fromSheet);
+
       const progress = applySheetProgress(hint, true);
       setDoneSteps(progress.done);
       setActiveStep(progress.active);
 
-      if (data.waitingHint && !hint?.scrapeStatus && !hint?.title) {
+      if (data.staleCompleteHint && !data.completeForJob) {
+        setStatusHint(String(data.staleCompleteHint));
+      } else if (data.waitingHint && !hint?.scrapeStatus && !hint?.title) {
         setStatusHint(
           n8nExecutionsUrl
             ? `${data.waitingHint} → ${n8nExecutionsUrl}`
             : String(data.waitingHint),
         );
       } else if (data.sheetHint && data.sheetRowFound === false) {
-        setStatusHint(data.sheetHint);
+        setStatusHint(String(data.sheetHint));
       } else if (hint?.shopifyProductUrl?.startsWith('http')) {
-        setStatusHint('Shopify product created — finishing…');
+        setStatusHint('Shopify URL on sheet — waiting for Run to finish…');
       } else if (hint?.title) {
         setStatusHint(`Sheet: ${hint.title.slice(0, 48)}…`);
       } else if (hint?.scrapeStatus) {
@@ -202,13 +238,143 @@ export function ProductTab() {
       } else if (hint?.vendor) {
         setStatusHint(`Sheet row found (${hint.vendor}) — waiting for scrape…`);
       } else if (attempt === 0) {
-        setStatusHint('n8n triggered — check Executions; sheet updates every few seconds…');
+        setStatusHint(
+          'n8n triggered — portal auto-polls sheet every 3s (use Refresh sheet if cells look stuck)',
+        );
       } else {
         setStatusHint('Waiting for Google Sheet (n8n may still be running)…');
       }
-      await new Promise((r) => setTimeout(r, 3000));
+    },
+    [],
+  );
+
+  const pollJob = useCallback(
+    async (jobId: string, n8nExecutionsUrl?: string) => {
+      const maxAttempts = 120;
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        const res = await fetch(`/api/jobs/${jobId}`);
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || 'Job poll failed');
+        }
+        if (data.status === 'complete' && data.product) {
+          setDoneSteps(new Set(PIPELINE_STEPS.map((s) => s.id)));
+          setActiveStep(-1);
+          const p = data.product as ProductRecord;
+          writeRunSnapshot({
+            jobId,
+            url,
+            product: p,
+            savedAt: new Date().toISOString(),
+          });
+          setHasSavedRun(true);
+          clearActiveJob();
+          return p;
+        }
+        if (data.status === 'failed') {
+          clearActiveJob();
+          throw new Error(data.error || 'Workflow failed');
+        }
+        applyPollPayload(data, n8nExecutionsUrl, attempt);
+        await new Promise((r) => setTimeout(r, POLL_MS));
+      }
+      clearActiveJob();
+      throw new Error('Timed out waiting for sheet (try Refresh sheet or check n8n execution)');
+    },
+    [applyPollPayload, url],
+  );
+
+  useEffect(() => {
+    if (mode !== 'n8n') return;
+    const active = readActiveJob();
+    if (!active?.jobId) return;
+    const ageMs = Date.now() - new Date(active.startedAt).getTime();
+    if (ageMs > 15 * 60 * 1000) {
+      clearActiveJob();
+      return;
     }
-    throw new Error('Timed out waiting for sheet (try again or check n8n execution)');
+    let cancelled = false;
+    (async () => {
+      setRunning(true);
+      setError(null);
+      setUrl(active.url);
+      setDoneSteps(new Set(['queue']));
+      setActiveStep(1);
+      setStatusHint('Resuming poll after page refresh…');
+      try {
+        const p = await pollJob(active.jobId);
+        if (!cancelled) setProduct(p);
+      } catch (e) {
+        if (!cancelled) {
+          setError(e instanceof Error ? e.message : 'Poll failed');
+        }
+      } finally {
+        if (!cancelled) {
+          setRunning(false);
+          setStatusHint(null);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, pollJob]);
+
+  async function refreshFromSheet() {
+    const target = url.trim();
+    if (!target.startsWith('http')) {
+      setError('Paste a valid URL before refreshing from sheet');
+      return;
+    }
+    if (!confirmRefreshSheet(Boolean(product))) return;
+    setSheetRefreshing(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/sheet/row?url=${encodeURIComponent(target)}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Sheet refresh failed');
+      if (!data.sheetRowFound) {
+        setError('No sheet row for this URL yet — Run pipeline or add the URL on Master_Sheetv1');
+        return;
+      }
+      if (data.product) {
+        setProduct(data.product as ProductRecord);
+        const progress = applySheetProgress(data.sheetPreview as SheetPreview, false);
+        setDoneSteps(progress.done);
+        setActiveStep(progress.active);
+        setStatusHint(`Refreshed from sheet at ${new Date().toLocaleTimeString()}`);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Sheet refresh failed');
+    } finally {
+      setSheetRefreshing(false);
+    }
+  }
+
+  function refreshShopifyPreview() {
+    setPreviewRefreshKey((k) => k + 1);
+    if (!product) {
+      void refreshFromSheet();
+    }
+  }
+
+  function restoreLastRun() {
+    const snap = readRunSnapshot();
+    if (!snap?.product) {
+      setError('No saved Run in this browser tab — finish a Run first');
+      return;
+    }
+    setProduct(snap.product);
+    setUrl(snap.url);
+    setDoneSteps(new Set(PIPELINE_STEPS.map((s) => s.id)));
+    setActiveStep(-1);
+    setStatusHint(`Restored Run from ${new Date(snap.savedAt).toLocaleString()}`);
+  }
+
+  function clearCompetitorUrl() {
+    if (!confirmClearUrl(Boolean(product), running, Boolean(url.trim()))) return;
+    setUrl('');
+    setError(null);
   }
 
   async function runDemoAnimation() {
@@ -222,6 +388,19 @@ export function ProductTab() {
 
   async function runPipeline() {
     if (running) return;
+    const target = url.trim();
+    if (!target.startsWith('http')) {
+      setError('Paste a valid product URL (https://…)');
+      return;
+    }
+    if (
+      product &&
+      !window.confirm(
+        'Start a new Run?\n\nThe sheet row will be set to RETRY and outputs cleared. Your previous finished Run stays in “Restore last run” until you replace it with a new completion.',
+      )
+    ) {
+      return;
+    }
     setError(null);
     setRunning(true);
     setDoneSteps(new Set());
@@ -234,7 +413,7 @@ export function ProductTab() {
       const res = await fetch('/api/jobs/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url }),
+        body: JSON.stringify({ url: target }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -245,10 +424,22 @@ export function ProductTab() {
       if (data.mode === 'demo' && data.product) {
         await runDemoAnimation();
         setProduct(data.product);
+        writeRunSnapshot({
+          jobId: 'demo',
+          url: target,
+          product: data.product,
+          savedAt: new Date().toISOString(),
+        });
+        setHasSavedRun(true);
         setRunning(false);
         return;
       }
       if (data.jobId) {
+        writeActiveJob({
+          jobId: data.jobId,
+          url: target,
+          startedAt: new Date().toISOString(),
+        });
         setDoneSteps(new Set(['queue']));
         setActiveStep(1);
         const when = data.webhookSentAt
@@ -257,12 +448,12 @@ export function ProductTab() {
         const execUrl = data.n8nExecutionsUrl as string | undefined;
         setStatusHint(
           execUrl
-            ? `n8n webhook sent at ${when} — open Executions (portal polls sheet every 3s; no live n8n in UI)`
-            : `n8n webhook sent at ${when} — check n8n Executions; portal polls sheet every 3s`,
+            ? `n8n webhook sent at ${when} — sheet auto-updates every 3s`
+            : `n8n webhook sent at ${when} — polling sheet every 3s`,
         );
         if (execUrl) setN8nExecUrl(execUrl);
-        const product = await pollJob(data.jobId, execUrl);
-        setProduct(product);
+        const finished = await pollJob(data.jobId, execUrl);
+        setProduct(finished);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Network error — try again');
@@ -291,6 +482,16 @@ export function ProductTab() {
               placeholder="https://shop.mango.com/…"
               disabled={running}
             />
+            <button
+              type="button"
+              className={styles.urlClearBtn}
+              onClick={clearCompetitorUrl}
+              disabled={running || !url}
+              title="Clear URL"
+              aria-label="Clear competitor URL"
+            >
+              <X size={16} aria-hidden />
+            </button>
           </div>
           <div className={styles.demoTop}>
             <button type="button" className={styles.runBtn} onClick={runPipeline} disabled={running}>
@@ -309,22 +510,58 @@ export function ProductTab() {
             <button
               type="button"
               className={styles.ghostBtn}
-              onClick={loadLatest}
-              disabled={running}
-              title="Reload last saved product"
+              onClick={refreshFromSheet}
+              disabled={running || sheetRefreshing || !url.trim()}
+              title="Fetch latest columns from Google Sheet for this URL"
             >
-              <RotateCcw size={15} aria-hidden />
+              <RefreshCw size={15} className={sheetRefreshing ? styles.spinIcon : ''} aria-hidden />
+            </button>
+          </div>
+          <div className={styles.productToolRow}>
+            <button
+              type="button"
+              className={styles.textToolBtn}
+              onClick={restoreLastRun}
+              disabled={running || !hasSavedRun}
+              title="Bring back the last finished Run (survives Refresh sheet and tab refresh)"
+            >
+              <RotateCcw size={14} aria-hidden />
+              Restore last run
+            </button>
+            <button
+              type="button"
+              className={styles.textToolBtn}
+              onClick={() => {
+                if (
+                  !window.confirm(
+                    'Clear saved Run from this browser tab? You can still Refresh from sheet or Run again.',
+                  )
+                ) {
+                  return;
+                }
+                clearRunSnapshot();
+                setHasSavedRun(false);
+              }}
+              disabled={running || !hasSavedRun}
+            >
+              Forget saved run
             </button>
           </div>
           {mode === 'n8n' && (
             <p className={styles.modeBanner}>
-              Live: portal → sheet + n8n webhook → poll sheet (steps follow sheet columns)
+              Live: sheet prep + RETRY → n8n → portal polls sheet every 3s (no manual refresh needed when
+              polling is active)
             </p>
           )}
           {mode === 'demo' && (
             <p className={styles.modeBannerMuted}>Demo mode (set env vars on Vercel for live n8n)</p>
           )}
-          {statusHint && running && <p className={styles.statusHint}>{statusHint}</p>}
+          {statusHint && (running || sheetRefreshing) && (
+            <p className={styles.statusHint}>{statusHint}</p>
+          )}
+          {!running && statusHint && !sheetRefreshing && (
+            <p className={styles.statusHintMuted}>{statusHint}</p>
+          )}
           {n8nExecUrl && running && (
             <p className={styles.statusHint}>
               <a href={n8nExecUrl} target="_blank" rel="noreferrer">
@@ -378,8 +615,24 @@ export function ProductTab() {
       </div>
 
       <aside className={styles.productAside}>
-        <p className={styles.previewLabel}>Shopify admin preview</p>
-        <ShopifyPreviewCard product={product} live={!running && product != null} />
+        <div className={styles.previewHeaderRow}>
+          <p className={styles.previewLabel}>Shopify admin preview</p>
+          <button
+            type="button"
+            className={styles.textToolBtn}
+            onClick={refreshShopifyPreview}
+            disabled={running && !product}
+            title="Reload preview images and optionally refresh from sheet"
+          >
+            <RefreshCw size={14} aria-hidden />
+            Refresh preview
+          </button>
+        </div>
+        <ShopifyPreviewCard
+          product={product}
+          live={!running && product != null}
+          refreshKey={previewRefreshKey}
+        />
       </aside>
     </div>
   );

@@ -105,3 +105,17 @@ Check **Master_Sheetv1** row for your URL while n8n runs: **Title**, **Scrape St
 3. Or edit **Portal webhook intake** in n8n: replace `$env.PORTAL_WEBHOOK_SECRET` with `$vars.PORTAL_WEBHOOK_SECRET`, or paste the secret into `PORTAL_SECRET_INLINE` in the node code.
 
 Until this is fixed, **every portal Run fails at intake** — sheet stays on “waiting for scrape”.
+
+---
+
+## Product tab — RETRY, refresh, and not losing a finished Run
+
+| Control | What it does |
+|---------|----------------|
+| **Run pipeline** | Sheet RETRY + clear outputs; polls sheet every **3s** until row **changes** after prep (avoids stale QA/Shopify from the previous run) |
+| **Refresh** (↻ next to Run) | `GET /api/sheet/row?url=…` — live sheet columns for the URL in the box; confirms before replacing fields |
+| **Restore last run** | Brings back the last **finished** Run from browser `sessionStorage` (survives refresh-from-sheet and tab reload) |
+| **Clear URL** (×) | Clears competitor URL only |
+| **Refresh preview** | Reloads Shopify preview images; refreshes from sheet if preview is empty |
+
+Closing the tab while **Processing…** shows a browser warning. Finished runs are also stored in Postgres **`run_sheet_snapshots`** (one row per completed job on Render).

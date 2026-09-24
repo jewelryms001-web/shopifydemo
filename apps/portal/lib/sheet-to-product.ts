@@ -101,6 +101,35 @@ export function productUrlsMatch(a: string, b: string) {
   return false;
 }
 
+/** Fields used to detect sheet changes after portal RETRY prep (avoids stale “complete”). */
+export const SHEET_PROGRESS_FINGERPRINT_KEYS = [
+  'Scrape Status',
+  'Title',
+  'QA Status',
+  'Shopify Product URL',
+  'Batch run',
+  'Generated Image URL',
+] as const;
+
+export function sheetRowFingerprint(row: Record<string, string>) {
+  return SHEET_PROGRESS_FINGERPRINT_KEYS.map((k) => {
+    if (k === 'Shopify Product URL') return normalizeSheetCellUrl(row[k] || '');
+    return String(row[k] ?? '').trim();
+  }).join('\u001f');
+}
+
+/**
+ * Terminal row for this portal Run — must differ from baseline captured right after sheet prep.
+ */
+export function isSheetRowCompleteForJob(
+  row: Record<string, string>,
+  baselineFingerprint: string | null | undefined,
+) {
+  if (!isSheetRowComplete(row)) return false;
+  if (!baselineFingerprint) return true;
+  return sheetRowFingerprint(row) !== baselineFingerprint;
+}
+
 /** Match n8n batch “row done” logic — enough to show product in portal. */
 export function isSheetRowComplete(row: Record<string, string>) {
   const shopifyUrl = normalizeSheetCellUrl(row['Shopify Product URL'] || '');

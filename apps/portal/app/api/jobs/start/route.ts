@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
-import { prepareSheetRowForProductUrl } from '@/lib/google-sheets';
-import { createJob, updateJobStatus } from '@/lib/jobs-pg';
+import { findSheetRowByUrl, prepareSheetRowForProductUrl } from '@/lib/google-sheets';
+import { createJob, updateJobSheetBaseline, updateJobStatus } from '@/lib/jobs-pg';
+import { sheetRowFingerprint } from '@/lib/sheet-to-product';
 import { getIntegrationMode } from '@/lib/integration';
 import {
   n8nExecutionsDashboardUrl,
@@ -34,6 +35,10 @@ export async function POST(req: Request) {
   try {
     const job = await createJob(url);
     await prepareSheetRowForProductUrl(url);
+    const baselineRow = await findSheetRowByUrl(url);
+    if (baselineRow) {
+      await updateJobSheetBaseline(job.id, sheetRowFingerprint(baselineRow));
+    }
     const { sentAt: webhookSentAt } = await triggerN8nProductUrl(url, job.id);
     await updateJobStatus(job.id, 'running');
     return NextResponse.json({
