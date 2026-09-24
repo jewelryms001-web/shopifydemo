@@ -159,22 +159,36 @@ VARIANTS.buildRowsFromOptions = function buildRowsFromOptions(options) {
   }));
 };
 
+VARIANTS.inferScrapedOptionNames = function inferScrapedOptionNames(rows) {
+  if (!rows.length) return ['Option 1', 'Option 2', 'Option 3'];
+  const r = rows[0];
+  const a = VARIANTS.norm(r.option1);
+  const b = VARIANTS.norm(r.option2);
+  const c = VARIANTS.norm(r.option3);
+  const isNum = (s) => /^\d{1,2}$/.test(s);
+  const isColorish = (s) => s && !isNum(s) && !/^(xx?s|xx?l|xs|s|m|l|xl)$/i.test(s);
+  if (isColorish(a) && isNum(b)) return ['Color', 'Size', 'Length'];
+  if (isNum(a) && isColorish(b)) return ['Size', 'Color', 'Length'];
+  if (isColorish(a) && isColorish(b) && isNum(c)) return ['Color', 'Size', 'Length'];
+  return ['Option 1', 'Option 2', 'Option 3'];
+};
+
 VARIANTS.buildVariantRows = function buildVariantRows(row) {
   const scraped = VARIANTS.parseScrapedVariants(row);
   const rows = [];
 
   if (scraped.length > 0) {
+    const optionNames = VARIANTS.inferScrapedOptionNames(scraped);
     for (const v of scraped) {
       const o1 = VARIANTS.norm(v.option1 || v.size || '');
       const o2 = VARIANTS.norm(v.option2 || v.color || '');
       const o3 = VARIANTS.norm(v.option3 || v.length || '');
       if (!o1 && !o2 && !o3) continue;
+      const vals = [o1, o2, o3];
       rows.push({
-        options: [
-          o1 ? { name: 'Option 1', value: o1 } : null,
-          o2 ? { name: 'Option 2', value: o2 } : null,
-          o3 ? { name: 'Option 3', value: o3 } : null,
-        ].filter(Boolean),
+        options: vals
+          .map((val, i) => (val ? { name: optionNames[i] || `Option ${i + 1}`, value: val } : null))
+          .filter(Boolean),
         option1: o1,
         option2: o2,
         option3: o3,
@@ -183,7 +197,7 @@ VARIANTS.buildVariantRows = function buildVariantRows(row) {
         qty: v.inventory ?? v.inventory_quantity ?? v.stock ?? null,
       });
     }
-    return { rows, used_library: false, source: 'scraped' };
+    return { rows, used_library: false, source: 'scraped', scrapedOptionNames: optionNames };
   }
 
   let optionConfig = VARIANTS.parseOptionConfig(row);
@@ -240,7 +254,8 @@ VARIANTS.buildShopifyPayload = function buildShopifyPayload(row, listing) {
     row.validated_category || row['Product category'] || '',
     row['Variant profile'] || row.variant_profile,
   );
-  const { rows, used_library, optionConfig, source } = VARIANTS.buildVariantRows(row);
+  const { rows, used_library, optionConfig, source, scrapedOptionNames } =
+    VARIANTS.buildVariantRows(row);
 
   const sellPrice = VARIANTS.resolvePrice(row);
   const totalInv = VARIANTS.resolveInventory(row);
@@ -281,7 +296,9 @@ VARIANTS.buildShopifyPayload = function buildShopifyPayload(row, listing) {
 
   const config = optionConfig && optionConfig.length
     ? optionConfig
-    : rows[0].options.map((o, i) => ({ name: o.name || `Option ${i + 1}`, values: [] }));
+    : source === 'scraped' && scrapedOptionNames
+      ? scrapedOptionNames.map((name) => ({ name, values: [] }))
+      : rows[0].options.map((o, i) => ({ name: o.name || `Option ${i + 1}`, values: [] }));
 
   const optionNames = config.length
     ? config.map((o) => o.name)

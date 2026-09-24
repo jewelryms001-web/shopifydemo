@@ -51,7 +51,8 @@ ORG.TAXONOMY_RULES = [
   { test: (h) => /\b(hoodies?|bombers?|puffers?|outerwear)\b/.test(h), gid: OUTERWEAR, label: 'Outerwear' },
   { test: (h) => /\b(jackets?|coats?)\b/.test(h), gid: OUTERWEAR, label: 'Jackets' },
   // Dresses before generic "shirt" — Prompt Category can wrongly say "shirts" on dress rows.
-  { test: (h) => /\b(maxi\s+dresses?|dresses?|gowns?)\b/.test(h), gid: ORG.TAXONOMY_GIDS.dress, label: 'Dresses' },
+  { test: (h) => /\b(maxi\s+dresses?|midi\s+dress(?:es)?|dresses?|gowns?)\b/.test(h), gid: ORG.TAXONOMY_GIDS.dress, label: 'Dresses' },
+  { test: (h) => /-dress(?:-|\?|$)/.test(h), gid: ORG.TAXONOMY_GIDS.dress, label: 'Dresses (URL slug)' },
   { test: (h) => /\blinen\b/.test(h) && /\bshirts?\b/.test(h) && !/\b(dresses?|gowns?|maxi)\b/.test(h), gid: SHIRTS, label: 'Shirts (linen)' },
   {
     test: (h) => /\bshirts?\b/.test(h) && !/\bt-/.test(h) && !/\b(dresses?|gowns?|maxi)\b/.test(h),

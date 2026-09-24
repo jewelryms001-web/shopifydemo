@@ -78,7 +78,8 @@ function resolveShopifyCategoryGid(
   const cat = productCategory.toLowerCase();
   const u = url.toLowerCase();
   if (cat.includes('jean') || u.includes('/jeans/')) candidates.push('jeans', 'jean');
-  if (cat.includes('dress') || u.includes('/dress')) candidates.push('dress');
+  if (cat.includes('dress') || u.includes('/dress') || /-dress(?:-|\?|$)/.test(u))
+    candidates.push('dress', 'dresses');
   if (cat.includes('t-shirt') || cat.includes('tee')) candidates.push('t-shirt', 'tshirt');
   if (cat.includes('hoodie') || cat.includes('fleece') || cat.includes('sweatshirt'))
     candidates.push('hoodie', 'sweatshirt');
@@ -88,7 +89,12 @@ function resolveShopifyCategoryGid(
   if (cat.includes('bag')) candidates.push('bag');
   if (cat.includes('short')) candidates.push('shorts', 'short');
   if (cat.includes('skirt')) candidates.push('skirt');
-  if (cat.includes('shirt') || cat.includes('blouse') || u.includes('/linen/'))
+  const looksLikeDress =
+    cat.includes('dress') || /\bdress(?:es)?\b/.test(u) || /-dress(?:-|\?|$)/.test(u);
+  if (
+    !looksLikeDress &&
+    (cat.includes('shirt') || cat.includes('blouse') || u.includes('/linen/'))
+  )
     candidates.push('shirt', 'shirts', 'linen');
   if (cat.includes('pant') || cat.includes('trouser')) candidates.push('pant', 'pants', 'trouser');
 
@@ -162,9 +168,33 @@ function resolveVendor(url: string) {
   return '';
 }
 
-function resolveVariantPreset(variantProfile: string) {
+function resolveVariantPreset(
+  variantProfile: string,
+  productCategory: string,
+  url: string,
+) {
   const { variants } = loadLookupTables();
   const profile = variantProfile.trim();
+  const cat = productCategory.toLowerCase();
+  const u = url.toLowerCase();
+  const isDress =
+    cat.includes('dress') || /\bdress(?:es)?\b/.test(u) || /-dress(?:-|\?|$)/.test(u);
+
+  if (isDress && profile === 'clothing_alpha') {
+    const dressPreset = variants.find((v) => (v.preset_id || '') === 'uk-dresses');
+    if (dressPreset) {
+      return {
+        variantPresetId: dressPreset.preset_id || '',
+        option1Name: dressPreset.option1_name || '',
+        option1Values: dressPreset.option1_values || '',
+        option2Name: dressPreset.option2_name || '',
+        option2Values: dressPreset.option2_values || '',
+        option3Name: dressPreset.option3_name || '',
+        option3Values: dressPreset.option3_values || '',
+      };
+    }
+  }
+
   const matches = variants.filter((v) => (v.match_profile || '') === profile);
   const uk = matches.find((v) => (v.preset_id || '').startsWith('uk-'));
   const pick = uk || matches[0];
@@ -222,6 +252,15 @@ function applyUrlCategoryHints(
         variant_profile: 'clothing_alpha',
         collection_handle: 'mens-pants',
       };
+  }
+  if (urlGender === 'women' || u.includes('women') || u.includes('womens')) {
+    if (u.includes('-dress') || u.includes('/dress') || /\bmidi-dress\b/.test(u)) {
+      return {
+        product_type: 'Women > Dresses > Casual',
+        variant_profile: 'clothing_alpha',
+        collection_handle: 'womens-dresses',
+      };
+    }
   }
   if (!base) return null;
   return {
@@ -357,7 +396,7 @@ export function enrichProductUrl(productUrl: string): SheetEnrichment {
   const collection = collRow?.collection_handle || collectionFromType;
 
   const vendor = resolveVendor(url);
-  const variant = resolveVariantPreset(variantProfile);
+  const variant = resolveVariantPreset(variantProfile, productCategory, url);
   const promptId = resolvePromptId(productCategory, url, urlGender);
   const prompts = promptFields(promptId);
   const shopifyCategoryGid = resolveShopifyCategoryGid(typeRow, productCategory, url);
