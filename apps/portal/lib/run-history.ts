@@ -17,6 +17,8 @@ export type RunHistoryRow = {
   overlapPercent: number | null;
   shopifyProductUrl: string;
   scrapeStatus: string;
+  qaTesterName: string | null;
+  qaUserId: string | null;
   payload: ProductRecord;
 };
 
@@ -39,6 +41,8 @@ export function summarizeRunHistoryRow(
   payload: ProductRecord | string,
   jobStatus: JobStatus | null,
   errorMessage: string | null,
+  qaUserId: string | null = null,
+  qaTesterName: string | null = null,
 ): RunHistoryRow | null {
   const p = productFromPayload(payload);
   if (!p) return null;
@@ -58,6 +62,8 @@ export function summarizeRunHistoryRow(
     overlapPercent: p.overlapPercent,
     shopifyProductUrl: p.shopifyProductUrl || '',
     scrapeStatus: p.scrapeStatus || '',
+    qaUserId,
+    qaTesterName,
     payload: p,
   };
 }

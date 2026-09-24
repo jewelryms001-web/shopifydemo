@@ -215,6 +215,7 @@ export function HistoryTab() {
                   <tr>
                     <th>When</th>
                     <th>Competitor URL</th>
+                    <th>QA tester</th>
                     <th>Title</th>
                     <th>QA</th>
                     <th>Score</th>
@@ -254,6 +255,7 @@ export function HistoryTab() {
                             Filter runs
                           </button>
                         </td>
+                        <td>{run.qaTesterName || '—'}</td>
                         <td>{run.title.slice(0, 40)}</td>
                         <td>
                           <span
@@ -282,6 +284,7 @@ export function HistoryTab() {
                       <p className={styles.historyDetailTitle}>{detail.title || 'Untitled'}</p>
                       <p className={styles.historyMono}>
                         Job {detailMeta.jobId} · {detailMeta.jobStatus}
+                        {detailMeta.qaTesterName ? ` · QA ${detailMeta.qaTesterName}` : ''}
                       </p>
                     </div>
                     <a

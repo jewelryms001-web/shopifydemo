@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { listRunSnapshots, postgresConfigured } from '@/lib/jobs-pg';
 import { summarizeRunHistoryRow } from '@/lib/run-history';
+import { applySnapshotFilters, parseSnapshotFilters } from '@/lib/snapshot-filters';
 
 export const runtime = 'nodejs';
 
@@ -14,12 +15,13 @@ export async function GET(req: Request) {
   }
 
   const { searchParams } = new URL(req.url);
-  const limit = Number(searchParams.get('limit') || 50);
-  const url = searchParams.get('url') || undefined;
+  const limit = Number(searchParams.get('limit') || 150);
+  const filters = parseSnapshotFilters(searchParams);
 
   try {
-    const rows = await listRunSnapshots(limit, url);
-    const runs = rows
+    const rows = applySnapshotFilters(await listRunSnapshots(1000, filters.productUrl, 1000), filters);
+    const capped = rows.slice(0, Math.min(Math.max(limit, 1), 500));
+    const runs = capped
       .map((r) =>
         summarizeRunHistoryRow(
           r.id,
@@ -29,6 +31,8 @@ export async function GET(req: Request) {
           r.payload_json,
           r.job_status,
           r.error_message,
+          r.qa_user_id,
+          r.qa_tester_name,
         ),
       )
       .filter((r): r is NonNullable<typeof r> => Boolean(r))

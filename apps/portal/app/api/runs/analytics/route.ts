@@ -2,6 +2,12 @@ import { NextResponse } from 'next/server';
 import { computeRunAnalytics } from '@/lib/compute-run-analytics';
 import { countJobsByStatus, listRunSnapshots, postgresConfigured } from '@/lib/jobs-pg';
 import { emptyAnalytics } from '@/lib/run-history';
+import {
+  applySnapshotFilters,
+  collectFilterOptions,
+  parseAnalyticsLimit,
+  parseSnapshotFilters,
+} from '@/lib/snapshot-filters';
 
 export const runtime = 'nodejs';
 
@@ -15,13 +21,24 @@ export async function GET(req: Request) {
   }
 
   const { searchParams } = new URL(req.url);
-  const limit = Number(searchParams.get('limit') || 500);
+  const limit = parseAnalyticsLimit(searchParams.get('limit'));
+  const filters = parseSnapshotFilters(searchParams);
 
   try {
-    const rows = await listRunSnapshots(Math.min(limit, 1000));
+    const fetched = await listRunSnapshots(1000, undefined, 1000);
+    const filterOptions = collectFilterOptions(fetched);
+    const filtered = applySnapshotFilters(fetched, filters).slice(0, limit);
     const jobCounts = await countJobsByStatus();
-    const analytics = computeRunAnalytics(rows, jobCounts);
-    return NextResponse.json({ configured: true, analytics, sampleSize: rows.length });
+    const analytics = computeRunAnalytics(filtered, jobCounts);
+    return NextResponse.json({
+      configured: true,
+      analytics,
+      sampleSize: filtered.length,
+      fetchPoolSize: fetched.length,
+      limit,
+      filters,
+      filterOptions,
+    });
   } catch (e) {
     const message = e instanceof Error ? e.message : 'Analytics failed';
     return NextResponse.json({ error: message }, { status: 500 });

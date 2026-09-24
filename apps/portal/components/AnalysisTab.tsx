@@ -6,16 +6,41 @@ import type { RunAnalytics } from '@/lib/run-history';
 import { emptyAnalytics } from '@/lib/run-history';
 import styles from './portal.module.css';
 
+type FilterOptions = {
+  productCategories: string[];
+  collections: string[];
+  shopifyCategories: string[];
+  qaUsers: { id: string; name: string }[];
+};
+
 export function AnalysisTab() {
   const [analytics, setAnalytics] = useState<RunAnalytics>(emptyAnalytics());
   const [sampleSize, setSampleSize] = useState(0);
+  const [fetchPoolSize, setFetchPoolSize] = useState(0);
   const [loading, setLoading] = useState(true);
   const [configured, setConfigured] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
+  const [limit, setLimit] = useState(300);
+  const [productCategory, setProductCategory] = useState('all');
+  const [collection, setCollection] = useState('all');
+  const [shopifyCategory, setShopifyCategory] = useState('all');
+  const [qaUserId, setQaUserId] = useState('all');
+  const [filterOptions, setFilterOptions] = useState<FilterOptions>({
+    productCategories: [],
+    collections: [],
+    shopifyCategories: [],
+    qaUsers: [],
+  });
 
   const load = useCallback(async () => {
     setLoading(true);
-    const res = await fetch('/api/runs/analytics?limit=500');
+    const q = new URLSearchParams();
+    q.set('limit', String(limit));
+    if (productCategory !== 'all') q.set('productCategory', productCategory);
+    if (collection !== 'all') q.set('collection', collection);
+    if (shopifyCategory !== 'all') q.set('shopifyCategory', shopifyCategory);
+    if (qaUserId !== 'all') q.set('qaUserId', qaUserId);
+    const res = await fetch(`/api/runs/analytics?${q.toString()}`);
     const data = await res.json();
     if (!res.ok) {
       setMessage(data.error || 'Failed to load analytics');
@@ -26,8 +51,10 @@ export function AnalysisTab() {
     setMessage(data.message || null);
     setAnalytics(data.analytics || emptyAnalytics());
     setSampleSize(data.sampleSize ?? 0);
+    setFetchPoolSize(data.fetchPoolSize ?? 0);
+    if (data.filterOptions) setFilterOptions(data.filterOptions);
     setLoading(false);
-  }, []);
+  }, [limit, productCategory, collection, shopifyCategory, qaUserId]);
 
   useEffect(() => {
     load();
@@ -44,12 +71,88 @@ export function AnalysisTab() {
       <div className={styles.historyToolbar}>
         <p className={styles.analysisIntro}>
           <BarChart3 size={16} aria-hidden />
-          Pipeline analytics from Postgres snapshots (sample: {sampleSize || analytics.totalSnapshots}).
+          Showing {sampleSize || analytics.totalSnapshots} runs (from last {fetchPoolSize || '…'} snapshots).
         </p>
         <button type="button" className={styles.textToolBtn} onClick={load} disabled={loading}>
           <RefreshCw size={14} className={loading ? styles.spinIcon : ''} aria-hidden />
-          Refresh
+          Apply filters
         </button>
+      </div>
+
+      <div className={styles.analyticsFilters}>
+        <label className={styles.analyticsFilterField}>
+          Sample size
+          <select
+            className={styles.analyticsSelect}
+            value={limit}
+            onChange={(e) => setLimit(Number(e.target.value))}
+          >
+            <option value={100}>100 runs</option>
+            <option value={300}>300 runs (default)</option>
+            <option value={500}>500 runs</option>
+            <option value={1000}>1000 runs</option>
+          </select>
+        </label>
+        <label className={styles.analyticsFilterField}>
+          Product category
+          <select
+            className={styles.analyticsSelect}
+            value={productCategory}
+            onChange={(e) => setProductCategory(e.target.value)}
+          >
+            <option value="all">All</option>
+            {filterOptions.productCategories.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={styles.analyticsFilterField}>
+          Collection
+          <select
+            className={styles.analyticsSelect}
+            value={collection}
+            onChange={(e) => setCollection(e.target.value)}
+          >
+            <option value="all">All</option>
+            {filterOptions.collections.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={styles.analyticsFilterField}>
+          Shopify category (snapshot value)
+          <select
+            className={styles.analyticsSelect}
+            value={shopifyCategory}
+            onChange={(e) => setShopifyCategory(e.target.value)}
+          >
+            <option value="all">All</option>
+            {filterOptions.shopifyCategories.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={styles.analyticsFilterField}>
+          QA tester
+          <select
+            className={styles.analyticsSelect}
+            value={qaUserId}
+            onChange={(e) => setQaUserId(e.target.value)}
+          >
+            <option value="all">All</option>
+            {filterOptions.qaUsers.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
 
       {!configured && (

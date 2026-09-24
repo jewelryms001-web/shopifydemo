@@ -1,0 +1,88 @@
+import type { SnapshotListRow } from './jobs-pg';
+import { productFromPayload } from './run-history';
+
+export type SnapshotFilters = {
+  productUrl?: string;
+  qaUserId?: string;
+  productCategory?: string;
+  collection?: string;
+  shopifyCategory?: string;
+};
+
+export function parseSnapshotFilters(searchParams: URLSearchParams): SnapshotFilters {
+  const pick = (key: string) => {
+    const v = searchParams.get(key)?.trim();
+    return v && v !== 'all' ? v : undefined;
+  };
+  return {
+    productUrl: pick('url'),
+    qaUserId: pick('qaUserId'),
+    productCategory: pick('productCategory'),
+    collection: pick('collection'),
+    shopifyCategory: pick('shopifyCategory'),
+  };
+}
+
+export function applySnapshotFilters(
+  rows: SnapshotListRow[],
+  filters: SnapshotFilters,
+): SnapshotListRow[] {
+  return rows.filter((row) => {
+    if (filters.productUrl) {
+      const want = filters.productUrl.toLowerCase();
+      if (!row.product_url.toLowerCase().includes(want)) return false;
+    }
+    if (filters.qaUserId) {
+      if ((row.qa_user_id || '') !== filters.qaUserId) return false;
+    }
+    const p = productFromPayload(row.payload_json);
+    if (!p) return false;
+    if (filters.productCategory && (p.productCategory || '').trim() !== filters.productCategory) {
+      return false;
+    }
+    if (filters.collection && (p.collection || '').trim() !== filters.collection) {
+      return false;
+    }
+    if (filters.shopifyCategory) {
+      const sc = (p.shopifyCategory || p.productCategory || '').trim();
+      if (sc !== filters.shopifyCategory) return false;
+    }
+    return true;
+  });
+}
+
+export function collectFilterOptions(rows: SnapshotListRow[]) {
+  const productCategory = new Set<string>();
+  const collection = new Set<string>();
+  const shopifyCategory = new Set<string>();
+  const qaUsers = new Map<string, string>();
+
+  for (const row of rows) {
+    const p = productFromPayload(row.payload_json);
+    if (!p) continue;
+    if (p.productCategory?.trim()) productCategory.add(p.productCategory.trim());
+    if (p.collection?.trim()) collection.add(p.collection.trim());
+    const sc = (p.shopifyCategory || '').trim();
+    if (sc) shopifyCategory.add(sc);
+    if (row.qa_user_id && row.qa_tester_name) {
+      qaUsers.set(row.qa_user_id, row.qa_tester_name);
+    }
+  }
+
+  return {
+    productCategories: [...productCategory].sort(),
+    collections: [...collection].sort(),
+    shopifyCategories: [...shopifyCategory].sort(),
+    qaUsers: [...qaUsers.entries()]
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+  };
+}
+
+export function parseAnalyticsLimit(raw: string | null) {
+  const n = Number(raw || 300);
+  if (n <= 100) return 100;
+  if (n <= 300) return 300;
+  if (n <= 500) return 500;
+  return 1000;
+}

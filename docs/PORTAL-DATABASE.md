@@ -63,7 +63,10 @@ Useful commands:
 
 ## Models (current)
 
-- **ProductJob** → `product_jobs` (portal Run lifecycle)
+- **QaUser** → `qa_users` (QA tester registration)
+- **ProductJob** → `product_jobs` (portal Run lifecycle, optional `qa_user_id`)
 - **RunSheetSnapshot** → `run_sheet_snapshots` (sheet JSON at end of Run)
+
+QA auth: `/login`, `/register` — session cookie `portal_qa_session`. **Run pipeline requires sign-in** (n8n mode).
 
 Dev-only UI: `/history`, `/analysis` (same host as portal).

@@ -9,18 +9,33 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model QaUser {
+  id            String   @id
+  email         String   @unique
+  display_name  String
+  password_hash String
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+
+  jobs ProductJob[]
+
+  @@map("qa_users")
+}
+
 model ProductJob {
   id                String   @id
   product_url       String
   status            String   @default("queued")
   error_message     String?
   sheet_baseline_fp String?
+  qa_user_id        String?
   created_at        DateTime @default(now()) @db.Timestamptz(6)
   updated_at        DateTime @default(now()) @updatedAt @db.Timestamptz(6)
 
+  qa_user   QaUser?            @relation(fields: [qa_user_id], references: [id], onDelete: SetNull)
   snapshots RunSheetSnapshot[]
 
   @@index([product_url], map: "product_jobs_url_idx")
+  @@index([qa_user_id], map: "product_jobs_qa_user_idx")
   @@map("product_jobs")
 }
 

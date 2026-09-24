@@ -173,6 +173,8 @@ export function ProductTab() {
   const [previewRefreshKey, setPreviewRefreshKey] = useState(0);
   const [hasSavedRun, setHasSavedRun] = useState(false);
   const [sheetRefreshing, setSheetRefreshing] = useState(false);
+  const [qaUser, setQaUser] = useState<{ displayName: string } | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
   const runningRef = useRef(false);
 
   useEffect(() => {
@@ -196,6 +198,20 @@ export function ProductTab() {
       .then((d) => setMode(d.mode === 'n8n' ? 'n8n' : 'demo'))
       .catch(() => setMode('demo'));
   }, []);
+
+  useEffect(() => {
+    if (mode !== 'n8n') {
+      setAuthChecked(true);
+      return;
+    }
+    fetch('/api/auth/me')
+      .then((r) => r.json())
+      .then((d) => {
+        setQaUser(d.user ? { displayName: d.user.displayName } : null);
+        setAuthChecked(true);
+      })
+      .catch(() => setAuthChecked(true));
+  }, [mode]);
 
   useEffect(() => {
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -412,6 +428,10 @@ export function ProductTab() {
       setError('Paste a valid product URL (https://…)');
       return;
     }
+    if (mode === 'n8n' && authChecked && !qaUser) {
+      setError('Sign in as a QA tester before running (Register or Sign in top-right).');
+      return;
+    }
     if (
       product &&
       !window.confirm(
@@ -566,10 +586,19 @@ export function ProductTab() {
               Forget saved run
             </button>
           </div>
-          {mode === 'n8n' && (
+          {mode === 'n8n' && qaUser && (
             <p className={styles.modeBanner}>
-              Live: sheet prep + RETRY → n8n → portal polls sheet every 3s (no manual refresh needed when
-              polling is active)
+              Signed in as {qaUser.displayName} — this Run will appear in history and analytics.
+            </p>
+          )}
+          {mode === 'n8n' && authChecked && !qaUser && (
+            <p className={styles.errorBanner}>
+              QA sign-in required to run. Use Register or Sign in (top-right).
+            </p>
+          )}
+          {mode === 'n8n' && qaUser && (
+            <p className={styles.modeBannerMuted}>
+              Live: sheet prep + RETRY → n8n → portal polls sheet every 3s.
             </p>
           )}
           {mode === 'demo' && (

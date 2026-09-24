@@ -9,11 +9,19 @@ export type ProductJob = {
   status: JobStatus;
   error_message: string | null;
   sheet_baseline_fp: string | null;
+  qa_user_id: string | null;
   created_at: string;
   updated_at: string;
 };
 
 export { postgresConfigured };
+
+const jobIncludeQa = {
+  status: true,
+  error_message: true,
+  qa_user_id: true,
+  qa_user: { select: { id: true, display_name: true, email: true } },
+} as const;
 
 function mapJob(row: {
   id: string;
@@ -21,6 +29,7 @@ function mapJob(row: {
   status: string;
   error_message: string | null;
   sheet_baseline_fp: string | null;
+  qa_user_id: string | null;
   created_at: Date;
   updated_at: Date;
 }): ProductJob {
@@ -30,17 +39,23 @@ function mapJob(row: {
     status: row.status as JobStatus,
     error_message: row.error_message,
     sheet_baseline_fp: row.sheet_baseline_fp,
+    qa_user_id: row.qa_user_id,
     created_at: row.created_at.toISOString(),
     updated_at: row.updated_at.toISOString(),
   };
 }
 
-export async function createJob(productUrl: string): Promise<ProductJob> {
+export async function createJob(productUrl: string, qaUserId?: string | null): Promise<ProductJob> {
   const prisma = getPrisma();
   if (!prisma) throw new Error('DATABASE_URL not set');
   const id = crypto.randomUUID();
   const row = await prisma.productJob.create({
-    data: { id, product_url: productUrl, status: 'queued' },
+    data: {
+      id,
+      product_url: productUrl,
+      status: 'queued',
+      qa_user_id: qaUserId || null,
+    },
   });
   return mapJob(row);
 }
@@ -117,6 +132,8 @@ export type SnapshotListRow = {
   payload_json: ProductRecord | string;
   job_status: JobStatus | null;
   error_message: string | null;
+  qa_user_id: string | null;
+  qa_tester_name: string | null;
 };
 
 function mapSnapshotListRow(
@@ -126,7 +143,12 @@ function mapSnapshotListRow(
     product_url: string;
     created_at: Date;
     payload_json: unknown;
-    job: { status: string; error_message: string | null } | null;
+    job: {
+      status: string;
+      error_message: string | null;
+      qa_user_id: string | null;
+      qa_user: { display_name: string } | null;
+    } | null;
   },
 ): SnapshotListRow {
   return {
@@ -137,6 +159,8 @@ function mapSnapshotListRow(
     payload_json: s.payload_json as ProductRecord,
     job_status: (s.job?.status as JobStatus) ?? null,
     error_message: s.job?.error_message ?? null,
+    qa_user_id: s.job?.qa_user_id ?? null,
+    qa_tester_name: s.job?.qa_user?.display_name ?? null,
   };
 }
 
@@ -145,22 +169,27 @@ export async function getRunSnapshotById(snapshotId: string): Promise<SnapshotLi
   if (!prisma) return null;
   const row = await prisma.runSheetSnapshot.findUnique({
     where: { id: snapshotId },
-    include: { job: { select: { status: true, error_message: true } } },
+    include: { job: { select: jobIncludeQa } },
   });
   return row ? mapSnapshotListRow(row) : null;
 }
 
-export async function listRunSnapshots(limit = 50, productUrl?: string): Promise<SnapshotListRow[]> {
+/** Fetch recent snapshots (over-fetch before client-side analytics filters). */
+export async function listRunSnapshots(
+  limit = 50,
+  productUrl?: string,
+  fetchCap = 1000,
+): Promise<SnapshotListRow[]> {
   const prisma = getPrisma();
   if (!prisma) return [];
-  const cap = Math.min(Math.max(limit, 1), 200);
+  const cap = Math.min(Math.max(fetchCap, limit), 1000);
   const rows = await prisma.runSheetSnapshot.findMany({
     take: cap,
     orderBy: { created_at: 'desc' },
     where: productUrl?.trim()
       ? { product_url: { contains: productUrl.trim(), mode: 'insensitive' } }
       : undefined,
-    include: { job: { select: { status: true, error_message: true } } },
+    include: { job: { select: jobIncludeQa } },
   });
   return rows.map(mapSnapshotListRow);
 }
