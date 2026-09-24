@@ -312,7 +312,6 @@ export const SHEET_COLUMNS_TO_CLEAR = [
   'Lengths',
   'Scraped variants',
   'Price',
-  'SKU',
   'Inventory quantity',
   'Disclosure preset ID',
   'Disclosures',

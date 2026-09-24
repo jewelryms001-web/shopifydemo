@@ -157,13 +157,82 @@ async function writeSheetRow(
   });
 }
 
+async function writeProductUrlCell(
+  grid: SheetGrid,
+  rowIndex: number,
+  productUrl: string,
+  loadedRowCount: number,
+) {
+  const urlIdx = grid.headers.indexOf('Product URL');
+  const col = urlIdx >= 0 ? columnLetter(urlIdx) : 'A';
+  const rowNum = rowIndex + 1;
+  const normalized = normalizeProductUrl(productUrl);
+  const sheets = sheetsClient();
+
+  if (rowIndex >= 1 && rowIndex < loadedRowCount) {
+    await sheets.spreadsheets.values.update({
+      spreadsheetId: process.env.GOOGLE_SHEETS_ID!,
+      range: `${grid.tab}!${col}${rowNum}`,
+      valueInputOption: 'USER_ENTERED',
+      requestBody: { values: [[normalized]] },
+    });
+    return;
+  }
+  await sheets.spreadsheets.values.append({
+    spreadsheetId: process.env.GOOGLE_SHEETS_ID!,
+    range: `${grid.tab}!${col}:${col}`,
+    valueInputOption: 'USER_ENTERED',
+    insertDataOption: 'INSERT_ROWS',
+    requestBody: { values: [[normalized]] },
+  });
+}
+
+async function writeBatchRetryCell(
+  grid: SheetGrid,
+  rowIndex: number,
+  loadedRowCount: number,
+) {
+  const batchIdx = grid.headers.indexOf('Batch run');
+  if (batchIdx < 0) return;
+  const rowNum = rowIndex + 1;
+  if (rowIndex < 1 || rowIndex >= loadedRowCount) return;
+  const col = columnLetter(batchIdx);
+  const sheets = sheetsClient();
+  await sheets.spreadsheets.values.update({
+    spreadsheetId: process.env.GOOGLE_SHEETS_ID!,
+    range: `${grid.tab}!${col}${rowNum}`,
+    valueInputOption: 'USER_ENTERED',
+    requestBody: { values: [['RETRY']] },
+  });
+}
+
+/** Clear scrape/QA/Shopify output cells without touching lookup formula columns. */
+async function clearOutputColumnsOnly(grid: SheetGrid, rowIndex: number) {
+  const sheets = sheetsClient();
+  const rowNum = rowIndex + 1;
+  for (const col of SHEET_COLUMNS_TO_CLEAR) {
+    if (col === 'Batch run') continue;
+    const idx = grid.headers.indexOf(col);
+    if (idx < 0) continue;
+    await sheets.spreadsheets.values.update({
+      spreadsheetId: process.env.GOOGLE_SHEETS_ID!,
+      range: `${grid.tab}!${columnLetter(idx)}${rowNum}`,
+      valueInputOption: 'USER_ENTERED',
+      requestBody: { values: [['']] },
+    });
+  }
+}
+
 /**
- * On each portal URL: clear stale outputs, apply lookup/prompt/variant enrichment, write row.
+ * On each portal URL: next free row or same URL row.
+ * `PORTAL_SHEET_PREP=url-only` — write column A (+ RETRY) only; sheet formulas fill lookups.
+ * Default `enrich` — portal writes lookup values (no formulas on that row).
  */
 export async function prepareSheetRowForProductUrl(productUrl: string) {
   if (!sheetsConfigured()) {
     throw new Error('Google Sheets env vars not configured on portal');
   }
+  const prepMode = (process.env.PORTAL_SHEET_PREP || 'enrich').trim().toLowerCase();
   const grid = await loadSheetGrid();
   if (!grid) {
     throw new Error(
@@ -174,20 +243,30 @@ export async function prepareSheetRowForProductUrl(productUrl: string) {
     throw new Error('Sheet header row is missing "Product URL" column');
   }
 
-  const enrichment = enrichProductUrl(productUrl);
   const slot = rowIndexForUrl(grid, productUrl);
   if (!slot) {
     throw new Error('Could not find a row slot for Product URL on the sheet');
   }
 
-  const rowValues = buildRowValues(grid.headers, enrichment, true);
-  await writeSheetRow(
-    grid.tab,
-    grid.headers,
-    slot.index,
-    rowValues,
-    grid.values.length,
-  );
+  if (prepMode === 'url-only') {
+    await writeProductUrlCell(grid, slot.index, productUrl, grid.values.length);
+    if (!slot.isNewSlot) {
+      await clearOutputColumnsOnly(grid, slot.index);
+    }
+    await writeBatchRetryCell(grid, slot.index, grid.values.length);
+  } else {
+    const existing = await findSheetRowByUrl(productUrl);
+    const enrichment = enrichProductUrl(productUrl);
+    if (existing?.SKU) enrichment.SKU = existing.SKU;
+    const rowValues = buildRowValues(grid.headers, enrichment, true);
+    await writeSheetRow(
+      grid.tab,
+      grid.headers,
+      slot.index,
+      rowValues,
+      grid.values.length,
+    );
+  }
 
   const verify = await findSheetRowByUrl(productUrl);
   if (!verify) {
