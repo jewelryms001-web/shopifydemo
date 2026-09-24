@@ -9,3 +9,5 @@
 Runs **before** deploy do not backfill. **Restore last run** in the browser is separate (sessionStorage).
 
 Requires `DATABASE_URL` on Render. Without it, tabs show an empty state message.
+
+**Migrations:** Prisma — see `docs/PORTAL-DATABASE.md`.

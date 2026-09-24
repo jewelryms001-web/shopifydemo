@@ -7,6 +7,7 @@ services:
     rootDir: apps/portal
     buildCommand: npm ci && npm run build
     startCommand: npm start
+    # start runs: prisma migrate deploy && next start (see apps/portal/package.json)
     envVars:
       - key: NODE_VERSION
         value: "22"

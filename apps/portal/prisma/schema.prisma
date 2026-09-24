@@ -1,0 +1,39 @@
+// Portal Postgres — apply with: npx prisma migrate deploy (see docs/PORTAL-DATABASE.md)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model ProductJob {
+  id                String   @id
+  product_url       String
+  status            String   @default("queued")
+  error_message     String?
+  sheet_baseline_fp String?
+  created_at        DateTime @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+
+  snapshots RunSheetSnapshot[]
+
+  @@index([product_url], map: "product_jobs_url_idx")
+  @@map("product_jobs")
+}
+
+model RunSheetSnapshot {
+  id           String   @id
+  job_id       String
+  product_url  String
+  payload_json Json     @db.JsonB
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+
+  job ProductJob @relation(fields: [job_id], references: [id], onDelete: Restrict)
+
+  @@index([job_id], map: "run_sheet_snapshots_job_idx")
+  @@index([created_at(sort: Desc)], map: "run_sheet_snapshots_created_idx")
+  @@map("run_sheet_snapshots")
+}

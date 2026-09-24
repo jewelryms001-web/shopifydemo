@@ -1,5 +1,5 @@
-import { Pool } from 'pg';
 import type { ProductRecord } from './product-types';
+import { getPrisma, postgresConfigured } from './prisma';
 
 export type JobStatus = 'queued' | 'running' | 'complete' | 'failed';
 
@@ -13,69 +13,36 @@ export type ProductJob = {
   updated_at: string;
 };
 
-let pool: Pool | null = null;
+export { postgresConfigured };
 
-export function postgresConfigured() {
-  return Boolean(process.env.DATABASE_URL);
-}
-
-function getPool() {
-  if (!process.env.DATABASE_URL) return null;
-  if (!pool) {
-    pool = new Pool({
-      connectionString: process.env.DATABASE_URL,
-      ssl: process.env.DATABASE_SSL === 'false' ? false : { rejectUnauthorized: false },
-      max: 3,
-    });
-  }
-  return pool;
-}
-
-let schemaReady: Promise<void> | null = null;
-
-async function ensureSchema() {
-  if (!schemaReady) {
-    schemaReady = (async () => {
-      const p = getPool();
-      if (!p) return;
-      await p.query(`
-        CREATE TABLE IF NOT EXISTS product_jobs (
-          id TEXT PRIMARY KEY,
-          product_url TEXT NOT NULL,
-          status TEXT NOT NULL DEFAULT 'queued',
-          error_message TEXT,
-          sheet_baseline_fp TEXT,
-          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        );
-        CREATE INDEX IF NOT EXISTS product_jobs_url_idx ON product_jobs (product_url);
-        ALTER TABLE product_jobs ADD COLUMN IF NOT EXISTS sheet_baseline_fp TEXT;
-        CREATE TABLE IF NOT EXISTS run_sheet_snapshots (
-          id TEXT PRIMARY KEY,
-          job_id TEXT NOT NULL,
-          product_url TEXT NOT NULL,
-          payload_json JSONB NOT NULL,
-          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        );
-        CREATE INDEX IF NOT EXISTS run_sheet_snapshots_job_idx ON run_sheet_snapshots (job_id);
-        CREATE INDEX IF NOT EXISTS run_sheet_snapshots_created_idx ON run_sheet_snapshots (created_at DESC);
-      `);
-    })();
-  }
-  await schemaReady;
+function mapJob(row: {
+  id: string;
+  product_url: string;
+  status: string;
+  error_message: string | null;
+  sheet_baseline_fp: string | null;
+  created_at: Date;
+  updated_at: Date;
+}): ProductJob {
+  return {
+    id: row.id,
+    product_url: row.product_url,
+    status: row.status as JobStatus,
+    error_message: row.error_message,
+    sheet_baseline_fp: row.sheet_baseline_fp,
+    created_at: row.created_at.toISOString(),
+    updated_at: row.updated_at.toISOString(),
+  };
 }
 
 export async function createJob(productUrl: string): Promise<ProductJob> {
-  const p = getPool();
-  if (!p) throw new Error('DATABASE_URL not set');
-  await ensureSchema();
+  const prisma = getPrisma();
+  if (!prisma) throw new Error('DATABASE_URL not set');
   const id = crypto.randomUUID();
-  const r = await p.query(
-    `INSERT INTO product_jobs (id, product_url, status) VALUES ($1, $2, 'queued')
-     RETURNING id, product_url, status, error_message, sheet_baseline_fp, created_at, updated_at`,
-    [id, productUrl],
-  );
-  return r.rows[0] as ProductJob;
+  const row = await prisma.productJob.create({
+    data: { id, product_url: productUrl, status: 'queued' },
+  });
+  return mapJob(row);
 }
 
 export async function updateJobStatus(
@@ -83,34 +50,28 @@ export async function updateJobStatus(
   status: JobStatus,
   errorMessage?: string | null,
 ) {
-  const p = getPool();
-  if (!p) throw new Error('DATABASE_URL not set');
-  await ensureSchema();
-  await p.query(
-    `UPDATE product_jobs SET status = $2, error_message = $3, updated_at = NOW() WHERE id = $1`,
-    [id, status, errorMessage ?? null],
-  );
+  const prisma = getPrisma();
+  if (!prisma) throw new Error('DATABASE_URL not set');
+  await prisma.productJob.update({
+    where: { id },
+    data: { status, error_message: errorMessage ?? null },
+  });
 }
 
 export async function getJob(id: string): Promise<ProductJob | null> {
-  const p = getPool();
-  if (!p) return null;
-  await ensureSchema();
-  const r = await p.query(
-    `SELECT id, product_url, status, error_message, sheet_baseline_fp, created_at, updated_at FROM product_jobs WHERE id = $1`,
-    [id],
-  );
-  return (r.rows[0] as ProductJob) || null;
+  const prisma = getPrisma();
+  if (!prisma) return null;
+  const row = await prisma.productJob.findUnique({ where: { id } });
+  return row ? mapJob(row) : null;
 }
 
 export async function updateJobSheetBaseline(id: string, fingerprint: string) {
-  const p = getPool();
-  if (!p) throw new Error('DATABASE_URL not set');
-  await ensureSchema();
-  await p.query(
-    `UPDATE product_jobs SET sheet_baseline_fp = $2, updated_at = NOW() WHERE id = $1`,
-    [id, fingerprint],
-  );
+  const prisma = getPrisma();
+  if (!prisma) throw new Error('DATABASE_URL not set');
+  await prisma.productJob.update({
+    where: { id },
+    data: { sheet_baseline_fp: fingerprint },
+  });
 }
 
 export async function insertRunSnapshot(
@@ -118,37 +79,34 @@ export async function insertRunSnapshot(
   productUrl: string,
   product: ProductRecord,
 ) {
-  const p = getPool();
-  if (!p) return;
-  await ensureSchema();
-  const snapId = crypto.randomUUID();
-  await p.query(
-    `INSERT INTO run_sheet_snapshots (id, job_id, product_url, payload_json)
-     VALUES ($1, $2, $3, $4::jsonb)`,
-    [snapId, jobId, productUrl, JSON.stringify(product)],
-  );
+  const prisma = getPrisma();
+  if (!prisma) return;
+  await prisma.runSheetSnapshot.create({
+    data: {
+      id: crypto.randomUUID(),
+      job_id: jobId,
+      product_url: productUrl,
+      payload_json: product as object,
+    },
+  });
+}
+
+function payloadToProduct(raw: unknown): ProductRecord | null {
+  if (!raw || typeof raw !== 'object') return null;
+  return raw as ProductRecord;
 }
 
 export async function getRunSnapshotByJobId(
   jobId: string,
 ): Promise<ProductRecord | null> {
-  const p = getPool();
-  if (!p) return null;
-  await ensureSchema();
-  const r = await p.query(
-    `SELECT payload_json FROM run_sheet_snapshots WHERE job_id = $1 ORDER BY created_at DESC LIMIT 1`,
-    [jobId],
-  );
-  const row = r.rows[0] as { payload_json: ProductRecord | string } | undefined;
+  const prisma = getPrisma();
+  if (!prisma) return null;
+  const row = await prisma.runSheetSnapshot.findFirst({
+    where: { job_id: jobId },
+    orderBy: { created_at: 'desc' },
+  });
   if (!row) return null;
-  if (typeof row.payload_json === 'string') {
-    try {
-      return JSON.parse(row.payload_json) as ProductRecord;
-    } catch {
-      return null;
-    }
-  }
-  return row.payload_json as ProductRecord;
+  return payloadToProduct(row.payload_json);
 }
 
 export type SnapshotListRow = {
@@ -161,62 +119,59 @@ export type SnapshotListRow = {
   error_message: string | null;
 };
 
+function mapSnapshotListRow(
+  s: {
+    id: string;
+    job_id: string;
+    product_url: string;
+    created_at: Date;
+    payload_json: unknown;
+    job: { status: string; error_message: string | null } | null;
+  },
+): SnapshotListRow {
+  return {
+    id: s.id,
+    job_id: s.job_id,
+    product_url: s.product_url,
+    created_at: s.created_at.toISOString(),
+    payload_json: s.payload_json as ProductRecord,
+    job_status: (s.job?.status as JobStatus) ?? null,
+    error_message: s.job?.error_message ?? null,
+  };
+}
+
 export async function getRunSnapshotById(snapshotId: string): Promise<SnapshotListRow | null> {
-  const p = getPool();
-  if (!p) return null;
-  await ensureSchema();
-  const r = await p.query(
-    `SELECT s.id, s.job_id, s.product_url, s.created_at, s.payload_json,
-            j.status AS job_status, j.error_message
-     FROM run_sheet_snapshots s
-     LEFT JOIN product_jobs j ON j.id = s.job_id
-     WHERE s.id = $1`,
-    [snapshotId],
-  );
-  return (r.rows[0] as SnapshotListRow) || null;
+  const prisma = getPrisma();
+  if (!prisma) return null;
+  const row = await prisma.runSheetSnapshot.findUnique({
+    where: { id: snapshotId },
+    include: { job: { select: { status: true, error_message: true } } },
+  });
+  return row ? mapSnapshotListRow(row) : null;
 }
 
 export async function listRunSnapshots(limit = 50, productUrl?: string): Promise<SnapshotListRow[]> {
-  const p = getPool();
-  if (!p) return [];
-  await ensureSchema();
+  const prisma = getPrisma();
+  if (!prisma) return [];
   const cap = Math.min(Math.max(limit, 1), 200);
-  if (productUrl?.trim()) {
-    const r = await p.query(
-      `SELECT s.id, s.job_id, s.product_url, s.created_at, s.payload_json,
-              j.status AS job_status, j.error_message
-       FROM run_sheet_snapshots s
-       LEFT JOIN product_jobs j ON j.id = s.job_id
-       WHERE s.product_url ILIKE $2
-       ORDER BY s.created_at DESC
-       LIMIT $1`,
-      [cap, `%${productUrl.trim()}%`],
-    );
-    return r.rows as SnapshotListRow[];
-  }
-  const r = await p.query(
-    `SELECT s.id, s.job_id, s.product_url, s.created_at, s.payload_json,
-            j.status AS job_status, j.error_message
-     FROM run_sheet_snapshots s
-     LEFT JOIN product_jobs j ON j.id = s.job_id
-     ORDER BY s.created_at DESC
-     LIMIT $1`,
-    [cap],
-  );
-  return r.rows as SnapshotListRow[];
+  const rows = await prisma.runSheetSnapshot.findMany({
+    take: cap,
+    orderBy: { created_at: 'desc' },
+    where: productUrl?.trim()
+      ? { product_url: { contains: productUrl.trim(), mode: 'insensitive' } }
+      : undefined,
+    include: { job: { select: { status: true, error_message: true } } },
+  });
+  return rows.map(mapSnapshotListRow);
 }
 
 export async function countJobsByStatus(): Promise<{ total: number; complete: number; failed: number }> {
-  const p = getPool();
-  if (!p) return { total: 0, complete: 0, failed: 0 };
-  await ensureSchema();
-  const r = await p.query(`
-    SELECT
-      COUNT(*)::int AS total,
-      COUNT(*) FILTER (WHERE status = 'complete')::int AS complete,
-      COUNT(*) FILTER (WHERE status = 'failed')::int AS failed
-    FROM product_jobs
-  `);
-  const row = r.rows[0] as { total: number; complete: number; failed: number };
-  return row;
+  const prisma = getPrisma();
+  if (!prisma) return { total: 0, complete: 0, failed: 0 };
+  const [total, complete, failed] = await Promise.all([
+    prisma.productJob.count(),
+    prisma.productJob.count({ where: { status: 'complete' } }),
+    prisma.productJob.count({ where: { status: 'failed' } }),
+  ]);
+  return { total, complete, failed };
 }
