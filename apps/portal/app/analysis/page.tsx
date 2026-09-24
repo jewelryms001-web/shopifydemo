@@ -10,7 +10,7 @@ export default function AnalysisPage() {
   return (
     <DevPageShell
       title="Run analytics"
-      description="Dev-only — aggregates from saved snapshots. Not shown in main navigation."
+      description="Dev-only — project objectives O1–O6, funnel, and snapshot aggregates."
     >
       <AnalysisTab />
     </DevPageShell>

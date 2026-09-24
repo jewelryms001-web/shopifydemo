@@ -1,6 +1,6 @@
 'use client';
 
-import { BarChart3, RefreshCw } from 'lucide-react';
+import { BarChart3, RefreshCw, Target } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { RunAnalytics } from '@/lib/run-history';
 import { emptyAnalytics } from '@/lib/run-history';
@@ -8,13 +8,14 @@ import styles from './portal.module.css';
 
 export function AnalysisTab() {
   const [analytics, setAnalytics] = useState<RunAnalytics>(emptyAnalytics());
+  const [sampleSize, setSampleSize] = useState(0);
   const [loading, setLoading] = useState(true);
   const [configured, setConfigured] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
-    const res = await fetch('/api/runs/analytics?limit=300');
+    const res = await fetch('/api/runs/analytics?limit=500');
     const data = await res.json();
     if (!res.ok) {
       setMessage(data.error || 'Failed to load analytics');
@@ -24,6 +25,7 @@ export function AnalysisTab() {
     setConfigured(data.configured !== false);
     setMessage(data.message || null);
     setAnalytics(data.analytics || emptyAnalytics());
+    setSampleSize(data.sampleSize ?? 0);
     setLoading(false);
   }, []);
 
@@ -33,14 +35,16 @@ export function AnalysisTab() {
 
   const maxVendor = Math.max(1, ...analytics.byVendor.map((v) => v.count));
   const maxPrompt = Math.max(1, ...analytics.byPrompt.map((p) => p.count));
+  const maxCategory = Math.max(1, ...analytics.byCategory.map((c) => c.count));
   const maxDay = Math.max(1, ...analytics.byDay.map((d) => d.count));
+  const maxFunnel = Math.max(1, ...analytics.pipelineFunnel.map((f) => f.count));
 
   return (
     <div className={styles.analysisLayout}>
       <div className={styles.historyToolbar}>
         <p className={styles.analysisIntro}>
           <BarChart3 size={16} aria-hidden />
-          Aggregates from saved run snapshots (last 300). Not live sheet data.
+          Pipeline analytics from Postgres snapshots (sample: {sampleSize || analytics.totalSnapshots}).
         </p>
         <button type="button" className={styles.textToolBtn} onClick={load} disabled={loading}>
           <RefreshCw size={14} className={loading ? styles.spinIcon : ''} aria-hidden />
@@ -55,19 +59,70 @@ export function AnalysisTab() {
       )}
 
       {configured && analytics.totalSnapshots === 0 && !loading && (
-        <p className={styles.modeBannerMuted}>
-          No data yet — complete or QA-fail at least one Run on the Product tab after deploy.
-        </p>
+        <p className={styles.modeBannerMuted}>No data yet — finish at least one Run on the Product tab.</p>
+      )}
+
+      {analytics.objectives.length > 0 && (
+        <section className={styles.analysisSection}>
+          <h2 className={styles.analysisHeading}>
+            <Target size={16} aria-hidden />
+            Project objectives (roadmap O1–O6)
+          </h2>
+          <div className={styles.objectiveGrid}>
+            {analytics.objectives.map((o) => (
+              <article key={o.id} className={styles.objectiveCard}>
+                <span className={styles.objectiveId}>{o.id}</span>
+                <p className={styles.objectiveLabel}>{o.label}</p>
+                <p className={styles.objectiveValue}>{o.value}</p>
+                <p className={styles.objectiveDetail}>{o.detail}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {analytics.pipelineFunnel.length > 0 && (
+        <section className={styles.analysisSection}>
+          <h2 className={styles.analysisHeading}>Pipeline funnel (snapshot stages)</h2>
+          <ul className={styles.barList}>
+            {analytics.pipelineFunnel.map((f) => (
+              <li key={f.stage}>
+                <span className={styles.barLabel}>{f.stage}</span>
+                <span className={styles.barTrack}>
+                  <span
+                    className={styles.barFill}
+                    style={{ width: `${(f.count / maxFunnel) * 100}%` }}
+                  />
+                </span>
+                <span className={styles.barCount}>
+                  {f.count} ({f.pct}%)
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <div className={styles.statGrid}>
         <div className={styles.statCard}>
-          <span className={styles.statValue}>{analytics.totalSnapshots}</span>
-          <span className={styles.statLabel}>Snapshots</span>
+          <span className={styles.statValue}>{analytics.uniqueProductUrls}</span>
+          <span className={styles.statLabel}>Unique URLs</span>
         </div>
         <div className={styles.statCard}>
-          <span className={styles.statValue}>{analytics.totalJobs}</span>
-          <span className={styles.statLabel}>Portal jobs</span>
+          <span className={styles.statValue}>{analytics.rerunUrlCount}</span>
+          <span className={styles.statLabel}>URLs re-run 2+</span>
+        </div>
+        <div className={styles.statCard}>
+          <span className={styles.statValue}>{analytics.sheetContractPct}%</span>
+          <span className={styles.statLabel}>Sheet contract</span>
+        </div>
+        <div className={styles.statCard}>
+          <span className={styles.statValue}>{analytics.shopifyPublishPct}%</span>
+          <span className={styles.statLabel}>Shopify URL rate</span>
+        </div>
+        <div className={styles.statCard}>
+          <span className={styles.statValue}>{analytics.qaScore90PlusCount}</span>
+          <span className={styles.statLabel}>Score ≥ 90</span>
         </div>
         <div className={styles.statCard}>
           <span className={styles.statValue}>{analytics.jobsComplete}</span>
@@ -76,18 +131,6 @@ export function AnalysisTab() {
         <div className={styles.statCard}>
           <span className={styles.statValue}>{analytics.jobsFailed}</span>
           <span className={styles.statLabel}>Jobs QA fail</span>
-        </div>
-        <div className={styles.statCard}>
-          <span className={styles.statValue}>{analytics.qaPassCount}</span>
-          <span className={styles.statLabel}>QA PASS rows</span>
-        </div>
-        <div className={styles.statCard}>
-          <span className={styles.statValue}>{analytics.qaFailCount}</span>
-          <span className={styles.statLabel}>QA FAIL rows</span>
-        </div>
-        <div className={styles.statCard}>
-          <span className={styles.statValue}>{analytics.shopifyUrlCount}</span>
-          <span className={styles.statLabel}>With Shopify URL</span>
         </div>
         <div className={styles.statCard}>
           <span className={styles.statValue}>
@@ -102,6 +145,26 @@ export function AnalysisTab() {
           <span className={styles.statLabel}>Avg overlap</span>
         </div>
       </div>
+
+      {analytics.byCategory.length > 0 && (
+        <section className={styles.analysisSection}>
+          <h2 className={styles.analysisHeading}>By product category</h2>
+          <ul className={styles.barList}>
+            {analytics.byCategory.map((c) => (
+              <li key={c.category}>
+                <span className={styles.barLabel}>{c.category}</span>
+                <span className={styles.barTrack}>
+                  <span
+                    className={styles.barFillAccent}
+                    style={{ width: `${(c.count / maxCategory) * 100}%` }}
+                  />
+                </span>
+                <span className={styles.barCount}>{c.count}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {analytics.byVendor.length > 0 && (
         <section className={styles.analysisSection}>
@@ -140,6 +203,19 @@ export function AnalysisTab() {
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {analytics.byScrapeStatus.length > 0 && (
+        <section className={styles.analysisSection}>
+          <h2 className={styles.analysisHeading}>Scrape status</h2>
+          <div className={styles.chipRow}>
+            {analytics.byScrapeStatus.map((s) => (
+              <span key={s.scrapeStatus} className={styles.analysisChip}>
+                {s.scrapeStatus} · {s.count}
+              </span>
+            ))}
+          </div>
         </section>
       )}
 

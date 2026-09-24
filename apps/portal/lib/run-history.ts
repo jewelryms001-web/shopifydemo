@@ -62,6 +62,19 @@ export function summarizeRunHistoryRow(
   };
 }
 
+export type ProjectObjectiveMetric = {
+  id: string;
+  label: string;
+  value: string;
+  detail: string;
+};
+
+export type PipelineFunnelStep = {
+  stage: string;
+  count: number;
+  pct: number;
+};
+
 export type RunAnalytics = {
   totalSnapshots: number;
   totalJobs: number;
@@ -69,11 +82,21 @@ export type RunAnalytics = {
   jobsFailed: number;
   qaPassCount: number;
   qaFailCount: number;
+  qaScore90PlusCount: number;
   shopifyUrlCount: number;
+  uniqueProductUrls: number;
+  rerunUrlCount: number;
   avgAiScore: number | null;
   avgOverlapPercent: number | null;
+  sheetContractCount: number;
+  sheetContractPct: number;
+  shopifyPublishPct: number;
+  objectives: ProjectObjectiveMetric[];
+  pipelineFunnel: PipelineFunnelStep[];
   byVendor: { vendor: string; count: number }[];
   byPrompt: { promptId: string; count: number }[];
+  byCategory: { category: string; count: number }[];
+  byScrapeStatus: { scrapeStatus: string; count: number }[];
   byQaStatus: { qaStatus: string; count: number }[];
   byDay: { day: string; count: number }[];
 };
@@ -86,11 +109,21 @@ export function emptyAnalytics(): RunAnalytics {
     jobsFailed: 0,
     qaPassCount: 0,
     qaFailCount: 0,
+    qaScore90PlusCount: 0,
     shopifyUrlCount: 0,
+    uniqueProductUrls: 0,
+    rerunUrlCount: 0,
     avgAiScore: null,
     avgOverlapPercent: null,
+    sheetContractCount: 0,
+    sheetContractPct: 0,
+    shopifyPublishPct: 0,
+    objectives: [],
+    pipelineFunnel: [],
     byVendor: [],
     byPrompt: [],
+    byCategory: [],
+    byScrapeStatus: [],
     byQaStatus: [],
     byDay: [],
   };
