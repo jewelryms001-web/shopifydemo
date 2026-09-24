@@ -18,7 +18,18 @@ const headers = item.headers || {};
 const secret = String(
   headers['x-portal-secret'] || headers['X-Portal-Secret'] || body.portal_secret || '',
 ).trim();
-const expected = String($env.PORTAL_WEBHOOK_SECRET || '').trim();
+
+// n8n Cloud / n8n 2.x: $env is blocked in Code nodes ("access to env vars denied").
+// Use n8n Settings → Variables → PORTAL_WEBHOOK_SECRET, or paste secret in PORTAL_SECRET_INLINE.
+const PORTAL_SECRET_INLINE = '';
+let expected = PORTAL_SECRET_INLINE.trim();
+if (!expected) {
+  try {
+    expected = String($vars.PORTAL_WEBHOOK_SECRET || '').trim();
+  } catch {
+    expected = '';
+  }
+}
 if (expected && secret !== expected) {
   throw new Error('Invalid X-Portal-Secret');
 }
@@ -102,7 +113,7 @@ def main() -> None:
 
     sticky = {
         "parameters": {
-            "content": "## Portal (Vercel)\n\n**POST** `/webhook/portal-product` with JSON:\n`{ \"job_id\": \"…\", \"product_url\": \"https://…\" }`\n\nOptional header: `X-Portal-Secret` (set n8n env `PORTAL_WEBHOOK_SECRET` to match Vercel `N8N_WEBHOOK_SECRET`).\n\nFlow: Webhook → intake → read sheet → **pick row by URL** → same pipeline as sheet trigger.\n\nProduction URL → Vercel `N8N_WEBHOOK_URL`."
+            "content": "## Portal (Vercel)\n\n**POST** `/webhook/portal-product` with JSON:\n`{ \"job_id\": \"…\", \"product_url\": \"https://…\" }`\n\nOptional header: `X-Portal-Secret` (n8n **Variables** `PORTAL_WEBHOOK_SECRET` — do not use `$env` in Code nodes on n8n Cloud).\n\nFlow: Webhook → intake → read sheet → **pick row by URL** → same pipeline as sheet trigger.\n\nProduction URL → Vercel `N8N_WEBHOOK_URL`."
         },
         "type": "n8n-nodes-base.stickyNote",
         "typeVersion": 1,

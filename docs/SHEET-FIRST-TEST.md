@@ -91,3 +91,17 @@ The portal **does not** watch n8n — it **polls the Google Sheet** every 3s unt
 | Green n8n run in 1–2s, no scrape on sheet | Validate skipped the row (**QA PASS≥90** or **Shopify URL** still set). Portal now sets **Batch run = RETRY** and clears outputs on each Run — redeploy Render and merge latest `main` |
 
 Check **Master_Sheetv1** row for your URL while n8n runs: **Title**, **Scrape Status**, **Shopify Product URL** should fill in order.
+
+---
+
+## n8n: `Portal webhook intake` — access to env vars denied
+
+**Cause:** n8n Cloud / n8n 2.x blocks `$env` inside **Code** nodes.
+
+**Fix (pick one):**
+
+1. Re-import latest [`PortalShopiProAddV5.10.7.json`](../PortalShopiProAddV5.10.7.json) (uses `$vars`, not `$env`), **Publish**.
+2. n8n **Settings → Variables** → `PORTAL_WEBHOOK_SECRET` = same as Render `N8N_WEBHOOK_SECRET`.
+3. Or edit **Portal webhook intake** in n8n: replace `$env.PORTAL_WEBHOOK_SECRET` with `$vars.PORTAL_WEBHOOK_SECRET`, or paste the secret into `PORTAL_SECRET_INLINE` in the node code.
+
+Until this is fixed, **every portal Run fails at intake** — sheet stays on “waiting for scrape”.

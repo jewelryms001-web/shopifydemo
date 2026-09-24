@@ -37,8 +37,12 @@ Use the **same spreadsheet ID** as in `ShopifyProductAdd.V2.json` unless you use
 
 1. In n8n: **Import from file** → `PortalShopiProAddV5.10.7.json`.
 2. Open node **Portal Webhook** → copy **Production URL** (path `portal-product`) → Vercel `N8N_WEBHOOK_URL`.
-3. Optional: n8n **Settings → Variables** → `PORTAL_WEBHOOK_SECRET` = same value as Vercel `N8N_WEBHOOK_SECRET` (checks header `X-Portal-Secret`).
-4. Activate workflow. Re-attach credentials if prompted (`Google Sheets account`, `Shopify account`, etc.).
+3. Optional shared secret (recommended):
+   - Render / Vercel: `N8N_WEBHOOK_SECRET`
+   - n8n: **Settings → Variables** → `PORTAL_WEBHOOK_SECRET` (same UUID)
+   - **Do not** use `$env.PORTAL_WEBHOOK_SECRET` in Code nodes on **n8n Cloud** — you get `access to env vars denied` (n8n 2.x). The portal workflow uses **`$vars.PORTAL_WEBHOOK_SECRET`** instead.
+   - Cloud workaround: open **Portal webhook intake** → set `PORTAL_SECRET_INLINE = 'your-uuid'` at the top of the code (only if Variables are unavailable).
+4. **Publish** workflow. Re-attach credentials if prompted (`Google Sheets account`, `Shopify account`, etc.).
 
 Built-in path: **Portal Webhook** → **Portal webhook intake** → **Read Master sheet rows** → **Batch route rows** (picks row by URL) → rest of V2 pipeline.
 

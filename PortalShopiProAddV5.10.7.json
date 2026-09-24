@@ -1871,7 +1871,7 @@
         -1800,
         -480
       ],
-      "id": "16498c10-82bb-4068-a574-c1bf5f61c736",
+      "id": "d797692e-2fb1-4c5d-94c2-821f1b9cb014",
       "name": "Portal Webhook Setup"
     },
     {
@@ -1887,13 +1887,13 @@
         -1800,
         -320
       ],
-      "id": "8c5b2450-570e-4fee-8a5f-b0abb1140db7",
+      "id": "3dc96960-ab9b-40b4-8709-0fa09a3645c9",
       "name": "Portal Webhook",
       "webhookId": "portal-product-shopify-add-v5107"
     },
     {
       "parameters": {
-        "jsCode": "const item = $input.first().json;\nconst body = item.body && typeof item.body === 'object' ? item.body : item;\nconst headers = item.headers || {};\n\nconst secret = String(\n  headers['x-portal-secret'] || headers['X-Portal-Secret'] || body.portal_secret || '',\n).trim();\nconst expected = String($env.PORTAL_WEBHOOK_SECRET || '').trim();\nif (expected && secret !== expected) {\n  throw new Error('Invalid X-Portal-Secret');\n}\n\nconst productUrl = String(body.product_url || body.productUrl || '').trim();\nconst jobId = String(body.job_id || body.jobId || '').trim();\nif (!productUrl.startsWith('http')) {\n  throw new Error('Webhook body must include product_url (https://...)');\n}\n\nreturn [{\n  json: {\n    product_url: productUrl,\n    job_id: jobId,\n    source: 'portal',\n    _portal_trigger: true,\n  },\n}];"
+        "jsCode": "const item = $input.first().json;\nconst body = item.body && typeof item.body === 'object' ? item.body : item;\nconst headers = item.headers || {};\n\nconst secret = String(\n  headers['x-portal-secret'] || headers['X-Portal-Secret'] || body.portal_secret || '',\n).trim();\n\n// n8n Cloud / n8n 2.x: $env is blocked in Code nodes (\"access to env vars denied\").\n// Use n8n Settings → Variables → PORTAL_WEBHOOK_SECRET, or paste secret in PORTAL_SECRET_INLINE.\nconst PORTAL_SECRET_INLINE = '';\nlet expected = PORTAL_SECRET_INLINE.trim();\nif (!expected) {\n  try {\n    expected = String($vars.PORTAL_WEBHOOK_SECRET || '').trim();\n  } catch {\n    expected = '';\n  }\n}\nif (expected && secret !== expected) {\n  throw new Error('Invalid X-Portal-Secret');\n}\n\nconst productUrl = String(body.product_url || body.productUrl || '').trim();\nconst jobId = String(body.job_id || body.jobId || '').trim();\nif (!productUrl.startsWith('http')) {\n  throw new Error('Webhook body must include product_url (https://...)');\n}\n\nreturn [{\n  json: {\n    product_url: productUrl,\n    job_id: jobId,\n    source: 'portal',\n    _portal_trigger: true,\n  },\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1901,7 +1901,7 @@
         -1620,
         -320
       ],
-      "id": "ff32796a-2685-4a1a-a6d8-27359f42aca1",
+      "id": "e6cc56c5-c680-470c-a91a-4d5233283624",
       "name": "Portal webhook intake"
     }
   ],
