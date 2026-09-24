@@ -119,3 +119,5 @@ Until this is fixed, **every portal Run fails at intake** — sheet stays on “
 | **Refresh preview** | Reloads Shopify preview images; refreshes from sheet if preview is empty |
 
 Closing the tab while **Processing…** shows a browser warning. Finished runs are also stored in Postgres **`run_sheet_snapshots`** (one row per completed job on Render).
+
+**QA FAIL / FAIL_COPY:** n8n stops without Shopify URL. Portal treats that as a **finished Run** (stops Processing, shows sheet fields + QA message). Without this, the button would spin until timeout because only QA **PASS** or Shopify URL counted as “done.”

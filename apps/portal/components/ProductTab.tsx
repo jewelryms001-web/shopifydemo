@@ -39,6 +39,7 @@ function applySheetProgress(hint: SheetPreview | null | undefined, queueStarted:
   const scrape = String(hint?.scrapeStatus || '').trim();
   const title = String(hint?.title || '').trim();
   const qa = String(hint?.qaStatus || '').trim();
+  const qaUpper = qa.toUpperCase();
   const hasImage = Boolean(
     String(hint?.productImageUrl || '').trim() ||
       String(hint?.generatedImageUrl || '').trim(),
@@ -48,7 +49,7 @@ function applySheetProgress(hint: SheetPreview | null | undefined, queueStarted:
   if (scrape) done.add('scrape');
   if (hasImage) done.add('vision');
   if (title) done.add('copy');
-  if (qa) done.add('qa');
+  if (qa && (qaUpper === 'PASS' || qaUpper.startsWith('FAIL'))) done.add('qa');
   if (shopify.startsWith('http')) done.add('shopify');
 
   let active = 0;
@@ -219,7 +220,9 @@ export function ProductTab() {
       setDoneSteps(progress.done);
       setActiveStep(progress.active);
 
-      if (data.staleCompleteHint && !data.completeForJob) {
+      if (data.qaFailedForJob || data.sheetOutcome === 'qa_failed') {
+        setStatusHint('QA failed on sheet — finishing Run…');
+      } else if (data.staleCompleteHint && !data.completeForJob) {
         setStatusHint(String(data.staleCompleteHint));
       } else if (data.waitingHint && !hint?.scrapeStatus && !hint?.title) {
         setStatusHint(
@@ -273,6 +276,22 @@ export function ProductTab() {
         }
         if (data.status === 'failed') {
           clearActiveJob();
+          const failProduct = data.product as ProductRecord | undefined;
+          if (failProduct) {
+            setProduct(failProduct);
+            setDoneSteps(
+              new Set(PIPELINE_STEPS.filter((s) => s.id !== 'shopify').map((s) => s.id)),
+            );
+            setActiveStep(-1);
+            writeRunSnapshot({
+              jobId,
+              url,
+              product: failProduct,
+              savedAt: new Date().toISOString(),
+            });
+            setHasSavedRun(true);
+            throw new Error(data.error || 'QA failed — see sheet fields below');
+          }
           throw new Error(data.error || 'Workflow failed');
         }
         applyPollPayload(data, n8nExecutionsUrl, attempt);
