@@ -91,6 +91,13 @@ export function mapSheetRowToProduct(
     generatedImageUrl: g('Generated Image URL'),
     shopifyImageUrl: g('Shopify Image URL'),
     shopifyProductUrl: g('Shopify Product URL'),
+    taxonomyCategoryGid: (() => {
+      const shopifyCat = g('Shopify Category');
+      if (shopifyCat.startsWith('gid://shopify/TaxonomyCategory/')) return shopifyCat;
+      const qa = g('QA Issues');
+      const m = qa.match(/gid:\/\/shopify\/TaxonomyCategory\/[^\s'",]+/);
+      return m ? m[0] : '';
+    })(),
   };
 }
 
