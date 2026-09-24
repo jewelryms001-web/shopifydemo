@@ -87,6 +87,7 @@ The portal **does not** watch n8n — it **polls the Google Sheet** every 3s unt
 |---------|----------------|
 | Status: **No sheet row found for this URL** | Render `GOOGLE_SHEETS_ID` / `GOOGLE_SHEETS_RANGE` ≠ n8n tab, or service account cannot read the sheet |
 | **Queue** done, **Scrape** spinning, no preview | Row found (lookup columns) but n8n has not written **Scrape Status** / **Title** yet — or writes a **different row** |
-| Many executions per Run | **Google Sheets trigger** on Product URL **and** portal webhook both fire — expect ~2× runs; avoid clicking Run repeatedly |
+| Many executions per Run | **Google Sheets trigger** on Product URL **and** portal webhook both fire — expect ~2× runs; **deactivate** the Sheets trigger if you only use the portal |
+| Green n8n run in 1–2s, no scrape on sheet | Validate skipped the row (**QA PASS≥90** or **Shopify URL** still set). Portal now sets **Batch run = RETRY** and clears outputs on each Run — redeploy Render and merge latest `main` |
 
 Check **Master_Sheetv1** row for your URL while n8n runs: **Title**, **Scrape Status**, **Shopify Product URL** should fill in order.

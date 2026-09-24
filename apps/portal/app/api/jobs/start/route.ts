@@ -2,7 +2,10 @@ import { NextResponse } from 'next/server';
 import { prepareSheetRowForProductUrl } from '@/lib/google-sheets';
 import { createJob, updateJobStatus } from '@/lib/jobs-pg';
 import { getIntegrationMode } from '@/lib/integration';
-import { triggerN8nProductUrl } from '@/lib/n8n-webhook';
+import {
+  n8nExecutionsDashboardUrl,
+  triggerN8nProductUrl,
+} from '@/lib/n8n-webhook';
 import { processProductFromUrl } from '@/lib/process-product';
 import { insertProduct } from '@/lib/db';
 
@@ -31,13 +34,16 @@ export async function POST(req: Request) {
   try {
     const job = await createJob(url);
     await prepareSheetRowForProductUrl(url);
-    await triggerN8nProductUrl(url, job.id);
+    const { sentAt: webhookSentAt } = await triggerN8nProductUrl(url, job.id);
     await updateJobStatus(job.id, 'running');
     return NextResponse.json({
       mode: 'n8n',
       jobId: job.id,
       status: 'running',
       productUrl: url,
+      webhookSentAt,
+      n8nExecutionsUrl: n8nExecutionsDashboardUrl(),
+      note: 'Portal cannot stream n8n live — open Executions in n8n. If Google Sheets trigger is active, each Run may start ~2 executions.',
     });
   } catch (e) {
     const message = e instanceof Error ? e.message : 'Failed to start job';

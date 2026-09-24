@@ -104,6 +104,7 @@ function rowIndexForUrl(
 function buildRowValues(
   headers: string[],
   enrichment: Record<string, string>,
+  portalRerun = false,
 ): string[] {
   const row = headers.map(() => '');
   headers.forEach((h, i) => {
@@ -116,6 +117,11 @@ function buildRowValues(
   const urlIdx = headers.indexOf('Product URL');
   if (urlIdx >= 0 && enrichment['Product URL']) {
     row[urlIdx] = enrichment['Product URL'];
+  }
+  // n8n Validate treats QA PASS≥90 as "done"; RETRY forces a full pipeline re-run from portal.
+  if (portalRerun) {
+    const batchIdx = headers.indexOf('Batch run');
+    if (batchIdx >= 0) row[batchIdx] = 'RETRY';
   }
   return row;
 }
@@ -174,7 +180,7 @@ export async function prepareSheetRowForProductUrl(productUrl: string) {
     throw new Error('Could not find a row slot for Product URL on the sheet');
   }
 
-  const rowValues = buildRowValues(grid.headers, enrichment);
+  const rowValues = buildRowValues(grid.headers, enrichment, true);
   await writeSheetRow(
     grid.tab,
     grid.headers,
