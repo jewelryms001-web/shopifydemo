@@ -70,14 +70,14 @@ def patch_active(code: str) -> str:
 
 def reinject_build_shopify() -> None:
     subprocess.run(
-        [sys.executable, str(ROOT / "scripts" / "sync-build-shopify-node.py")],
+        [sys.executable, str(ROOT / "scripts" / "sync-n8n-js-to-workflows.py")],
         check=True,
     )
     subprocess.run(
-        [sys.executable, str(ROOT / "scripts" / "sync-org-to-workflow.py")],
+        [sys.executable, str(ROOT / "scripts" / "patch-plan-steps-workflow.py")],
         check=True,
     )
-    print("Synced Build Shopify product + Prepare GraphQL enrich nodes")
+    print("Synced workflow Code nodes from repo JS (extractors, build, GraphQL, sheet write-back)")
 
 
 def main() -> None:
@@ -104,7 +104,9 @@ def main() -> None:
             node["parameters"]["jsCode"] = code
             print("Prepare sheet scrape write — internal SKU only")
 
-    WORKFLOW.write_text(json.dumps(data, indent=2) + "\n")
+    raw = WORKFLOW.read_text()
+    ensure_ascii = raw.isascii()
+    WORKFLOW.write_text(json.dumps(data, indent=2, ensure_ascii=ensure_ascii) + "\n")
     reinject_build_shopify()
     print("Done:", WORKFLOW)
 
