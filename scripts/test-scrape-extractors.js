@@ -160,5 +160,37 @@ assert(
   'trimHtmlForParse caps huge HTML',
 );
 
+// ── Bad JSON-LD price vs Shopify variant prices (Fashion Nova–style) ──
+const fnShopify = {
+  product: {
+    title: 'Controlled Desires Long Sleeve Blouse',
+    variants: [
+      { title: 'XS', price: '22.95', sku: '13677SK_Chocolate_XS', option1: 'XS', option2: null, option3: null },
+      { title: 'S', price: '22.95', sku: '13677SK_Chocolate_S', option1: 'S', option2: null, option3: null },
+    ],
+    options: [{ name: 'Size', values: ['XS', 'S'] }],
+    images: [{ src: 'https://cdn.shopify.com/s/files/1/0293/9277/files/x.jpg' }],
+  },
+  currency: 'USD',
+};
+const fnLayer = SCRAPE.normalizeShopifyProduct(
+  fnShopify,
+  'https://www.fashionnova.com/products/controlled-desires-long-sleeve-blouse',
+);
+const fnHtml = `<html><script type="application/ld+json">${JSON.stringify({
+  '@type': 'Product',
+  name: 'Controlled Desires Long Sleeve Blouse',
+  offers: { price: '11195', priceCurrency: 'EUR' },
+})}</script></html>`;
+const fnMerged = SCRAPE.buildStructuredProduct(
+  fnHtml,
+  'https://www.fashionnova.com/products/controlled-desires-long-sleeve-blouse',
+  fnLayer,
+);
+assert(fnMerged.competitor_price === '22.95', `variant price wins (got ${fnMerged.competitor_price})`);
+assert(fnMerged.competitor_currency === 'USD', `USD for .com FN (got ${fnMerged.competitor_currency})`);
+
+assert(SCRAPE.normalizeRetailPriceAmount('2099') === '20.99', 'integer cents → major units');
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed > 0 ? 1 : 0);

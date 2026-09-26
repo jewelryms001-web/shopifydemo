@@ -1,4 +1,5 @@
 import type { ProductRecord } from './product-types';
+import { describeTaxonomyGid } from './taxonomy-suggest';
 import { EMPTY_PRODUCT } from './product-types';
 
 /** Map Google Sheet header row → ProductRecord (same columns as sheet-products.csv). */
@@ -42,7 +43,7 @@ export function mapSheetRowToProduct(
     return Number.isFinite(n) ? n : null;
   };
 
-  return {
+  const out: ProductRecord = {
     ...EMPTY_PRODUCT,
     productUrl: g('Product URL') || productUrl,
     forceBrowser: /^true|yes|1$/i.test(g('Force browser')),
@@ -98,7 +99,15 @@ export function mapSheetRowToProduct(
       const m = qa.match(/gid:\/\/shopify\/TaxonomyCategory\/[^\s'",]+/);
       return m ? m[0] : '';
     })(),
+    taxonomyCategoryName: '',
+    taxonomyCategoryPath: '',
   };
+  const taxMeta = describeTaxonomyGid(out.taxonomyCategoryGid);
+  if (taxMeta) {
+    out.taxonomyCategoryName = taxMeta.name;
+    out.taxonomyCategoryPath = taxMeta.fullName;
+  }
+  return out;
 }
 
 export function normalizeProductUrl(url: string) {
