@@ -4,6 +4,7 @@ import { RefreshCw, Save, Search, Sparkles } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AudienceChoice } from '@/lib/audience-gender';
 import { AudiencePicker } from './AudiencePicker';
+import { LookupPreviewResult } from './LookupPreviewResult';
 import styles from './portal.module.css';
 
 type DatasetSummary = {
@@ -24,6 +25,10 @@ type PreviewResponse = {
     variantPresetId: string;
     promptId: string;
     shopifyCategoryGid: string;
+    shopifyCategoryName: string;
+    shopifyCategoryPath: string;
+    taxonomySource: string;
+    taxonomyIndexScore: number | null;
     detectedFromUrl: string | null;
     audienceSource: string;
     genderAmbiguous: boolean;
@@ -264,27 +269,10 @@ export function LookupsTab() {
         </div>
 
         {preview && (
-          <div className={styles.lookupPreviewResult}>
-            <h3 className={styles.lookupSubheading}>Would write to sheet on Run</h3>
-            <dl className={styles.lookupDl}>
-              {Object.entries(preview.starterPack).map(([k, v]) => (
-                <div key={k} className={styles.lookupDlRow}>
-                  <dt>{k}</dt>
-                  <dd>{v || '—'}</dd>
-                </div>
-              ))}
-            </dl>
+          <>
+            <LookupPreviewResult starterPack={preview.starterPack} matched={preview.matched} />
             <h3 className={styles.lookupSubheading}>Rules that matched</h3>
             <ul className={styles.lookupMatchList}>
-              <li>
-                Audience:{' '}
-                {preview.matched.audienceSource === 'url'
-                  ? `from URL (${preview.matched.detectedFromUrl})`
-                  : preview.matched.audienceSource === 'manual'
-                    ? 'manual pick'
-                    : 'unset'}
-                {preview.matched.genderAmbiguous ? ' — was ambiguous without manual pick' : ''}
-              </li>
               <li>
                 Vendor:{' '}
                 {preview.matched.vendor
@@ -305,11 +293,13 @@ export function LookupsTab() {
                   ? `“${preview.matched.collectionRule.keyword}” → ${preview.matched.collectionRule.collection_handle}`
                   : 'from product type row or hint'}
               </li>
-              <li>Variant preset: {preview.matched.variantPresetId || '—'}</li>
-              <li>Prompt ID: {preview.matched.promptId || 'default'}</li>
-              <li className={styles.lookupMono}>Taxonomy: {preview.matched.shopifyCategoryGid || '—'}</li>
+              {preview.matched.taxonomyIndexScore != null && (
+                <li className={styles.lookupMono}>
+                  Taxonomy index score: {preview.matched.taxonomyIndexScore}
+                </li>
+              )}
             </ul>
-          </div>
+          </>
         )}
       </section>
 

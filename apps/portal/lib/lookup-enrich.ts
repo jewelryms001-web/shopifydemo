@@ -6,6 +6,10 @@ import {
   detectGenderFromUrl,
   type AudienceGender,
 } from './audience-gender';
+import {
+  describeTaxonomyGid,
+  suggestTaxonomyFromIndex,
+} from './taxonomy-suggest';
 import { normalizeProductUrl } from './sheet-to-product';
 
 export { detectGenderFromUrl } from './audience-gender';
@@ -48,6 +52,10 @@ export type EnrichmentMatchTrace = {
   variantPresetId: string;
   promptId: string;
   shopifyCategoryGid: string;
+  shopifyCategoryName: string;
+  shopifyCategoryPath: string;
+  taxonomySource: 'keyword' | 'index' | '';
+  taxonomyIndexScore: number | null;
   disclosurePresetId: string;
 };
 
@@ -260,6 +268,48 @@ function resolveShopifyCategoryGid(
     if (slug) return `${prefix}${slug}`;
   }
   return '';
+}
+
+function resolveShopifyCategoryWithSuggest(
+  typeRow: Record<string, string> | null,
+  productCategory: string,
+  url: string,
+  searchText: string,
+  lookupGender: AudienceGender | null,
+): {
+  gid: string;
+  taxonomyName: string;
+  taxonomyPath: string;
+  taxonomySource: 'keyword' | 'index' | '';
+  indexScore: number | null;
+} {
+  const keywordGid = resolveShopifyCategoryGid(typeRow, productCategory, url);
+  const hay = [url, productCategory, searchText].filter(Boolean).join(' ');
+  const indexHit = suggestTaxonomyFromIndex(hay, lookupGender);
+
+  let gid = keywordGid;
+  let source: 'keyword' | 'index' | '' = keywordGid ? 'keyword' : '';
+
+  if (!gid && indexHit) {
+    gid = indexHit.gid;
+    source = 'index';
+  } else if (gid && indexHit && indexHit.score >= 22) {
+    const kwLeaf = describeTaxonomyGid(gid);
+    const kwName = (kwLeaf?.name || '').toLowerCase();
+    if (kwName && kwName !== indexHit.name.toLowerCase()) {
+      gid = indexHit.gid;
+      source = 'index';
+    }
+  }
+
+  const described = gid ? describeTaxonomyGid(gid) : null;
+  return {
+    gid,
+    taxonomyName: described?.name || indexHit?.name || '',
+    taxonomyPath: described?.fullName || indexHit?.fullName || '',
+    taxonomySource: source,
+    indexScore: indexHit?.score ?? null,
+  };
 }
 
 /** When URL has no /women/ or /men/, use resolved lookup category (e.g. Women > Shirts). */
@@ -659,7 +709,14 @@ export async function computeProductEnrichment(
   const variant = resolveVariantPreset(variantProfile, productCategory, url);
   const promptId = resolvePromptId(productCategory, url, lookupGender);
   const prompts = promptFields(promptId);
-  const shopifyCategoryGid = resolveShopifyCategoryGid(typeRow, productCategory, url);
+  const taxonomy = resolveShopifyCategoryWithSuggest(
+    typeRow,
+    productCategory,
+    url,
+    searchText,
+    lookupGender,
+  );
+  const shopifyCategoryGid = taxonomy.gid;
   const disclosureSearch = [url, productCategory, opts?.title, opts?.description]
     .filter(Boolean)
     .join(' ');
@@ -715,6 +772,10 @@ export async function computeProductEnrichment(
       variantPresetId: variant.variantPresetId,
       promptId,
       shopifyCategoryGid,
+      shopifyCategoryName: taxonomy.taxonomyName,
+      shopifyCategoryPath: taxonomy.taxonomyPath,
+      taxonomySource: taxonomy.taxonomySource,
+      taxonomyIndexScore: taxonomy.indexScore,
       disclosurePresetId: disclosure.presetId,
     },
   };

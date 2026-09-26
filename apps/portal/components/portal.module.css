@@ -1937,6 +1937,30 @@
   color: var(--muted);
 }
 
+.lookupPreviewHighlight {
+  padding: 0.55rem 0.65rem;
+  margin-bottom: 0.65rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.02);
+  font-size: 0.72rem;
+}
+
+.lookupTaxName {
+  display: block;
+  font-weight: 700;
+  color: var(--accent2);
+  margin-bottom: 0.2rem;
+}
+
+.lookupTaxPath {
+  display: block;
+  font-size: 0.65rem;
+  color: var(--muted);
+  margin-bottom: 0.35rem;
+  line-height: 1.35;
+}
+
 .lookupPreviewResult {
   margin-top: 1rem;
   padding-top: 0.75rem;
