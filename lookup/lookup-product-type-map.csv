@@ -4,7 +4,7 @@ midi dress,title,5,women,Women > Dresses > Midi,clothing_alpha,womens-dresses,dr
 maxi dress,title,5,women,Women > Dresses > Maxi,clothing_alpha,womens-dresses,dress,
 jumpsuit,any,10,women,Women > Jumpsuits > Casual,clothing_alpha,womens-dresses,dress,
 blouse,any,10,women,Women > Tops > Blouse,clothing_alpha,womens-tops,shirt,
-shirt,any,12,women,Women > Tops > Shirt,clothing_alpha,womens-tops,shirt,
+shirt,any,12,women,Women > Shirts > Casual,clothing_alpha,womens-shirts,shirt,Use womens-shirts collection when created in Shopify
 tee,any,10,women,Women > Tops > T-Shirt,clothing_alpha,womens-tops,t-shirt,
 jean,any,10,women,Women > Jeans > Straight,clothing_numeric,womens-bottoms,jean,
 pant,any,12,women,Women > Pants > Casual,clothing_alpha,womens-bottoms,pant,

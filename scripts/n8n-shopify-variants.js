@@ -170,7 +170,11 @@ VARIANTS.isSizeToken = function isSizeToken(value) {
 
 VARIANTS.isLengthToken = function isLengthToken(value) {
   const s = VARIANTS.norm(value);
-  return /(inseam|"|''|inch|\bin\b|regular|petite|tall|long|short)/i.test(s) && !VARIANTS.isSizeToken(s);
+  // Word-boundary only — bare "inch" matched inside colour names like "Chinchilla".
+  return (
+    /(inseam|"|''|\b(?:inch|inches|in)\b|regular|petite|tall|\blong\b|\bshort\b)/i.test(s) &&
+    !VARIANTS.isSizeToken(s)
+  );
 };
 
 /** Name Shopify options from scraped values so drafts read Size / Color, not Option 1 / 2. */
@@ -296,7 +300,15 @@ VARIANTS.buildShopifyPayload = function buildShopifyPayload(row, listing) {
       ? VARIANTS.norm(row.processing_sku)
       : '';
   const vendor = row.Vendor || row.validated_vendor || '';
-  const productType = row.validated_category || row['Product category'] || listing.collection || '';
+  const sheetCategory = String(row['Product category'] || row.Type || '').trim();
+  const validated = String(row.validated_category || '').trim();
+  const productType =
+    (sheetCategory.includes('>') ? sheetCategory : '') ||
+    (validated.includes('>') ? validated : '') ||
+    validated ||
+    sheetCategory ||
+    listing.collection ||
+    '';
 
   if (rows.length === 0) {
     return {
