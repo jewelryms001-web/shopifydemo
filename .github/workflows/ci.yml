@@ -27,9 +27,13 @@ jobs:
           node scripts/test-batch-validate.js
           node scripts/test-check-text-overlap.js
           node scripts/test-disclosure-enrich.js
+          npx tsx scripts/test-audience-gender.ts
 
       - name: Validate Shopify taxonomy GID map
         run: python3 scripts/validate-shopify-taxonomy-gids.py
+
+      - name: Validate taxonomy apparel leaves index
+        run: python3 scripts/validate-taxonomy-apparel-leaves.py
 
       - name: Workflow patch scripts (dry sync)
         run: |

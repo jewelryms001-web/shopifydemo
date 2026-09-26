@@ -1,4 +1,5 @@
 import { google } from 'googleapis';
+import type { AudienceGender } from './audience-gender';
 import {
   enrichProductUrl,
   SHEET_COLUMNS_PRESERVE_ON_RETRY,
@@ -244,7 +245,10 @@ async function clearOutputColumnsOnly(grid: SheetGrid, rowIndex: number) {
  * `PORTAL_SHEET_PREP=url-only` — write column A (+ RETRY) only; sheet formulas fill lookups.
  * Default `enrich` — portal writes lookup values (no formulas on that row).
  */
-export async function prepareSheetRowForProductUrl(productUrl: string) {
+export async function prepareSheetRowForProductUrl(
+  productUrl: string,
+  opts?: { audienceGender?: AudienceGender },
+) {
   if (!sheetsConfigured()) {
     throw new Error('Google Sheets env vars not configured on portal');
   }
@@ -272,7 +276,9 @@ export async function prepareSheetRowForProductUrl(productUrl: string) {
     await writeBatchRetryCell(grid, slot.index, grid.values.length);
   } else {
     const existing = await findSheetRowByUrl(productUrl);
-    const enrichment = await enrichProductUrl(productUrl);
+    const enrichment = await enrichProductUrl(productUrl, {
+      audienceGender: opts?.audienceGender,
+    });
     if (existing?.SKU) enrichment.SKU = existing.SKU;
     const prevImage = String(existing?.['Generated Image URL'] ?? '').trim();
     if (isReusableImgbbUrl(prevImage)) {

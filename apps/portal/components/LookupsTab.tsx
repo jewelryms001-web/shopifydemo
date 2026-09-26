@@ -2,6 +2,8 @@
 
 import { RefreshCw, Save, Search, Sparkles } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { AudienceChoice } from '@/lib/audience-gender';
+import { AudiencePicker } from './AudiencePicker';
 import styles from './portal.module.css';
 
 type DatasetSummary = {
@@ -22,6 +24,9 @@ type PreviewResponse = {
     variantPresetId: string;
     promptId: string;
     shopifyCategoryGid: string;
+    detectedFromUrl: string | null;
+    audienceSource: string;
+    genderAmbiguous: boolean;
   };
   starterPack: Record<string, string>;
 };
@@ -60,6 +65,7 @@ export function LookupsTab() {
   const [previewDesc, setPreviewDesc] = useState('');
   const [preview, setPreview] = useState<PreviewResponse | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewAudience, setPreviewAudience] = useState<AudienceChoice>('auto');
 
   const loadMeta = useCallback(async () => {
     setMetaLoading(true);
@@ -126,6 +132,7 @@ export function LookupsTab() {
         url: previewUrl,
         title: previewTitle,
         description: previewDesc,
+        audienceChoice: previewAudience,
       }),
     });
     const data = await res.json();
@@ -239,6 +246,12 @@ export function LookupsTab() {
             value={previewDesc}
             onChange={(e) => setPreviewDesc(e.target.value)}
           />
+          <AudiencePicker
+            url={previewUrl}
+            choice={previewAudience}
+            onChange={setPreviewAudience}
+            disabled={previewLoading}
+          />
           <button
             type="button"
             className={styles.lookupPrimaryBtn}
@@ -263,6 +276,15 @@ export function LookupsTab() {
             </dl>
             <h3 className={styles.lookupSubheading}>Rules that matched</h3>
             <ul className={styles.lookupMatchList}>
+              <li>
+                Audience:{' '}
+                {preview.matched.audienceSource === 'url'
+                  ? `from URL (${preview.matched.detectedFromUrl})`
+                  : preview.matched.audienceSource === 'manual'
+                    ? 'manual pick'
+                    : 'unset'}
+                {preview.matched.genderAmbiguous ? ' — was ambiguous without manual pick' : ''}
+              </li>
               <li>
                 Vendor:{' '}
                 {preview.matched.vendor

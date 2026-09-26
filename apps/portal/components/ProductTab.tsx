@@ -13,6 +13,8 @@ import {
   writeActiveJob,
   writeRunSnapshot,
 } from '@/lib/portal-session';
+import type { AudienceChoice } from '@/lib/audience-gender';
+import { AudiencePicker, audienceGenderForApi } from './AudiencePicker';
 import { ShopifyPreviewCard } from './ShopifyPreviewCard';
 import styles from './portal.module.css';
 
@@ -173,6 +175,7 @@ export function ProductTab() {
   const [sheetRefreshing, setSheetRefreshing] = useState(false);
   const [qaUser, setQaUser] = useState<{ displayName: string } | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
+  const [audienceChoice, setAudienceChoice] = useState<AudienceChoice>('auto');
   const runningRef = useRef(false);
 
   useEffect(() => {
@@ -446,6 +449,11 @@ export function ProductTab() {
       setError('Sign in as a QA tester before running (Register or Sign in top-right).');
       return;
     }
+    const audience = audienceGenderForApi(target, audienceChoice);
+    if (!audience.ok) {
+      setError(audience.error);
+      return;
+    }
     if (
       product &&
       !window.confirm(
@@ -466,7 +474,7 @@ export function ProductTab() {
       const res = await fetch('/api/jobs/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: target }),
+        body: JSON.stringify({ url: target, audienceGender: audience.audienceGender }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -556,6 +564,14 @@ export function ProductTab() {
               <X size={16} aria-hidden />
             </button>
           </div>
+          {mode === 'n8n' && (
+            <AudiencePicker
+              url={url}
+              choice={audienceChoice}
+              onChange={setAudienceChoice}
+              disabled={running}
+            />
+          )}
           <div className={styles.demoTop}>
             <button type="button" className={styles.runBtn} onClick={runPipeline} disabled={running}>
               {running ? (
