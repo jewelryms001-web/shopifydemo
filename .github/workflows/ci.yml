@@ -16,6 +16,10 @@ jobs:
         with:
           node-version: "20"
 
+      - name: Install portal deps (Prisma + lookup TS tests)
+        working-directory: apps/portal
+        run: npm ci
+
       - name: Validate workflow JSON
         run: python3 -c "import json; json.load(open('ShopifyProductAdd.V2.json'))"
 
@@ -28,6 +32,7 @@ jobs:
           node scripts/test-check-text-overlap.js
           node scripts/test-disclosure-enrich.js
           npx tsx scripts/test-audience-gender.ts
+          npx tsx scripts/test-taxonomy-suggest.ts
 
       - name: Validate Shopify taxonomy GID map
         run: python3 scripts/validate-shopify-taxonomy-gids.py

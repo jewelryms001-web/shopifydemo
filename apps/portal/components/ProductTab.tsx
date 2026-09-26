@@ -1,6 +1,6 @@
 'use client';
 
-import { Copy, Link2, Play, RefreshCw, RotateCcw, Trash2, X } from 'lucide-react';
+import { Copy, Link2, Play, RefreshCw, RotateCcw, Search, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ProductRecord } from '@/lib/product-types';
 import { PIPELINE_STEPS } from '@/lib/demo-payload';
@@ -15,6 +15,7 @@ import {
 } from '@/lib/portal-session';
 import type { AudienceChoice } from '@/lib/audience-gender';
 import { AudiencePicker, audienceGenderForApi } from './AudiencePicker';
+import { LookupPreviewResult } from './LookupPreviewResult';
 import { ShopifyPreviewCard } from './ShopifyPreviewCard';
 import styles from './portal.module.css';
 
@@ -176,6 +177,11 @@ export function ProductTab() {
   const [qaUser, setQaUser] = useState<{ displayName: string } | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [audienceChoice, setAudienceChoice] = useState<AudienceChoice>('auto');
+  const [lookupPreview, setLookupPreview] = useState<{
+    starterPack: Record<string, string>;
+    matched: Record<string, unknown>;
+  } | null>(null);
+  const [lookupPreviewLoading, setLookupPreviewLoading] = useState(false);
   const runningRef = useRef(false);
 
   useEffect(() => {
@@ -438,6 +444,47 @@ export function ProductTab() {
     setActiveStep(-1);
   }
 
+  async function checkLookupsBeforeRun() {
+    const target = url.trim();
+    if (!target.startsWith('http')) {
+      setError('Paste a valid product URL before checking lookups');
+      return;
+    }
+    if (mode === 'n8n' && authChecked && !qaUser) {
+      setError('Sign in to preview lookups.');
+      return;
+    }
+    const audience = audienceGenderForApi(target, audienceChoice);
+    if (!audience.ok) {
+      setLookupPreview(null);
+      setError(audience.error);
+      return;
+    }
+    setLookupPreviewLoading(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/lookups/preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: target, audienceChoice }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setLookupPreview(null);
+        setError(data.error || 'Lookup preview failed');
+        return;
+      }
+      setLookupPreview({
+        starterPack: data.starterPack as Record<string, string>,
+        matched: data.matched as Record<string, unknown>,
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Lookup preview failed');
+    } finally {
+      setLookupPreviewLoading(false);
+    }
+  }
+
   async function runPipeline() {
     if (running) return;
     const target = url.trim();
@@ -568,8 +615,30 @@ export function ProductTab() {
             <AudiencePicker
               url={url}
               choice={audienceChoice}
-              onChange={setAudienceChoice}
+              onChange={(c) => {
+                setAudienceChoice(c);
+                setLookupPreview(null);
+              }}
               disabled={running}
+            />
+          )}
+          {mode === 'n8n' && authChecked && qaUser && (
+            <button
+              type="button"
+              className={styles.textToolBtn}
+              onClick={() => void checkLookupsBeforeRun()}
+              disabled={running || lookupPreviewLoading || !url.trim()}
+              title="See Type, Collection, and Shopify taxonomy (name + GID) before Run"
+            >
+              <Search size={14} aria-hidden />
+              {lookupPreviewLoading ? 'Checking lookups…' : 'Check lookups before Run'}
+            </button>
+          )}
+          {lookupPreview && (
+            <LookupPreviewResult
+              starterPack={lookupPreview.starterPack}
+              matched={lookupPreview.matched}
+              title="Lookup preview (same as sheet starter pack on Run)"
             />
           )}
           <div className={styles.demoTop}>
