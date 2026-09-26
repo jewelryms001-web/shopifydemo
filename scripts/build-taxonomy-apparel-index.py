@@ -24,7 +24,7 @@ def main() -> None:
         if isinstance(x, dict):
             if "id" in x and "name" in x:
                 fn = str(x.get("full_name") or "")
-                if fn.startswith("Apparel & Accessories"):
+                if fn.startswith("Apparel & Accessories") and " > Clothing" in fn:
                     children = x.get("children") or []
                     if not children:
                         sid = str(x["id"]).split("/")[-1]

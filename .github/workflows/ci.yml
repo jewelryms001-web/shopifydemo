@@ -32,6 +32,9 @@ jobs:
       - name: Validate Shopify taxonomy GID map
         run: python3 scripts/validate-shopify-taxonomy-gids.py
 
+      - name: Validate taxonomy apparel leaves index
+        run: python3 scripts/validate-taxonomy-apparel-leaves.py
+
       - name: Workflow patch scripts (dry sync)
         run: |
           python3 scripts/patch-production-scrape.py

@@ -19,6 +19,7 @@ const files = [
   ['sheet-disclosure-library.csv', 'sheet-disclosure-library.csv'],
   ['sheet-variant-library.csv', 'sheet-variant-library.csv'],
   ['lookup/shopify-taxonomy-gids.json', 'shopify-taxonomy-gids.json'],
+  ['lookup/taxonomy-apparel-leaves.json', 'taxonomy-apparel-leaves.json'],
 ];
 
 fs.mkdirSync(dest, { recursive: true });
