@@ -34,6 +34,8 @@ jean,any,10,men,Men > Jeans > Straight,clothing_numeric,mens-pants,jean,
 501,title,5,men,Men > Jeans > 501 Original,clothing_numeric,mens-pants,jean,Levi's
 pant,any,12,men,Men > Pants > Casual,clothing_alpha,mens-pants,pant,
 short,any,10,men,Men > Shorts > Casual,clothing_alpha,mens-pants,pant,
+trucker,any,5,men,Men > Outerwear > Jacket,clothing_alpha,mens-outerwear,jacket,Fashion Nova denim trucker slug
+trucker,any,6,women,Women > Outerwear > Jacket,clothing_alpha,womens-outerwear,jacket,
 jacket,any,10,men,Men > Outerwear > Jacket,clothing_alpha,mens-outerwear,jacket,
 hoodie,any,10,men,Men > Outerwear > Hoodie,clothing_alpha,mens-outerwear,jacket,
 fleece,any,10,men,Men > Outerwear > Fleece,clothing_alpha,mens-outerwear,jacket,Patagonia

@@ -205,6 +205,9 @@ export function detectGenderFromProductCategory(productCategory: string): 'men' 
   if (c.startsWith('women >') || c.startsWith('women>')) return 'women';
   if (c.startsWith('men >') || c.startsWith('men>')) return 'men';
   if (c.startsWith('kids >') || c.startsWith('kids>')) return 'kids';
+  // Competitor product_type strings (e.g. Fashion Nova "Mens Jackets")
+  if (/\bwomen'?s?\b/.test(c) && !/\bmens?\b/.test(c)) return 'women';
+  if (/\bmens?\b/.test(c) && !/\bwomen'?s?\b/.test(c)) return 'men';
   return null;
 }
 
@@ -343,6 +346,15 @@ function applyUrlCategoryHints(
 ) {
   const u = url.toLowerCase();
   const base = typeRow?.product_type || '';
+  // Denim trucker jackets (Fashion Nova etc.) — slug has "denim" but not "jacket"
+  if (u.includes('trucker')) {
+    const women = urlGender === 'women' || (u.includes('women') && !u.includes('mens'));
+    return {
+      product_type: women ? 'Women > Outerwear > Jacket' : 'Men > Outerwear > Jacket',
+      variant_profile: 'clothing_alpha',
+      collection_handle: women ? 'womens-outerwear' : 'mens-outerwear',
+    };
+  }
   if (urlGender === 'men' || u.includes('/men/') || u.includes('/mens/') || /\bmens[-/]/.test(u)) {
     if (u.includes('oxford') || u.includes('-oxford-'))
       return {
@@ -422,6 +434,8 @@ function resolvePromptId(
 
   if (isMen && (cat.includes('short') || u.includes('/shorts/'))) return 'mens-shorts-qa90';
   if (isMen && (cat.includes('pant') || u.includes('/pants/'))) return 'mens-pants-qa90';
+  if (isMen && (cat.includes('jacket') || cat.includes('coat') || u.includes('trucker')))
+    return 'mens-knit-qa90';
   if (
     cat.includes('t-shirt') ||
     /\btee\b/.test(u) ||
