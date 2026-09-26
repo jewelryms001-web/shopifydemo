@@ -16,6 +16,10 @@ jobs:
         with:
           node-version: "20"
 
+      - name: Install portal deps (Prisma + lookup TS tests)
+        working-directory: apps/portal
+        run: npm ci
+
       - name: Validate workflow JSON
         run: python3 -c "import json; json.load(open('ShopifyProductAdd.V2.json'))"
 
