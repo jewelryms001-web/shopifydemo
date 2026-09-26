@@ -1,6 +1,7 @@
 import { google } from 'googleapis';
 import {
   enrichProductUrl,
+  SHEET_COLUMNS_PRESERVE_ON_RETRY,
   SHEET_COLUMNS_TO_CLEAR,
 } from './lookup-enrich';
 import {
@@ -207,11 +208,20 @@ async function writeBatchRetryCell(
 }
 
 /** Clear scrape/QA/Shopify output cells without touching lookup formula columns. */
+function isReusableImgbbUrl(url: string) {
+  const u = url.trim();
+  return (
+    /^https?:\/\//i.test(u) &&
+    (/\bibb\.co\b/i.test(u) || /\bimgbb\.com\b/i.test(u))
+  );
+}
+
 async function clearOutputColumnsOnly(grid: SheetGrid, rowIndex: number) {
   const sheets = sheetsClient();
   const rowNum = rowIndex + 1;
   for (const col of SHEET_COLUMNS_TO_CLEAR) {
     if (col === 'Batch run') continue;
+    if ((SHEET_COLUMNS_PRESERVE_ON_RETRY as readonly string[]).includes(col)) continue;
     const idx = grid.headers.indexOf(col);
     if (idx < 0) continue;
     await sheets.spreadsheets.values.update({
@@ -256,8 +266,12 @@ export async function prepareSheetRowForProductUrl(productUrl: string) {
     await writeBatchRetryCell(grid, slot.index, grid.values.length);
   } else {
     const existing = await findSheetRowByUrl(productUrl);
-    const enrichment = enrichProductUrl(productUrl);
+    const enrichment = await enrichProductUrl(productUrl);
     if (existing?.SKU) enrichment.SKU = existing.SKU;
+    const prevImage = String(existing?.['Generated Image URL'] ?? '').trim();
+    if (isReusableImgbbUrl(prevImage)) {
+      enrichment['Generated Image URL'] = prevImage;
+    }
     const rowValues = buildRowValues(grid.headers, enrichment, true);
     await writeSheetRow(
       grid.tab,

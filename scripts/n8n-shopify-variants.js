@@ -159,18 +159,43 @@ VARIANTS.buildRowsFromOptions = function buildRowsFromOptions(options) {
   }));
 };
 
+VARIANTS.isSizeToken = function isSizeToken(value) {
+  const s = VARIANTS.norm(value);
+  if (!s) return false;
+  if (/^(xxx?s|xx?s|xs|s|m|l|xl|xx?l|xxx?l|[0-5]x|one\s*size|o\/s)$/i.test(s)) return true;
+  if (/^\d{1,2}(\.5)?$/.test(s)) return true;
+  if (/^(uk|us|eu)?\s?\d{1,2}$/i.test(s)) return true;
+  return false;
+};
+
+VARIANTS.isLengthToken = function isLengthToken(value) {
+  const s = VARIANTS.norm(value);
+  return /(inseam|"|''|inch|\bin\b|regular|petite|tall|long|short)/i.test(s) && !VARIANTS.isSizeToken(s);
+};
+
+/** Name Shopify options from scraped values so drafts read Size / Color, not Option 1 / 2. */
 VARIANTS.inferScrapedOptionNames = function inferScrapedOptionNames(rows) {
-  if (!rows.length) return ['Option 1', 'Option 2', 'Option 3'];
-  const r = rows[0];
-  const a = VARIANTS.norm(r.option1);
-  const b = VARIANTS.norm(r.option2);
-  const c = VARIANTS.norm(r.option3);
-  const isNum = (s) => /^\d{1,2}$/.test(s);
-  const isColorish = (s) => s && !isNum(s) && !/^(xx?s|xx?l|xs|s|m|l|xl)$/i.test(s);
-  if (isColorish(a) && isNum(b)) return ['Color', 'Size', 'Length'];
-  if (isNum(a) && isColorish(b)) return ['Size', 'Color', 'Length'];
-  if (isColorish(a) && isColorish(b) && isNum(c)) return ['Color', 'Size', 'Length'];
-  return ['Option 1', 'Option 2', 'Option 3'];
+  const names = ['Option 1', 'Option 2', 'Option 3'];
+  if (!rows.length) return names;
+
+  for (let i = 0; i < 3; i++) {
+    const key = `option${i + 1}`;
+    const values = rows
+      .map((r) => VARIANTS.norm(r[key] || (i === 0 ? r.size : i === 1 ? r.color : r.length)))
+      .filter(Boolean);
+    if (values.length === 0) continue;
+    if (values.every(VARIANTS.isSizeToken)) names[i] = 'Size';
+    else if (values.some(VARIANTS.isLengthToken)) names[i] = 'Length';
+    else names[i] = 'Color';
+  }
+
+  if (names.filter((n) => n === 'Size').length > 1) {
+    const first = names.indexOf('Size');
+    names.forEach((n, i) => {
+      if (n === 'Size' && i !== first) names[i] = `Option ${i + 1}`;
+    });
+  }
+  return names;
 };
 
 VARIANTS.buildVariantRows = function buildVariantRows(row) {
@@ -179,9 +204,15 @@ VARIANTS.buildVariantRows = function buildVariantRows(row) {
 
   if (scraped.length > 0) {
     const optionNames = VARIANTS.inferScrapedOptionNames(scraped);
+    // Sites that sell one colour per product (Everlane, etc.) scrape sizes only. Keep the
+    // single real colour from the sheet instead of dropping colour from the Shopify draft.
+    const scrapedHasColor = scraped.some((v) => VARIANTS.norm(v.color || v.option2 || ''));
+    const sheetColors = VARIANTS.parseList(row.Colors || row['Sell colors'] || '');
+    const singleColor = !scrapedHasColor && sheetColors.length === 1 ? sheetColors[0] : '';
+    if (singleColor) optionNames[1] = 'Color';
     for (const v of scraped) {
       const o1 = VARIANTS.norm(v.option1 || v.size || '');
-      const o2 = VARIANTS.norm(v.option2 || v.color || '');
+      const o2 = VARIANTS.norm(v.option2 || v.color || '') || singleColor;
       const o3 = VARIANTS.norm(v.option3 || v.length || '');
       if (!o1 && !o2 && !o3) continue;
       const vals = [o1, o2, o3];

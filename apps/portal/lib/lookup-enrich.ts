@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { csvToRecords } from './csv-parse';
+import { getPrisma } from './prisma';
 import { normalizeProductUrl } from './sheet-to-product';
 
 export type SheetEnrichment = Record<string, string>;
@@ -52,9 +53,8 @@ function loadTaxonomyKeywords(): Record<string, string> {
   }
 }
 
-function loadLookupTables() {
-  if (cache) return cache;
-  cache = {
+function loadLookupTablesFromCsv() {
+  return {
     vendors: readCsv('lookup-vendor-domain-map.csv'),
     productTypes: readCsv('lookup-product-type-map.csv'),
     collections: readCsv('lookup-collection-map.csv'),
@@ -62,6 +62,46 @@ function loadLookupTables() {
     variants: readCsv('sheet-variant-library.csv'),
     taxonomyKeywords: loadTaxonomyKeywords(),
   };
+}
+
+async function loadLookupTablesFromDb() {
+  const prisma = getPrisma();
+  if (!prisma) return null;
+  try {
+    const datasets = await prisma.lookupDataset.findMany();
+    if (datasets.length === 0) return null;
+    const byId = Object.fromEntries(datasets.map((d) => [d.id, d.rows_json]));
+    const asRows = (id: string) => {
+      const raw = byId[id];
+      return Array.isArray(raw) ? (raw as Record<string, string>[]) : [];
+    };
+    const taxonomyRaw = byId.taxonomy_keywords;
+    const taxonomyKeywords =
+      taxonomyRaw && typeof taxonomyRaw === 'object' && !Array.isArray(taxonomyRaw)
+        ? (taxonomyRaw as Record<string, string>)
+        : loadTaxonomyKeywords();
+    return {
+      vendors: asRows('vendor_domain'),
+      productTypes: asRows('product_type'),
+      collections: asRows('collection'),
+      prompts: asRows('prompt_library'),
+      variants: asRows('variant_library'),
+      taxonomyKeywords,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Load lookup tables from Postgres when seeded, else repo CSVs (cached). */
+export async function refreshLookupCache(force = false): Promise<void> {
+  if (cache && !force) return;
+  const fromDb = await loadLookupTablesFromDb();
+  cache = fromDb ?? loadLookupTablesFromCsv();
+}
+
+function loadLookupTables() {
+  if (!cache) cache = loadLookupTablesFromCsv();
   return cache;
 }
 
@@ -369,16 +409,19 @@ export const SHEET_COLUMNS_TO_CLEAR = [
   'Overlap %',
   'QA Issues',
   'URL handle',
-  'Generated Image URL',
   'Shopify Image URL',
   'Shopify Product URL',
   'Batch run',
 ] as const;
 
+/** Kept on portal RETRY so n8n can skip Photoroom + ImgBB re-upload. */
+export const SHEET_COLUMNS_PRESERVE_ON_RETRY = ['Generated Image URL'] as const;
+
 /**
  * Mirror sheet formula lookups: vendor, category, variants, collection, prompt library.
  */
-export function enrichProductUrl(productUrl: string): SheetEnrichment {
+export async function enrichProductUrl(productUrl: string): Promise<SheetEnrichment> {
+  await refreshLookupCache();
   const url = normalizeProductUrl(productUrl);
   const { productTypes, collections } = loadLookupTables();
   const urlGender = detectGenderFromUrl(url);
@@ -405,6 +448,7 @@ export function enrichProductUrl(productUrl: string): SheetEnrichment {
     'Product URL': url,
     Vendor: vendor,
     'Product category': productCategory,
+    Type: productCategory,
     'Variant profile': variantProfile,
     'Variant preset ID': variant.variantPresetId,
     'Option 1 name': variant.option1Name,

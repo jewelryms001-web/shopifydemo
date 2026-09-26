@@ -5,7 +5,10 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-WORKFLOW = ROOT / "ShopifyProductAdd.V2.json"
+WORKFLOWS = [
+    ROOT / "ShopifyProductAdd.V2.json",
+    ROOT / "PortalShopiProAddV5.10.7.json",
+]
 ORG_JS = re.sub(
     r"\nif \(typeof module.*",
     "",
@@ -27,17 +30,20 @@ return [{ json: enrich }];
 
 
 def main():
-    data = json.loads(WORKFLOW.read_text())
-    updated = 0
-    for node in data["nodes"]:
-        name = node.get("name", "")
-        if name == "Prepare Shopify GraphQL enrich":
-            node["parameters"]["jsCode"] = ORG_JS + PREPARE_TAIL
-            updated += 1
-    if not updated:
-        raise SystemExit("No ORG nodes updated")
-    WORKFLOW.write_text(json.dumps(data, indent=2) + "\n")
-    print(f"Synced ORG into {updated} workflow node(s)")
+    for workflow in WORKFLOWS:
+        raw = workflow.read_text()
+        ensure_ascii = raw.isascii()
+        data = json.loads(raw)
+        updated = 0
+        for node in data["nodes"]:
+            name = node.get("name", "")
+            if name == "Prepare Shopify GraphQL enrich":
+                node["parameters"]["jsCode"] = ORG_JS + PREPARE_TAIL
+                updated += 1
+        if not updated:
+            raise SystemExit(f"No ORG nodes updated in {workflow.name}")
+        workflow.write_text(json.dumps(data, indent=2, ensure_ascii=ensure_ascii) + "\n")
+        print(f"Synced ORG into {updated} node(s) in {workflow.name}")
 
 
 if __name__ == "__main__":

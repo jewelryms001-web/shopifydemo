@@ -140,6 +140,17 @@ ORG.resolveDisclosures = function resolveDisclosures(row) {
   return String(row.Disclosures || row.disclosures || '').trim();
 };
 
+/** Shopify admin “Type” field (product_type on REST). */
+ORG.resolveShopifyProductType = function resolveShopifyProductType(row, listing) {
+  return String(
+    listing?.product_type ||
+      row.Type ||
+      row['Product category'] ||
+      row.validated_category ||
+      '',
+  ).trim();
+};
+
 ORG.resolveCollectionHandle = function resolveCollectionHandle(row, listing) {
   const explicit = String(row.Collection || row.collection_handle || '').trim();
   if (explicit) return ORG.slugify(explicit);
@@ -222,6 +233,7 @@ ORG.buildGraphqlEnrichment = function buildGraphqlEnrichment(row, productRestId,
     skip: false,
     category_gid: categoryGid,
     category_label: ORG.resolveTaxonomyLabel(row, listing),
+    shopify_type: ORG.resolveShopifyProductType(row, listing),
     disclosures,
     product_gid: productGid,
     body: { query, variables },
