@@ -60,6 +60,8 @@ chino,any,10,men,mens-pants,mens-pants,
 trouser,any,10,men,mens-pants,mens-pants,
 short,any,10,men,mens-pants,mens-pants,
 jogger,any,10,men,mens-pants,mens-pants,No mens-activewear collection
+trucker,any,5,men,mens-outerwear,mens-outerwear,Denim trucker jacket — beats generic denim→bottoms
+trucker,any,6,women,womens-outerwear,womens-outerwear,
 jacket,any,10,men,mens-outerwear,mens-outerwear,
 coat,any,10,men,mens-outerwear,mens-outerwear,
 hoodie,any,10,men,mens-outerwear,mens-outerwear,
