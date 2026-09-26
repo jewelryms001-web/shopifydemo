@@ -148,5 +148,17 @@ assert(SCRAPE.isBotBlocked('<html>Checking your browser before accessing</html>'
 assert(SCRAPE.needsBrowserRetry({}, '<html>Checking your browser</html>', 'https://x.com'), 'retry on bot block');
 assert(!SCRAPE.needsBrowserRetry({ title: 'Shirt', image_url: 'https://cdn.shopify.com/s/files/1/000/1/products/x.jpg', competitor_price: '50', _sources: { title: 'shopify_json' } }, '', 'https://everlane.com/p'), 'shopify_json ok → no retry');
 
+assert(SCRAPE.normalizeCurrency('usd', 'https://everlane.com/p') === 'USD', 'normalizeCurrency ISO');
+assert(SCRAPE.inferCurrencyFromUrl('https://shop.mango.com/gb/en/p/x') === 'GBP', 'GBP from /gb/ path');
+assert(
+  SCRAPE.buildStructuredProduct('<html><body>Price £120.00</body></html>', 'https://shop.example.co.uk/p/x').competitor_currency === 'GBP',
+  'heuristic GBP from page',
+);
+const hugeHtml = '<html><body><p>' + 'x'.repeat(600000) + '</p></body></html>';
+assert(
+  SCRAPE.trimHtmlForParse(hugeHtml).length <= 450000,
+  'trimHtmlForParse caps huge HTML',
+);
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed > 0 ? 1 : 0);

@@ -52,3 +52,12 @@ model RunSheetSnapshot {
   @@index([created_at(sort: Desc)], map: "run_sheet_snapshots_created_idx")
   @@map("run_sheet_snapshots")
 }
+
+/** Portal lookup tables (seeded from repo CSVs; editable without redeploy). */
+model LookupDataset {
+  id         String   @id
+  rows_json  Json     @db.JsonB
+  updated_at DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+
+  @@map("lookup_datasets")
+}

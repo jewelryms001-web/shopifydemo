@@ -263,10 +263,12 @@
             <tr><td class="mono">PRT-02</td><td>Portal Taxonomy GID showed shirt default</td><td class="pass">Fixed</td><td>Low after Render deploy</td></tr>
             <tr><td class="mono">SCR-03</td><td>Sizes scraped, colours lost (Everlane-style)</td><td class="pass">Fixed (sync workflow JSON)</td><td>Medium — re-import needed</td></tr>
             <tr><td class="mono">VAR-03</td><td>Draft options named Option 1 / Option 2</td><td class="pass">Fixed</td><td>Medium — re-import needed</td></tr>
-            <tr><td class="mono">SHT-01</td><td>GraphQL category set in Shopify, no trace on sheet</td><td class="fail">Fix later</td><td>High — QA cannot audit</td></tr>
-            <tr><td class="mono">PRC-01</td><td>Currency mismatch (USD site, EUR on sheet)</td><td class="fail">Fix later</td><td>High — pricing trust</td></tr>
-            <tr><td class="mono">IMG-02</td><td>Retry same URL fails on ImgBB</td><td class="fail">Fix later</td><td>Medium — reuse generated image</td></tr>
-            <tr><td class="mono">RUN-01</td><td>Code node aborts after 60 seconds</td><td class="fail">Fix later</td><td>Medium — trim HTML payload</td></tr>
+            <tr><td class="mono">SHT-01</td><td>GraphQL category set in Shopify, no trace on sheet</td><td class="pass">Fixed</td><td>Sheet write-back on LIVE_DRAFT</td></tr>
+            <tr><td class="mono">COL-01</td><td>Sheet “Product category” vs Shopify Type</td><td class="pass">Fixed</td><td>Portal + sheet <strong>Type</strong> alias</td></tr>
+            <tr><td class="mono">PRC-01</td><td>Currency mismatch (USD site, EUR on sheet)</td><td class="pass">Fixed</td><td>normalizeCurrency + URL infer</td></tr>
+            <tr><td class="mono">IMG-02</td><td>Retry same URL fails on ImgBB</td><td class="pass">Fixed</td><td>Preserve Generated Image URL on RETRY</td></tr>
+            <tr><td class="mono">RUN-01</td><td>Code node aborts after 60 seconds</td><td class="pass">Fixed</td><td>trimHtmlForParse in scrape path</td></tr>
+            <tr><td class="mono">LKP-02</td><td>Lookups only in repo CSVs (deploy to change)</td><td class="pass">Fixed</td><td>Postgres lookup_datasets + seed script</td></tr>
           </tbody>
         </table>
       </section>

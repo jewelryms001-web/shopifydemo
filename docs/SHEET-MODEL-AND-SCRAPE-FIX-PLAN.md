@@ -35,11 +35,11 @@ That is why the sheet looks “instantly alive” while the real product does no
 |----|---------|------------|--------|
 | **SCR-03** | Sizes scraped, **Colors empty**; our preset colours also missing in Shopify | Sites like Everlane sell **one colour per product**: Shopify options contain **Size only**; colour lives in title (`… \| Ponderosa Pine`), tags, or handle | **Fixed** — `deriveSingleColor` + single-colour fallback in variants |
 | **VAR-03** | Draft shows `Option 1` / `Option 2` instead of Size / Color | Scraped variants had no option names | **Fixed** — `inferScrapedOptionNames` classifies size / colour / length |
-| **SHT-01** | Shopify gets category (`aa-1-13-7` Shirts) and Type `Shirting`, but **sheet has no trace** | GraphQL enrich result is not written back to `Shopify Category` / `Product category` | **Planned — step 2** |
-| **COL-01** | Sheet column `Product category` vs Shopify field **Type** | Naming mismatch confuses QA | **Planned — step 2 (rename/alias)** |
-| **PRC-01** | Price mismatch (USD source vs EUR/other on sheet) | `competitor_currency` often empty; no regional conversion rule | **Planned — step 3** |
-| **IMG-02** | Retry of same URL fails on ImgBB | Repeat uploads hit rate limits | **Planned — step 4 (reuse existing image)** |
-| **RUN-01** | `Task execution timed out after 60 seconds` in Code node | Large HTML processed in one pass | **Planned — step 5 (trim payload)** |
+| **SHT-01** | Shopify gets category (`aa-1-13-7` Shirts) and Type `Shirting`, but **sheet has no trace** | GraphQL enrich result is not written back to `Shopify Category` / `Product category` | **Fixed — step 2** (`Update sheet Shopify URLs` write-back) |
+| **COL-01** | Sheet column `Product category` vs Shopify field **Type** | Naming mismatch confuses QA | **Fixed — step 2** (portal + n8n write **Type** alias) |
+| **PRC-01** | Price mismatch (USD source vs EUR/other on sheet) | `competitor_currency` often empty; no regional conversion rule | **Fixed — step 3** (normalize + URL infer) |
+| **IMG-02** | Retry of same URL fails on ImgBB | Repeat uploads hit rate limits | **Fixed — step 4** (preserve `Generated Image URL` on portal RETRY) |
+| **RUN-01** | `Task execution timed out after 60 seconds` in Code node | Large HTML processed in one pass | **Fixed — step 5** (`trimHtmlForParse`) |
 
 ---
 
@@ -51,30 +51,28 @@ That is why the sheet looks “instantly alive” while the real product does no
 - `scripts/sync-n8n-js-to-workflows.py`: pushes repo JS into both workflow JSONs so n8n import matches the repo.
 - Tests: `node scripts/test-scrape-extractors.js`, `node scripts/test-shopify-variants.js`.
 
-### Step 2 — Sheet write-back + column naming
-- Write GraphQL enrich results back to the row: `Shopify Category` (GID), `Product category` (Shopify Type), `QA Issues` note.
-- Add **Type** as the operator-facing label for `Product category` (rename in sheet header, keep portal/n8n mapping aligned).
-- Acceptance: for any PASS row, sheet GID == Shopify admin category.
+### Step 2 — Sheet write-back + column naming (DONE)
+- `Update sheet Shopify URLs` writes `Shopify Category`, `Product category`, and **Type** from GraphQL / build payload.
+- `Parse GraphQL enrich result` exposes `shopify_type`, `category_gid`, `category_label`.
+- Portal writes **Type** alongside `Product category` on Run prep.
+- Apply: `python3 scripts/patch-plan-steps-workflow.py` then re-import workflow JSON.
 
-### Step 3 — Price and currency truth
-- Always write `Competitor currency` from the source (Shopify JSON `price_currency`, JSON-LD `priceCurrency`, or page meta).
-- Keep **source price** and **sell price** separate; document conversion policy (fixed rate vs manual).
-- Acceptance: no row shows EUR for a USD-only site.
+### Step 3 — Price and currency truth (DONE)
+- `normalizeCurrency`, `inferCurrencyFromUrl`, EUR/GBP heuristics; Shopify `.json` layer sets currency when present.
+- `buildStructuredProduct` fills currency when price exists but currency was empty.
 
-### Step 4 — Retry without re-uploading images
-- If `Generated Image URL` exists, reuse it (skip Photoroom + ImgBB) on retry.
-- Add backoff so repeated RETRY on one URL cannot hammer ImgBB.
-- Acceptance: three consecutive retries on one URL complete without image errors.
+### Step 4 — Retry without re-uploading images (DONE)
+- Portal no longer clears `Generated Image URL` on RETRY; n8n reuses ImgBB when `Batch run` is RETRY/GO.
+- Active product row: skip Photoroom when ImgBB URL exists even if a draft URL is still on the row during retry.
 
-### Step 5 — Code node timeouts
-- Trim HTML before heavy parsing (strip scripts/styles, cap excerpt), prefer Shopify `.json` when available.
-- Acceptance: no 60-second task-runner aborts on the slowest known URLs.
+### Step 5 — Code node timeouts (DONE)
+- `trimHtmlForParse` strips scripts/styles and caps HTML before merge/extract (Prepare page + structured build).
 
-### Step 6 — Move lookups from CSV files to Postgres
-- Tables: `lookup_product_type`, `lookup_collection`, `prompt_library`, `variant_library`, `taxonomy_keyword`.
-- Portal reads them (cached) instead of repo CSVs; edit without redeploy.
-- Keep CSVs as seed/import files so nothing is lost.
-- Acceptance: change a mapping in the database, next Run uses it — no deploy, no sheet import.
+### Step 6 — Move lookups from CSV files to Postgres (DONE)
+- Prisma model `lookup_datasets` (ids: `vendor_domain`, `product_type`, `collection`, `prompt_library`, `variant_library`, `taxonomy_keywords`).
+- Portal `refreshLookupCache()` reads DB when seeded, else CSV fallback.
+- Seed: `cd apps/portal && npx prisma migrate deploy && npx tsx ../../scripts/seed-portal-lookups.ts`
+- Acceptance: edit a row in `lookup_datasets`, call `refreshLookupCache(true)` (or restart portal) — next Run uses it.
 
 ---
 

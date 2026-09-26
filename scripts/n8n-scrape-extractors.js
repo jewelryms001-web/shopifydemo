@@ -513,7 +513,10 @@ SCRAPE_EXTRACTORS.normalizeShopifyProduct = function normalizeShopifyProduct(jso
     description: SCRAPE_EXTRACTORS.cleanText(p.body_html || ''),
     image_url: SCRAPE_EXTRACTORS.absolutizeUrl(img, baseUrl),
     competitor_price: v.price ? String(v.price) : '',
-    competitor_currency: '',
+    competitor_currency: SCRAPE_EXTRACTORS.normalizeCurrency(
+      json.currency || p.currency || '',
+      baseUrl,
+    ),
     vendor: SCRAPE_EXTRACTORS.cleanText(p.vendor || ''),
     product_category: SCRAPE_EXTRACTORS.cleanText(p.product_type || ''),
     sku: String(v.sku || '').trim(),
@@ -602,12 +605,48 @@ SCRAPE_EXTRACTORS.extractProductImages = function extractProductImages(html, bas
   return candidates;
 };
 
+SCRAPE_EXTRACTORS.inferCurrencyFromUrl = function inferCurrencyFromUrl(url) {
+  const u = String(url || '').toLowerCase();
+  if (/\.co\.uk\b|[?&]currency=gbp|\b\/(uk|gb)\//.test(u)) return 'GBP';
+  if (/\.(de|fr|it|es|nl|be|eu)\b|[?&]currency=eur|\b\/eu\//.test(u)) return 'EUR';
+  if (/[?&]currency=usd/.test(u)) return 'USD';
+  if (/[?&]currency=gbp/.test(u)) return 'GBP';
+  if (/[?&]currency=eur/.test(u)) return 'EUR';
+  return 'USD';
+};
+
+SCRAPE_EXTRACTORS.normalizeCurrency = function normalizeCurrency(raw, url) {
+  const c = String(raw || '').trim().toUpperCase();
+  if (/^[A-Z]{3}$/.test(c)) return c;
+  if (c === '£' || c.includes('GBP')) return 'GBP';
+  if (c === '$' || c.includes('USD')) return 'USD';
+  if (c === '€' || c.includes('EUR')) return 'EUR';
+  return SCRAPE_EXTRACTORS.inferCurrencyFromUrl(url);
+};
+
+SCRAPE_EXTRACTORS.trimHtmlForParse = function trimHtmlForParse(html, maxLen = 450000) {
+  let body = String(html || '');
+  // Keep product payloads; drop analytics / bundle scripts that blow Code node timeouts.
+  body = body.replace(
+    /<script(?![^>]*\bid\s*=\s*["']__NEXT_DATA__["'])(?![^>]*type\s*=\s*["']application\/ld\+json["'])[^>]*>[\s\S]*?<\/script>/gi,
+    '',
+  );
+  body = body.replace(/<style[\s\S]*?<\/style>/gi, '');
+  body = body.replace(/<!--[\s\S]*?-->/g, '');
+  if (body.length > maxLen) body = body.slice(0, maxLen);
+  return body;
+};
+
 SCRAPE_EXTRACTORS.extractPriceHeuristic = function extractPriceHeuristic(html) {
   const currencyPatterns = [
     { re: /(?:৳|BDT)\s*([0-9][0-9,]{2,}(?:\.[0-9]{1,2})?)/, currency: 'BDT' },
     { re: /([0-9][0-9,]{2,}(?:\.[0-9]{1,2})?)\s*(?:৳|BDT)/, currency: 'BDT' },
     { re: /(?:£|GBP)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/, currency: 'GBP' },
+    { re: /([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(?:£|GBP)/, currency: 'GBP' },
+    { re: /(?:€|EUR)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/, currency: 'EUR' },
+    { re: /([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(?:€|EUR)/, currency: 'EUR' },
     { re: /(?:\$|USD)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/, currency: 'USD' },
+    { re: /([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(?:\$|USD)/, currency: 'USD' },
   ];
   for (const { re, currency } of currencyPatterns) {
     const m = html.match(re);
@@ -668,7 +707,8 @@ SCRAPE_EXTRACTORS.mergeExtractions = function mergeExtractions(layers, baseUrl) 
 };
 
 SCRAPE_EXTRACTORS.buildStructuredProduct = function buildStructuredProduct(html, baseUrl, shopifyLayer) {
-  const body = SCRAPE_EXTRACTORS.parseBrowserlessHtml(html) || String(html || '');
+  const rawBody = SCRAPE_EXTRACTORS.parseBrowserlessHtml(html) || String(html || '');
+  const body = SCRAPE_EXTRACTORS.trimHtmlForParse(rawBody);
   const candidateImages = SCRAPE_EXTRACTORS.extractProductImages(body, baseUrl);
   const priceHint = SCRAPE_EXTRACTORS.extractPriceHeuristic(body);
   const heuristic = {
@@ -697,6 +737,17 @@ SCRAPE_EXTRACTORS.buildStructuredProduct = function buildStructuredProduct(html,
   if (!structured.image_url && candidateImages[0]) {
     structured.image_url = candidateImages[0];
     structured._sources.image_url = 'candidate_images';
+  }
+
+  if (structured.competitor_price && !structured.competitor_currency) {
+    structured.competitor_currency = SCRAPE_EXTRACTORS.inferCurrencyFromUrl(baseUrl);
+    structured._sources.competitor_currency = structured._sources.competitor_currency || 'url_infer';
+  }
+  if (structured.competitor_currency) {
+    structured.competitor_currency = SCRAPE_EXTRACTORS.normalizeCurrency(
+      structured.competitor_currency,
+      baseUrl,
+    );
   }
 
   return structured;
