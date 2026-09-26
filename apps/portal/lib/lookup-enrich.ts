@@ -323,7 +323,13 @@ function applyUrlCategoryHints(
 ) {
   const u = url.toLowerCase();
   const base = typeRow?.product_type || '';
-  if (urlGender === 'men' || u.includes('/men/') || u.includes('/mens/')) {
+  if (urlGender === 'men' || u.includes('/men/') || u.includes('/mens/') || /\bmens[-/]/.test(u)) {
+    if (u.includes('oxford') || u.includes('-oxford-'))
+      return {
+        product_type: 'Men > Shirts > Oxford',
+        variant_profile: 'clothing_alpha',
+        collection_handle: 'mens-shirts',
+      };
     if (u.includes('/linen/') || u.includes('linen-shirt'))
       return {
         product_type: 'Men > Shirts > Linen',
@@ -410,7 +416,8 @@ function resolvePromptId(
     cat.includes('outerwear')
   )
     return isMen ? 'mens-knit-qa90' : 'womens-outerwear-qa90';
-  if (isMen && cat.includes('shirt')) return 'mens-shirt-qa90';
+  if (isMen && (cat.includes('shirt') || u.includes('oxford') || u.includes('/shirts/')))
+    return 'mens-shirt-qa90';
   if (gender === 'kids') return 'kids-fashion-qa90';
   return 'generic-fashion-qa90';
 }

@@ -4,7 +4,10 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-WORKFLOW = ROOT / "ShopifyProductAdd.V2.json"
+WORKFLOWS = [
+    ROOT / "ShopifyProductAdd.V2.json",
+    ROOT / "PortalShopiProAddV5.10.7.json",
+]
 
 OVERLAP_JS = (ROOT / "scripts/n8n-check-text-overlap.js").read_text(encoding="utf-8")
 FETCH_BINARY_JS = (ROOT / "scripts/n8n-fetch-product-image-binary.js").read_text(encoding="utf-8")
@@ -83,8 +86,10 @@ def patch_update_sheet_scraped_columns(cols: dict) -> None:
     )
 
 
-def main():
-    data = json.loads(WORKFLOW.read_text())
+def patch_workflow(workflow: Path) -> None:
+    raw = workflow.read_text()
+    ensure_ascii = raw.isascii()
+    data = json.loads(raw)
     nodes = data["nodes"]
 
     overlap = node_by_name(nodes, "Check text overlap")
@@ -122,8 +127,13 @@ def main():
         vals = qa["parameters"].get("responses", {}).get("values", [])
         patch_qa_user(vals)
 
-    WORKFLOW.write_text(json.dumps(data, indent=2) + "\n")
-    print("Patched batch/imgbb/qa into", WORKFLOW)
+    workflow.write_text(json.dumps(data, indent=2, ensure_ascii=ensure_ascii) + "\n")
+    print("Patched batch/imgbb/qa into", workflow)
+
+
+def main():
+    for workflow in WORKFLOWS:
+        patch_workflow(workflow)
 
 
 if __name__ == "__main__":
