@@ -15,6 +15,51 @@ let cache: {
   taxonomyKeywords: Record<string, string>;
 } | null = null;
 
+let cacheSource: 'db' | 'csv' = 'csv';
+
+export type LookupEnrichOpts = {
+  /** Used when keyword rules use match_where=title (e.g. after partial scrape). */
+  title?: string;
+  description?: string;
+};
+
+export type EnrichmentMatchTrace = {
+  lookupSource: 'db' | 'csv';
+  urlGender: 'men' | 'women' | 'kids' | null;
+  searchText: string;
+  vendor: { domain: string; vendor: string } | null;
+  productTypeRule: Record<string, string> | null;
+  usedUrlCategoryHint: boolean;
+  collectionRule: Record<string, string> | null;
+  variantPresetId: string;
+  promptId: string;
+  shopifyCategoryGid: string;
+};
+
+export const LOOKUP_DATASET_LABELS: Record<string, string> = {
+  vendor_domain: 'Vendor (domain → name)',
+  product_type: 'Product type (keyword → Type, variants, taxonomy)',
+  collection: 'Collection (keyword → handle)',
+  prompt_library: 'AI prompts (Prompt ID → copy rules)',
+  variant_library: 'Variant presets (sizes / colors)',
+  taxonomy_keywords: 'Taxonomy keywords → Shopify category GID',
+};
+
+export const LOOKUP_DATASET_IDS = [
+  'vendor_domain',
+  'product_type',
+  'collection',
+  'prompt_library',
+  'variant_library',
+  'taxonomy_keywords',
+] as const;
+
+export type LookupDatasetId = (typeof LOOKUP_DATASET_IDS)[number];
+
+export function getLookupCacheSource() {
+  return cacheSource;
+}
+
 function dataDir() {
   const candidates = [
     process.env.PORTAL_LOOKUP_DIR,
@@ -98,6 +143,7 @@ export async function refreshLookupCache(force = false): Promise<void> {
   if (cache && !force) return;
   const fromDb = await loadLookupTablesFromDb();
   cache = fromDb ?? loadLookupTablesFromCsv();
+  cacheSource = fromDb ? 'db' : 'csv';
 }
 
 function loadLookupTables() {
@@ -198,14 +244,24 @@ function pickBestMapRow(
   return hits[0]?.row ?? null;
 }
 
-function resolveVendor(url: string) {
+function resolveVendorMatch(url: string) {
   const { vendors } = loadLookupTables();
   const lower = url.toLowerCase();
   for (const row of vendors) {
     const domain = (row.domain || '').trim().toLowerCase();
-    if (domain && lower.includes(domain)) return row.vendor || '';
+    if (domain && lower.includes(domain)) {
+      return { domain, vendor: row.vendor || '' };
+    }
   }
-  return '';
+  return null;
+}
+
+function resolveVendor(url: string) {
+  return resolveVendorMatch(url)?.vendor || '';
+}
+
+function buildSearchText(url: string, opts?: LookupEnrichOpts) {
+  return [url, opts?.title, opts?.description].filter(Boolean).join(' ').trim();
 }
 
 function resolveVariantPreset(
@@ -418,17 +474,25 @@ export const SHEET_COLUMNS_TO_CLEAR = [
 export const SHEET_COLUMNS_PRESERVE_ON_RETRY = ['Generated Image URL'] as const;
 
 /**
- * Mirror sheet formula lookups: vendor, category, variants, collection, prompt library.
+ * Compute sheet starter pack + which lookup rules matched (for admin preview).
  */
-export async function enrichProductUrl(productUrl: string): Promise<SheetEnrichment> {
+export async function computeProductEnrichment(
+  productUrl: string,
+  opts?: LookupEnrichOpts,
+): Promise<{ enrichment: SheetEnrichment; matched: EnrichmentMatchTrace }> {
   await refreshLookupCache();
   const url = normalizeProductUrl(productUrl);
   const { productTypes, collections } = loadLookupTables();
   const urlGender = detectGenderFromUrl(url);
-  const searchText = url;
+  const searchText = buildSearchText(url, opts);
 
   const typeRow = pickBestMapRow(productTypes, url, urlGender, searchText);
   const hinted = applyUrlCategoryHints(url, urlGender, typeRow);
+  const usedUrlCategoryHint = Boolean(
+    hinted &&
+      (hinted.product_type !== typeRow?.product_type ||
+        hinted.collection_handle !== typeRow?.collection_handle),
+  );
   const productCategory = hinted?.product_type || typeRow?.product_type || '';
   const variantProfile =
     hinted?.variant_profile || typeRow?.variant_profile || 'clothing_alpha';
@@ -438,7 +502,8 @@ export async function enrichProductUrl(productUrl: string): Promise<SheetEnrichm
   const collRow = pickBestMapRow(collections, url, urlGender, searchText);
   const collection = collRow?.collection_handle || collectionFromType;
 
-  const vendor = resolveVendor(url);
+  const vendorMatch = resolveVendorMatch(url);
+  const vendor = vendorMatch?.vendor || '';
   const variant = resolveVariantPreset(variantProfile, productCategory, url);
   const promptId = resolvePromptId(productCategory, url, urlGender);
   const prompts = promptFields(promptId);
@@ -468,5 +533,27 @@ export async function enrichProductUrl(productUrl: string): Promise<SheetEnrichm
     out[col] = '';
   }
 
-  return out;
+  return {
+    enrichment: out,
+    matched: {
+      lookupSource: cacheSource,
+      urlGender,
+      searchText,
+      vendor: vendorMatch,
+      productTypeRule: typeRow,
+      usedUrlCategoryHint,
+      collectionRule: collRow,
+      variantPresetId: variant.variantPresetId,
+      promptId,
+      shopifyCategoryGid,
+    },
+  };
+}
+
+/** Mirror sheet formula lookups: vendor, category, variants, collection, prompt library. */
+export async function enrichProductUrl(
+  productUrl: string,
+  opts?: LookupEnrichOpts,
+): Promise<SheetEnrichment> {
+  return (await computeProductEnrichment(productUrl, opts)).enrichment;
 }

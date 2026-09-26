@@ -1,13 +1,14 @@
 'use client';
 
-import { KeyRound, Package } from 'lucide-react';
+import { KeyRound, Package, SlidersHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { CredentialsTab } from './CredentialsTab';
+import { LookupsTab } from './LookupsTab';
 import { ProductTab } from './ProductTab';
 import { QaAuthBar } from './QaAuthBar';
 import styles from './portal.module.css';
 
-type Tab = 'product' | 'credentials';
+type Tab = 'product' | 'lookups' | 'credentials';
 
 export function PortalShell() {
   const [tab, setTab] = useState<Tab>('product');
@@ -38,6 +39,14 @@ export function PortalShell() {
         </button>
         <button
           type="button"
+          className={tab === 'lookups' ? styles.tabActive : styles.tab}
+          onClick={() => setTab('lookups')}
+        >
+          <SlidersHorizontal size={16} aria-hidden />
+          Lookups
+        </button>
+        <button
+          type="button"
           className={tab === 'credentials' ? styles.tabActive : styles.tab}
           onClick={() => setTab('credentials')}
         >
@@ -47,7 +56,9 @@ export function PortalShell() {
       </nav>
 
       <main className={styles.main}>
-        {tab === 'product' ? <ProductTab /> : <CredentialsTab />}
+        {tab === 'product' && <ProductTab />}
+        {tab === 'lookups' && <LookupsTab />}
+        {tab === 'credentials' && <CredentialsTab />}
       </main>
     </div>
   );
