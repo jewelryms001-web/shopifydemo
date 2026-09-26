@@ -27,6 +27,9 @@ jobs:
           node scripts/test-batch-validate.js
           node scripts/test-check-text-overlap.js
 
+      - name: Validate Shopify taxonomy GID map
+        run: python3 scripts/validate-shopify-taxonomy-gids.py
+
       - name: Workflow patch scripts (dry sync)
         run: |
           python3 scripts/patch-production-scrape.py
