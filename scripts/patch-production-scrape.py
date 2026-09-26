@@ -100,7 +100,13 @@ AI_USER_SUFFIX = (
 
 APPLY_MERGE_BLOCK = r"""
 const structured = row.scrape_context?.structured || {};
-const category = SCRAPE.mergeField(structured, scraped, 'product_category', ['category']) || row.validated_category || '';
+const scrapedCategory = SCRAPE.mergeField(structured, scraped, 'product_category', ['category']) || '';
+const lookupCategory = String(row.validated_category || row['Product category'] || row.Type || '').trim();
+const category =
+  (lookupCategory.includes('>') ? lookupCategory : '') ||
+  scrapedCategory ||
+  lookupCategory ||
+  '';
 function isInternalSku(value) {
   const s = String(value || '').trim().toUpperCase();
   return /^[A-Z0-9]{2,4}-[A-Z0-9]{6}$/.test(s);

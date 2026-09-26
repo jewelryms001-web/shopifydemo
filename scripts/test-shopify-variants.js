@@ -86,6 +86,16 @@ assert(sizeOnlyBuilt.rows[0].option2 === 'Ponderosa Pine', 'single sheet colour 
 assert(sizeOnlyBuilt.scrapedOptionNames[0] === 'Size', 'sizes named Size');
 assert(sizeOnlyBuilt.scrapedOptionNames[1] === 'Color', 'colour named Color');
 
+// "Chinchilla" must not be misread as Length (substring "inch")
+const chinchillaRow = {
+  Colors: 'Chinchilla Chambray',
+  'Scraped variants': JSON.stringify([
+    { size: 'M', color: 'Chinchilla Chambray', option1: 'M', option2: null },
+  ]),
+};
+const chinchillaBuilt = VARIANTS.buildVariantRows(chinchillaRow);
+assert(chinchillaBuilt.scrapedOptionNames[1] === 'Color', 'Chinchilla Chambray is Color not Length');
+
 // Generic 10-colour preset must not be invented onto scraped rows
 const genericColorsRow = {
   ...sizeOnlyRow,

@@ -10,7 +10,7 @@ top,any,20,women,womens-tops,womens-tops,Broad word — lower priority
 tee,any,10,women,womens-tops,womens-tops,
 t-shirt,any,10,women,womens-tops,womens-tops,
 tank,any,10,women,womens-tops,womens-tops,
-shirt,any,15,women,womens-tops,womens-tops,Women's shirts
+shirt,any,15,women,womens-shirts,womens-shirts,Women's shirts (not blouses/tees)
 sweater,any,10,women,womens-tops,womens-tops,
 cardigan,any,10,women,womens-tops,womens-tops,
 hoodie,any,10,women,womens-outerwear,womens-outerwear,Outerwear not tops

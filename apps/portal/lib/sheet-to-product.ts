@@ -47,7 +47,7 @@ export function mapSheetRowToProduct(
     productUrl: g('Product URL') || productUrl,
     forceBrowser: /^true|yes|1$/i.test(g('Force browser')),
     vendor: g('Vendor'),
-    productCategory: g('Type') || g('Product category'),
+    productCategory: g('Type') || g('Product category') || g('Type (Product category)'),
     variantProfile: g('Variant profile') || EMPTY_PRODUCT.variantProfile,
     variantPresetId: g('Variant preset ID') || EMPTY_PRODUCT.variantPresetId,
     option1Name: g('Option 1 name') || EMPTY_PRODUCT.option1Name,

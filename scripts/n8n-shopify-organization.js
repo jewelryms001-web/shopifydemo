@@ -142,13 +142,11 @@ ORG.resolveDisclosures = function resolveDisclosures(row) {
 
 /** Shopify admin “Type” field (product_type on REST). */
 ORG.resolveShopifyProductType = function resolveShopifyProductType(row, listing) {
-  return String(
-    listing?.product_type ||
-      row.Type ||
-      row['Product category'] ||
-      row.validated_category ||
-      '',
+  const lookup = String(
+    row.Type || row['Product category'] || row.validated_category || '',
   ).trim();
+  if (lookup.includes('>')) return lookup;
+  return String(listing?.product_type || lookup || '').trim();
 };
 
 ORG.resolveCollectionHandle = function resolveCollectionHandle(row, listing) {

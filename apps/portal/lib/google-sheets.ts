@@ -115,6 +115,12 @@ function buildRowValues(
     const idx = headers.indexOf(col);
     if (idx >= 0) row[idx] = '';
   }
+  const category =
+    enrichment['Product category'] || enrichment.Type || '';
+  if (category) {
+    const aliasIdx = headers.indexOf('Type (Product category)');
+    if (aliasIdx >= 0) row[aliasIdx] = category;
+  }
   const urlIdx = headers.indexOf('Product URL');
   if (urlIdx >= 0 && enrichment['Product URL']) {
     row[urlIdx] = enrichment['Product URL'];
