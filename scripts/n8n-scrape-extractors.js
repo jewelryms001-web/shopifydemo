@@ -420,6 +420,74 @@ SCRAPE_EXTRACTORS.parseShopifyVariants = function parseShopifyVariants(product) 
   };
 };
 
+/** Colour words used to spot a colour name inside titles, tags, or handles. */
+SCRAPE_EXTRACTORS.COLOR_WORDS = [
+  'black', 'white', 'ivory', 'cream', 'bone', 'sand', 'stone', 'taupe', 'beige', 'khaki',
+  'camel', 'tan', 'brown', 'chocolate', 'espresso', 'rust', 'terracotta', 'orange', 'peach',
+  'coral', 'red', 'burgundy', 'wine', 'maroon', 'pink', 'blush', 'rose', 'fuchsia', 'purple',
+  'lilac', 'lavender', 'violet', 'navy', 'blue', 'indigo', 'denim', 'chambray', 'teal',
+  'turquoise', 'aqua', 'mint', 'sage', 'green', 'olive', 'forest', 'emerald', 'pine',
+  'yellow', 'mustard', 'gold', 'silver', 'grey', 'gray', 'charcoal', 'slate', 'heather',
+  'natural', 'nude', 'multi',
+];
+
+SCRAPE_EXTRACTORS.looksLikeColorName = function looksLikeColorName(text) {
+  const t = String(text || '').trim().toLowerCase();
+  if (!t || t.length > 40) return false;
+  return SCRAPE_EXTRACTORS.COLOR_WORDS.some((w) => new RegExp(`\\b${w}\\b`).test(t));
+};
+
+SCRAPE_EXTRACTORS.titleCaseColor = function titleCaseColor(text) {
+  return String(text || '')
+    .trim()
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .split(' ')
+    .map((w) => (w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w))
+    .join(' ');
+};
+
+/**
+ * Sites like Everlane sell one colour per product: Shopify options hold Size only and the
+ * colour lives in the title (`Sweater | Ponderosa Pine`), tags, or handle. Without this the
+ * Colors column stays empty and the Shopify draft loses the colour entirely.
+ */
+SCRAPE_EXTRACTORS.deriveSingleColor = function deriveSingleColor(product, productUrl) {
+  const p = product?.product || product || {};
+  const title = String(p.title || '');
+
+  const sepMatch = title.split(/\s+[|–—]\s+/);
+  if (sepMatch.length > 1) {
+    const tail = SCRAPE_EXTRACTORS.cleanText(sepMatch[sepMatch.length - 1]);
+    if (tail && SCRAPE_EXTRACTORS.looksLikeColorName(tail)) {
+      return SCRAPE_EXTRACTORS.titleCaseColor(tail);
+    }
+  }
+
+  const tags = Array.isArray(p.tags)
+    ? p.tags
+    : String(p.tags || '').split(',');
+  for (const rawTag of tags) {
+    const tag = SCRAPE_EXTRACTORS.cleanText(rawTag);
+    if (!tag || tag.includes(':') || /\d/.test(tag)) continue;
+    if (SCRAPE_EXTRACTORS.looksLikeColorName(tag) && tag.split(' ').length <= 3) {
+      return SCRAPE_EXTRACTORS.titleCaseColor(tag);
+    }
+  }
+
+  const handle = String(p.handle || productUrl || '');
+  const slug = handle.split('/').pop() || '';
+  const words = slug.split('-').filter(Boolean);
+  for (let take = 2; take >= 1; take--) {
+    const tail = words.slice(-take).join(' ');
+    if (tail && SCRAPE_EXTRACTORS.looksLikeColorName(tail)) {
+      return SCRAPE_EXTRACTORS.titleCaseColor(tail);
+    }
+  }
+
+  return '';
+};
+
 SCRAPE_EXTRACTORS.normalizeShopifyProduct = function normalizeShopifyProduct(json, baseUrl) {
   const p = json?.product;
   if (!p) return null;
@@ -427,6 +495,16 @@ SCRAPE_EXTRACTORS.normalizeShopifyProduct = function normalizeShopifyProduct(jso
   const img = p.images?.[0]?.src || p.image?.src || '';
   const parsed = SCRAPE_EXTRACTORS.parseShopifyVariants(json);
   const allImages = (p.images || []).map((i) => SCRAPE_EXTRACTORS.absolutizeUrl(i.src, baseUrl)).filter(Boolean);
+
+  let colors = parsed.colors;
+  let variants = parsed.variants;
+  if (colors.length === 0) {
+    const derived = SCRAPE_EXTRACTORS.deriveSingleColor(json, baseUrl);
+    if (derived) {
+      colors = [derived];
+      variants = variants.map((variant) => ({ ...variant, color: derived }));
+    }
+  }
 
   return {
     source: 'shopify_json',
@@ -440,9 +518,9 @@ SCRAPE_EXTRACTORS.normalizeShopifyProduct = function normalizeShopifyProduct(jso
     product_category: SCRAPE_EXTRACTORS.cleanText(p.product_type || ''),
     sku: String(v.sku || '').trim(),
     sizes: parsed.sizes.length ? parsed.sizes : (p.variants || []).map((x) => x.title).filter(Boolean),
-    colors: parsed.colors,
+    colors,
     lengths: parsed.lengths,
-    variants: parsed.variants,
+    variants,
     candidate_images: allImages.slice(0, 10),
   };
 };

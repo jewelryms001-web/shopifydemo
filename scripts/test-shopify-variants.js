@@ -67,6 +67,33 @@ const scrapedBuilt = VARIANTS.buildVariantRows(scrapedRow);
 assert(scrapedBuilt.source === 'scraped', 'scraped wins');
 assert(scrapedBuilt.rows.length === 2, 'uses scraped only');
 
+// Everlane-style: site sells one colour per product, scrape returns sizes only
+const sizeOnlyRow = {
+  'Option 1 name': 'Size',
+  'Option 1 values': 'XS,S,M,L',
+  'Option 2 name': 'Color',
+  'Option 2 values': 'Black,Navy,White',
+  Colors: 'Ponderosa Pine',
+  'Scraped variants': JSON.stringify([
+    { size: 'XS', color: '', option1: 'XS' },
+    { size: 'S', color: '', option1: 'S' },
+  ]),
+};
+const sizeOnlyBuilt = VARIANTS.buildVariantRows(sizeOnlyRow);
+assert(sizeOnlyBuilt.source === 'scraped', 'size-only scrape still wins');
+assert(sizeOnlyBuilt.rows.length === 2, 'no colour multiplication');
+assert(sizeOnlyBuilt.rows[0].option2 === 'Ponderosa Pine', 'single sheet colour applied');
+assert(sizeOnlyBuilt.scrapedOptionNames[0] === 'Size', 'sizes named Size');
+assert(sizeOnlyBuilt.scrapedOptionNames[1] === 'Color', 'colour named Color');
+
+// Generic 10-colour preset must not be invented onto scraped rows
+const genericColorsRow = {
+  ...sizeOnlyRow,
+  Colors: 'Black,Navy,White,Grey,Beige,Red,Olive,Tan,Blue,Burgundy',
+};
+const genericBuilt = VARIANTS.buildVariantRows(genericColorsRow);
+assert(genericBuilt.rows.every((r) => !r.option2), 'no fake colour from generic preset');
+
 // Full Shopify payload with dynamic option names
 const listing = { title: 'Test Shirt', description_html: '<p>x</p>', tags: 'shirt', collection: 'mens-shirts' };
 const payload = VARIANTS.buildShopifyPayload(

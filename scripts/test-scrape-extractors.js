@@ -44,6 +44,36 @@ assert(parsed.lengths.some((l) => l.includes('27.5')), 'lengths from options');
 assert(parsed.sizes.includes('26'), 'sizes from options');
 assert(parsed.variants[0].color === 'Dark Indigo', 'variant color mapped');
 
+// ── Single-colour products (Everlane: colour in title / tags / handle) ──
+const everlaneSizeOnly = {
+  product: {
+    title: 'Cashmere High V Boyfriend Sweater | Ponderosa Pine',
+    handle: 'womens-cashmere-high-v-boyfriend-sweater-ponderosa-pine',
+    tags: 'category: sweaters, fabric: cashmere, female, Green, Healthy Stock',
+    options: [{ name: 'Size', values: ['XS', 'S', 'M'] }],
+    variants: [
+      { option1: 'XS', option2: null, option3: null, title: 'XS', price: '200', sku: 'A1' },
+      { option1: 'S', option2: null, option3: null, title: 'S', price: '200', sku: 'A2' },
+    ],
+    images: [{ src: 'https://cdn.shopify.com/s/files/1/1/products/sweater.jpg' }],
+  },
+};
+const everlaneNorm = SCRAPE.normalizeShopifyProduct(everlaneSizeOnly, 'https://www.everlane.com/products/x');
+assert(everlaneNorm.colors[0] === 'Ponderosa Pine', 'colour derived from title suffix');
+assert(everlaneNorm.variants.every((v) => v.color === 'Ponderosa Pine'), 'colour applied to variants');
+assert(everlaneNorm.sizes.includes('XS'), 'sizes still parsed');
+
+const tagColorOnly = SCRAPE.deriveSingleColor({
+  product: {
+    title: 'Tissue Long-Sleeve Turtleneck',
+    handle: 'womens-tissue-long-sleeve-turtleneck-vintage-red',
+    tags: 'category: knit tops, female, New',
+  },
+});
+assert(tagColorOnly === 'Vintage Red', `colour from handle slug (got ${tagColorOnly})`);
+
+assert(SCRAPE.deriveSingleColor({ product: { title: 'Oxford Shirt', handle: 'mens-oxford-shirt', tags: '' } }) === '', 'no false colour');
+
 // ── Browserless /unblock JSON unwrap ──
 const luluHtml = '<html><meta property="og:image" content="https://images.lululemon.com/is/image/lululemon/abc123"><title>Wunder Puff</title></html>';
 const unblockPayload = JSON.stringify({ content: luluHtml, cookies: [], screenshot: null });
