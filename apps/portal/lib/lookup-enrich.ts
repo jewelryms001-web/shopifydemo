@@ -163,7 +163,13 @@ function resolveShopifyCategoryGid(
   if (kw) candidates.push(kw);
   const cat = productCategory.toLowerCase();
   const u = url.toLowerCase();
-  if (cat.includes('jean') || u.includes('/jeans/')) candidates.push('jeans', 'jean');
+  if (u.includes('trucker') || cat.includes('trucker')) candidates.unshift('trucker');
+  const denimBottoms =
+    (cat.includes('jean') || u.includes('/jeans/') || /\bdenim\b/.test(u)) &&
+    !u.includes('trucker') &&
+    !cat.includes('jacket') &&
+    !cat.includes('outerwear');
+  if (denimBottoms) candidates.push('jeans', 'jean');
   if (cat.includes('dress') || u.includes('/dress') || /-dress(?:-|\?|$)/.test(u))
     candidates.push('dress', 'dresses');
   if (cat.includes('t-shirt') || cat.includes('tee')) candidates.push('t-shirt', 'tshirt');

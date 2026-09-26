@@ -52,8 +52,27 @@ const dressRow = {
   Tags: "women's dresses, maxi style",
 };
 assert(
-  ORG.resolveTaxonomyGid(dressRow, { title: 'Chic Polka Dot Maxi Dress' }).endsWith('aa-1-13-1'),
+  ORG.resolveTaxonomyGid(dressRow, { title: 'Chic Polka Dot Maxi Dress' }).endsWith('aa-1-4'),
   'maxi dress maps to Dresses not Shirts',
+);
+
+const truckerRow = {
+  'Product URL': 'https://www.fashionnova.com/products/mens-denim-trucker-jacket-light-blue',
+  'Product category': 'Men > Outerwear > Jacket',
+  Title: 'Mens Denim Trucker Jacket',
+};
+assert(
+  ORG.resolveTaxonomyGid(truckerRow, {}).endsWith('aa-1-10-2-14'),
+  'denim trucker maps to Trucker Jackets taxonomy',
+);
+
+const explicitGid = {
+  'Shopify Category': 'gid://shopify/TaxonomyCategory/aa-1-10-2-14',
+  'Product category': 'Women > Tops',
+};
+assert(
+  ORG.resolveTaxonomyGid(explicitGid, {}).endsWith('aa-1-10-2-14'),
+  'sheet Shopify Category GID wins over haystack',
 );
 
 console.log('All shopify-organization tests passed');

@@ -35,7 +35,9 @@ def main() -> None:
     constants = data.get("constants") or {
         "SHIRTS": keywords.get("shirt", "aa-1-13-7"),
         "TSHIRTS": keywords.get("tshirt", "aa-1-13-8"),
-        "OUTERWEAR": keywords.get("jacket", "aa-1-13-3"),
+        "DRESSES": keywords.get("dress", "aa-1-4"),
+        "OUTERWEAR": keywords.get("jacket", "aa-1-10-2-11"),
+        "TRUCKER": keywords.get("trucker", "aa-1-10-2-14"),
     }
 
     org = ORG_PATH.read_text()
@@ -49,7 +51,7 @@ def main() -> None:
     new_const = js_constants(constants)
     org = re.sub(
         r"const SHIRTS = 'gid://shopify/TaxonomyCategory/[^']+';[\s\S]*?"
-        r"const OUTERWEAR = 'gid://shopify/TaxonomyCategory/[^']+';",
+        r"const TRUCKER = 'gid://shopify/TaxonomyCategory/[^']+';",
         new_const,
         org,
         count=1,
