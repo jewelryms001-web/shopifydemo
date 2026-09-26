@@ -1,6 +1,6 @@
 'use client';
 
-import { ExternalLink, Tag } from 'lucide-react';
+import { Copy, ExternalLink, Tag } from 'lucide-react';
 import type { ProductRecord } from '@/lib/product-types';
 import { pipelineIcon } from '@/lib/pipeline-icons';
 import styles from './portal.module.css';
@@ -10,9 +10,10 @@ type Props = {
   live?: boolean;
   /** Bumps image cache when user clicks Refresh preview. */
   refreshKey?: number;
+  onCopy?: (label: string, text: string) => void;
 };
 
-export function ShopifyPreviewCard({ product, live, refreshKey = 0 }: Props) {
+export function ShopifyPreviewCard({ product, live, refreshKey = 0, onCopy }: Props) {
   if (!product) {
     const Bag = pipelineIcon('bag');
     return (
@@ -98,8 +99,23 @@ export function ShopifyPreviewCard({ product, live, refreshKey = 0 }: Props) {
 
           <dl className={styles.shopifyMiniDl}>
             <div>
-              <dt>Handle</dt>
-              <dd>{product.urlHandle || '—'}</dd>
+              <dt title="Same slug as Shopify admin → Product → Search engine listing → URL handle">
+                Handle
+              </dt>
+              <dd className={styles.handleRow}>
+                <span>{product.urlHandle || '—'}</span>
+                {product.urlHandle && onCopy && (
+                  <button
+                    type="button"
+                    className={styles.inlineCopyBtn}
+                    onClick={() => onCopy('handle', product.urlHandle)}
+                    title="Copy Shopify handle"
+                    aria-label="Copy URL handle"
+                  >
+                    <Copy size={13} aria-hidden />
+                  </button>
+                )}
+              </dd>
             </div>
             <div>
               <dt>Collection</dt>
@@ -120,15 +136,28 @@ export function ShopifyPreviewCard({ product, live, refreshKey = 0 }: Props) {
           )}
 
           {product.shopifyProductUrl && (
-            <a
-              className={styles.draftLink}
-              href={product.shopifyProductUrl}
-              target="_blank"
-              rel="noreferrer"
-            >
-              View on storefront
-              <ExternalLink size={14} aria-hidden />
-            </a>
+            <div className={styles.storefrontRow}>
+              <a
+                className={styles.draftLink}
+                href={product.shopifyProductUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                View on storefront
+                <ExternalLink size={14} aria-hidden />
+              </a>
+              {onCopy && (
+                <button
+                  type="button"
+                  className={styles.inlineCopyBtn}
+                  onClick={() => onCopy('Shopify URL', product.shopifyProductUrl)}
+                  title="Copy Shopify product URL"
+                  aria-label="Copy Shopify product URL"
+                >
+                  <Copy size={13} aria-hidden />
+                </button>
+              )}
+            </div>
           )}
         </div>
       </div>
