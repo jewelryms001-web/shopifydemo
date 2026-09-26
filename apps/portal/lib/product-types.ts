@@ -48,6 +48,9 @@ export type ProductRecord = {
   shopifyImageUrl: string;
   shopifyProductUrl: string;
   taxonomyCategoryGid: string;
+  /** Resolved from GID via taxonomy-apparel-leaves.json (display only). */
+  taxonomyCategoryName: string;
+  taxonomyCategoryPath: string;
 };
 
 export type ScrapeLayer = {
@@ -112,4 +115,6 @@ export const EMPTY_PRODUCT: ProductRecord = {
   shopifyImageUrl: '',
   shopifyProductUrl: '',
   taxonomyCategoryGid: 'gid://shopify/TaxonomyCategory/aa-1-13-7',
+  taxonomyCategoryName: 'Shirts',
+  taxonomyCategoryPath: 'Apparel & Accessories > Clothing > Clothing Tops > Shirts',
 };

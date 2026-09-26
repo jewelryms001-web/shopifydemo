@@ -68,5 +68,7 @@ export function buildMangoLinenDemo(productUrl: string): ProductRecord {
     shopifyProductUrl:
       'https://8kqexi-2j.myshopify.com/products/lightweight-linen-shirt-for-men-in-light-blue',
     taxonomyCategoryGid: 'gid://shopify/TaxonomyCategory/aa-1-13-7',
+    taxonomyCategoryName: 'Shirts',
+    taxonomyCategoryPath: 'Apparel & Accessories > Clothing > Clothing Tops > Shirts',
   };
 }

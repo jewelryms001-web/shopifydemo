@@ -512,7 +512,20 @@ SCRAPE_EXTRACTORS.normalizeShopifyProduct = function normalizeShopifyProduct(jso
     title: SCRAPE_EXTRACTORS.cleanText(p.title || ''),
     description: SCRAPE_EXTRACTORS.cleanText(p.body_html || ''),
     image_url: SCRAPE_EXTRACTORS.absolutizeUrl(img, baseUrl),
-    competitor_price: v.price ? String(v.price) : '',
+    competitor_price: (() => {
+      const fromVariant = SCRAPE_EXTRACTORS.pickCompetitorPriceFromVariants(parsed.variants);
+      const head = v.price ? String(v.price) : '';
+      const headN = Number(SCRAPE_EXTRACTORS.normalizeRetailPriceAmount(head));
+      if (
+        fromVariant &&
+        (!head ||
+          !SCRAPE_EXTRACTORS.isPlausibleRetailMajorPrice(headN) ||
+          headN > Number(fromVariant) * 3)
+      ) {
+        return fromVariant;
+      }
+      return head ? SCRAPE_EXTRACTORS.normalizeRetailPriceAmount(head) : fromVariant;
+    })(),
     competitor_currency: SCRAPE_EXTRACTORS.normalizeCurrency(
       json.currency || p.currency || '',
       baseUrl,
@@ -652,10 +665,90 @@ SCRAPE_EXTRACTORS.extractPriceHeuristic = function extractPriceHeuristic(html) {
     const m = html.match(re);
     if (m) {
       const price = m[1].replace(/,/g, '');
-      if (Number(price) >= 50) return { price, currency };
+      const n = Number(price);
+      if (!Number.isFinite(n) || n <= 0) continue;
+      const min = currency === 'BDT' ? 50 : 1;
+      if (n >= min) return { price, currency };
     }
   }
   return { price: '', currency: '' };
+};
+
+/** Apparel / footwear retail in major currency units (not minor/cents). */
+SCRAPE_EXTRACTORS.isPlausibleRetailMajorPrice = function isPlausibleRetailMajorPrice(n) {
+  return Number.isFinite(n) && n >= 1 && n <= 5000;
+};
+
+SCRAPE_EXTRACTORS.normalizeRetailPriceAmount = function normalizeRetailPriceAmount(raw) {
+  const s = String(raw ?? '').trim().replace(/,/g, '');
+  if (!s) return '';
+  const n = Number(s);
+  if (!Number.isFinite(n) || n <= 0) return s;
+  const hasDecimal = s.includes('.');
+  if (!hasDecimal && n >= 1000) {
+    const asMajor = n / 100;
+    if (SCRAPE_EXTRACTORS.isPlausibleRetailMajorPrice(asMajor)) {
+      return String(Math.round(asMajor * 100) / 100);
+    }
+  }
+  return s;
+};
+
+SCRAPE_EXTRACTORS.pickCompetitorPriceFromVariants = function pickCompetitorPriceFromVariants(variants) {
+  const nums = [];
+  for (const v of variants || []) {
+    const raw = String(v.price ?? '').trim().replace(/,/g, '');
+    if (!raw) continue;
+    let n = Number(raw);
+    if (!Number.isFinite(n) || n <= 0) continue;
+    if (!raw.includes('.') && n >= 1000) {
+      const scaled = n / 100;
+      if (SCRAPE_EXTRACTORS.isPlausibleRetailMajorPrice(scaled)) n = scaled;
+    }
+    if (SCRAPE_EXTRACTORS.isPlausibleRetailMajorPrice(n)) nums.push(n);
+  }
+  if (!nums.length) return '';
+  return String(Math.min(...nums));
+};
+
+/**
+ * JSON-LD / meta sometimes emit wrong integers; Shopify variant prices are usually trustworthy.
+ */
+SCRAPE_EXTRACTORS.reconcileCompetitorPrice = function reconcileCompetitorPrice(structured, baseUrl) {
+  if (!structured || typeof structured !== 'object') return structured;
+  const sources = structured._sources || {};
+  let price = SCRAPE_EXTRACTORS.normalizeRetailPriceAmount(structured.competitor_price);
+  let currency = structured.competitor_currency || '';
+  const variantPrice = SCRAPE_EXTRACTORS.pickCompetitorPriceFromVariants(structured.variants);
+  const pNum = Number(price);
+  const vNum = Number(variantPrice);
+
+  const priceBad =
+    !price ||
+    !SCRAPE_EXTRACTORS.isPlausibleRetailMajorPrice(pNum) ||
+    (variantPrice && vNum > 0 && (pNum > vNum * 3 || pNum < vNum / 3));
+
+  if (variantPrice && priceBad) {
+    price = variantPrice;
+    sources.competitor_price = `${sources.competitor_price || 'unknown'}+variant_reconcile`;
+  }
+
+  const inferredCur = SCRAPE_EXTRACTORS.inferCurrencyFromUrl(baseUrl);
+  if (
+    price &&
+    currency === 'EUR' &&
+    inferredCur === 'USD' &&
+    Number(price) < 500 &&
+    !/\.(de|fr|it|es|nl|be|eu)\b|[?&]currency=eur|\b\/eu\//i.test(String(baseUrl || ''))
+  ) {
+    currency = 'USD';
+    sources.competitor_currency = sources.competitor_currency || 'url_infer';
+  }
+
+  structured.competitor_price = price;
+  structured.competitor_currency = currency;
+  structured._sources = sources;
+  return structured;
 };
 
 // ─── Merge tiers (production priority stack) ───────────────────────────────
@@ -750,7 +843,7 @@ SCRAPE_EXTRACTORS.buildStructuredProduct = function buildStructuredProduct(html,
     );
   }
 
-  return structured;
+  return SCRAPE_EXTRACTORS.reconcileCompetitorPrice(structured, baseUrl);
 };
 
 SCRAPE_EXTRACTORS.pickImageUrl = function pickImageUrl(scraped, row) {

@@ -31,6 +31,7 @@ jobs:
           node scripts/test-batch-validate.js
           node scripts/test-check-text-overlap.js
           node scripts/test-disclosure-enrich.js
+          node scripts/test-scrape-extractors.js
           npx tsx scripts/test-audience-gender.ts
           npx tsx scripts/test-taxonomy-suggest.ts
 
