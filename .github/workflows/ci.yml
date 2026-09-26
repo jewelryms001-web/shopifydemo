@@ -25,6 +25,7 @@ jobs:
           node scripts/test-shopify-variants.js
           node scripts/test-shopify-organization.js
           node scripts/test-batch-validate.js
+          node scripts/test-check-text-overlap.js
 
       - name: Workflow patch scripts (dry sync)
         run: |

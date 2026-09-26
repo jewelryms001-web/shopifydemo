@@ -27,6 +27,7 @@ bag,any,10,women,Women > Accessories > Handbag,one_size,womens-accessories,bag,
 belt,any,10,women,Women > Accessories > Belt,one_size,womens-accessories,accessory,
 hat,any,10,women,Women > Accessories > Hat,one_size,womens-accessories,accessory,
 linen shirt,title,5,men,Men > Shirts > Linen,clothing_alpha,mens-shirts,shirt,
+oxford,any,8,men,Men > Shirts > Oxford,clothing_alpha,mens-shirts,shirt,Everlane /products/mens-*-oxford-*
 shirt,any,15,men,Men > Shirts > Casual,clothing_alpha,mens-shirts,shirt,
 polo,any,10,men,Men > Shirts > Polo,clothing_alpha,mens-shirts,shirt,
 jean,any,10,men,Men > Jeans > Straight,clothing_numeric,mens-pants,jean,

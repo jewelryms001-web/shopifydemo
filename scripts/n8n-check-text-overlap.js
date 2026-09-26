@@ -6,6 +6,25 @@ const THRESHOLDS = {
   jaccardDescription: 0.50,
 };
 
+/** Product-type words that must repeat in an accurate title — ignore for title Jaccard only. */
+const TITLE_JACCARD_STOP = new Set([
+  'shirt', 'shirts', 'oxford', 'lightweight', 'oversized', 'mens', 'men', 'womens', 'women',
+  'the', 'and', 'for', 'with', 'in', 'a', 'an', 'of', 'to', 'your', 'our',
+  'tee', 'top', 'dress', 'jean', 'jeans', 'pant', 'pants', 'short', 'shorts',
+]);
+
+function stripTitleColorSuffix(title) {
+  return String(title || '')
+    .split('|')[0]
+    .split('–')[0]
+    .split('—')[0]
+    .trim();
+}
+
+function titleWordsForJaccard(words) {
+  return words.filter((w) => !TITLE_JACCARD_STOP.has(w));
+}
+
 function normalizeText(t) {
   return String(t || '')
     .replace(/<[^>]+>/g, ' ')
@@ -82,7 +101,7 @@ try {
 }
 
 const source = competitorSource(row);
-const originalTitle = source.title;
+const originalTitle = stripTitleColorSuffix(source.title);
 const originalDesc = source.desc;
 const generatedTitle = listing.title || '';
 const generatedDesc = listing.description_html || listing.description || '';
@@ -92,7 +111,9 @@ const origDescW = normalizeText(originalDesc);
 const genTitleW = normalizeText(generatedTitle);
 const genDescW = normalizeText(generatedDesc);
 
-const titleJaccard = Math.round(jaccardSimilarity(origTitleW, genTitleW) * 100);
+const titleJaccard = Math.round(
+  jaccardSimilarity(titleWordsForJaccard(origTitleW), titleWordsForJaccard(genTitleW)) * 100,
+);
 const descJaccard = Math.round(jaccardSimilarity(origDescW, genDescW) * 100);
 const titlePhrase = phraseOverlapPercent(origTitleW, genTitleW, 4);
 const descPhrase = phraseOverlapPercent(origDescW, genDescW, 5);
