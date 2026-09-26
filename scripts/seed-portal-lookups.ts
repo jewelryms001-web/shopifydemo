@@ -33,6 +33,7 @@ const datasets = [
   { id: 'prompt_library', rows: readCsv('sheet-prompt-library.csv') },
   { id: 'variant_library', rows: readCsv('sheet-variant-library.csv') },
   { id: 'taxonomy_keywords', rows: readTaxonomyKeywords() },
+  { id: 'disclosure_library', rows: readCsv('sheet-disclosure-library.csv') },
 ];
 
 async function main() {

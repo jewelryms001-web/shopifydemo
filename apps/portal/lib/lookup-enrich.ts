@@ -13,6 +13,7 @@ let cache: {
   prompts: Record<string, string>[];
   variants: Record<string, string>[];
   taxonomyKeywords: Record<string, string>;
+  disclosures: Record<string, string>[];
 } | null = null;
 
 let cacheSource: 'db' | 'csv' = 'csv';
@@ -34,6 +35,7 @@ export type EnrichmentMatchTrace = {
   variantPresetId: string;
   promptId: string;
   shopifyCategoryGid: string;
+  disclosurePresetId: string;
 };
 
 export const LOOKUP_DATASET_LABELS: Record<string, string> = {
@@ -43,6 +45,7 @@ export const LOOKUP_DATASET_LABELS: Record<string, string> = {
   prompt_library: 'AI prompts (Prompt ID → copy rules)',
   variant_library: 'Variant presets (sizes / colors)',
   taxonomy_keywords: 'Taxonomy keywords → Shopify category GID',
+  disclosure_library: 'Disclosures (care/fit → Shopify metafield custom.disclosures)',
 };
 
 export const LOOKUP_DATASET_IDS = [
@@ -52,6 +55,7 @@ export const LOOKUP_DATASET_IDS = [
   'prompt_library',
   'variant_library',
   'taxonomy_keywords',
+  'disclosure_library',
 ] as const;
 
 export type LookupDatasetId = (typeof LOOKUP_DATASET_IDS)[number];
@@ -106,6 +110,7 @@ function loadLookupTablesFromCsv() {
     prompts: readCsv('sheet-prompt-library.csv'),
     variants: readCsv('sheet-variant-library.csv'),
     taxonomyKeywords: loadTaxonomyKeywords(),
+    disclosures: readCsv('sheet-disclosure-library.csv'),
   };
 }
 
@@ -132,6 +137,7 @@ async function loadLookupTablesFromDb() {
       prompts: asRows('prompt_library'),
       variants: asRows('variant_library'),
       taxonomyKeywords,
+      disclosures: asRows('disclosure_library'),
     };
   } catch {
     return null;
@@ -149,6 +155,52 @@ export async function refreshLookupCache(force = false): Promise<void> {
 function loadLookupTables() {
   if (!cache) cache = loadLookupTablesFromCsv();
   return cache;
+}
+
+/** Mirrors Google Sheet DisclosureLibrary formulas (Master_Sheetv1). */
+export function resolveDisclosureFromLibrary(
+  rows: Record<string, string>[],
+  searchText: string,
+  variantProfile: string,
+): { presetId: string; disclosures: string } {
+  const search = searchText.toLowerCase();
+  let bestRow: Record<string, string> | null = null;
+  let bestPriority = -1;
+
+  for (const row of rows) {
+    const kw = String(row.keyword || '').trim().toLowerCase();
+    if (!kw || !search.includes(kw)) continue;
+    const pri = parseInt(String(row.priority || '0'), 10);
+    if (pri > bestPriority) {
+      bestPriority = pri;
+      bestRow = row;
+    }
+  }
+
+  if (bestRow) {
+    return {
+      presetId: String(bestRow.preset_id || '').trim(),
+      disclosures: String(bestRow.disclosure_text || '').trim(),
+    };
+  }
+
+  const byProfile = rows.find(
+    (r) => String(r.match_profile || '').trim() === variantProfile.trim(),
+  );
+  if (byProfile) {
+    return {
+      presetId: String(byProfile.preset_id || '').trim(),
+      disclosures: String(byProfile.disclosure_text || '').trim(),
+    };
+  }
+
+  const fallback =
+    rows.find((r) => String(r.preset_id || '').trim() === 'uk-general') ||
+    rows[rows.length - 1];
+  return {
+    presetId: String(fallback?.preset_id || 'uk-general').trim(),
+    disclosures: String(fallback?.disclosure_text || '').trim(),
+  };
 }
 
 function resolveShopifyCategoryGid(
@@ -529,7 +581,7 @@ export async function computeProductEnrichment(
 ): Promise<{ enrichment: SheetEnrichment; matched: EnrichmentMatchTrace }> {
   await refreshLookupCache();
   const url = normalizeProductUrl(productUrl);
-  const { productTypes, collections } = loadLookupTables();
+  const { productTypes, collections, disclosures: disclosureRows } = loadLookupTables();
   const urlGender = detectGenderFromUrl(url);
   const searchText = buildSearchText(url, opts);
 
@@ -564,6 +616,14 @@ export async function computeProductEnrichment(
   const promptId = resolvePromptId(productCategory, url, urlGender);
   const prompts = promptFields(promptId);
   const shopifyCategoryGid = resolveShopifyCategoryGid(typeRow, productCategory, url);
+  const disclosureSearch = [url, productCategory, opts?.title, opts?.description]
+    .filter(Boolean)
+    .join(' ');
+  const disclosure = resolveDisclosureFromLibrary(
+    disclosureRows,
+    disclosureSearch,
+    variantProfile,
+  );
 
   const out: SheetEnrichment = {
     'Product URL': url,
@@ -580,6 +640,8 @@ export async function computeProductEnrichment(
     'Option 3 values': variant.option3Values,
     Collection: collection,
     'Shopify Category': shopifyCategoryGid,
+    'Disclosure preset ID': disclosure.presetId,
+    Disclosures: disclosure.disclosures,
     ...prompts,
     'Batch run': '',
   };
@@ -602,6 +664,7 @@ export async function computeProductEnrichment(
       variantPresetId: variant.variantPresetId,
       promptId,
       shopifyCategoryGid,
+      disclosurePresetId: disclosure.presetId,
     },
   };
 }

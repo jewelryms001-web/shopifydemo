@@ -26,6 +26,7 @@ jobs:
           node scripts/test-shopify-organization.js
           node scripts/test-batch-validate.js
           node scripts/test-check-text-overlap.js
+          node scripts/test-disclosure-enrich.js
 
       - name: Validate Shopify taxonomy GID map
         run: python3 scripts/validate-shopify-taxonomy-gids.py

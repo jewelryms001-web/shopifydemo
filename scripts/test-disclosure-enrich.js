@@ -1,0 +1,31 @@
+#!/usr/bin/env node
+const ORG = require('./n8n-shopify-organization.js');
+
+function assert(cond, msg) {
+  if (!cond) throw new Error(msg);
+}
+
+const truckerRow = {
+  'Product URL': 'https://www.fashionnova.com/products/mens-denim-trucker-jacket-light-blue',
+  'Product category': 'Men > Outerwear > Jacket',
+  'Variant profile': 'clothing_alpha',
+  Disclosures: '',
+};
+const truckerText = ORG.resolveDisclosures(truckerRow, { title: 'Denim Trucker Jacket' });
+assert(truckerText.includes('trucker') || truckerText.includes('denim'), 'trucker disclosure text');
+
+const explicit = {
+  Disclosures: 'Custom care line from sheet.',
+  'Product category': 'Men > Shirts',
+};
+assert(ORG.resolveDisclosures(explicit, {}) === 'Custom care line from sheet.', 'sheet Disclosures wins');
+
+const shirtRow = {
+  'Product URL': 'https://shop.mango.com/men/shirts/linen-shirt',
+  'Product category': 'Men > Shirts > Linen',
+  'Variant profile': 'clothing_alpha',
+};
+const shirtText = ORG.resolveDisclosures(shirtRow, {});
+assert(shirtText.includes('30°C') || shirtText.includes('wash'), 'shirt keyword disclosure');
+
+console.log('All disclosure enrich tests passed');
