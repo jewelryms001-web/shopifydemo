@@ -4,6 +4,30 @@
 
 const ORG = {};
 
+ORG.DISCLOSURE_LIBRARY = [
+  {"preset_id": "uk-shirts", "match_profile": "clothing_alpha", "keyword": "shirt", "priority": "10", "disclosure_text": "Care: Machine wash at 30°C with similar colours. Do not bleach. Iron on low heat. Fit notes: Refer to size guide for chest and length. Colour may vary slightly between batches."},
+  {"preset_id": "uk-shirts", "match_profile": "clothing_alpha", "keyword": "blouse", "priority": "10", "disclosure_text": "Care: Machine wash at 30°C on gentle cycle. Cool iron if needed. Fabric content shown on garment label. Sizing follows UK alpha (XS–XXL)."},
+  {"preset_id": "uk-shirts", "match_profile": "clothing_alpha", "keyword": "tee", "priority": "10", "disclosure_text": "Care: Machine wash at 30°C inside out. Do not tumble dry on high heat. True-to-size UK fit; size up for relaxed fit."},
+  {"preset_id": "uk-outerwear", "match_profile": "clothing_alpha", "keyword": "hoodie", "priority": "8", "disclosure_text": "Care: Machine wash cold, gentle cycle. Do not iron decoration. Warm layer — check lining and fill on garment label. UK sizing; consider layering when choosing size."},
+  {"preset_id": "uk-outerwear", "match_profile": "clothing_alpha", "keyword": "trucker", "priority": "9", "disclosure_text": "Care: Machine wash cold inside out to preserve denim colour. Do not bleach. Line dry or tumble low. Classic trucker fit — size up for heavy layering. Hardware and wash may vary from photos."},
+  {"preset_id": "uk-outerwear", "match_profile": "clothing_alpha", "keyword": "jacket", "priority": "8", "disclosure_text": "Care: Follow garment care label. Professional clean for structured outerwear when stated. Designed for UK weather layering. Zip and pocket layout may vary by style."},
+  {"preset_id": "uk-outerwear", "match_profile": "clothing_alpha", "keyword": "bomber", "priority": "8", "disclosure_text": "Care: Machine wash cold or dry clean per label. Lightweight insulated layer. UK alpha sizing. Rib trims and hardware may differ from reference images."},
+  {"preset_id": "uk-outerwear", "match_profile": "clothing_alpha", "keyword": "puffer", "priority": "8", "disclosure_text": "Care: Machine wash gentle or specialist clean per fill type on label. Packable insulation — allow garment to loft after wash. True UK fit."},
+  {"preset_id": "uk-trousers", "match_profile": "clothing_numeric", "keyword": "trouser", "priority": "10", "disclosure_text": "Care: Machine wash at 30°C. Iron medium heat. Numeric waist sizing (inches). Inseam/length on label where applicable."},
+  {"preset_id": "uk-trousers", "match_profile": "clothing_numeric", "keyword": "pant", "priority": "10", "disclosure_text": "Care: Machine wash at 30°C. Tumble dry low if label allows. Waist sizing in inches. Check rise and leg shape on size chart."},
+  {"preset_id": "uk-trousers", "match_profile": "clothing_numeric", "keyword": "chino", "priority": "10", "disclosure_text": "Care: Wash at 30°C. Cool iron. Classic UK waist sizing. Colour may transfer when new — wash with similar tones first."},
+  {"preset_id": "uk-jeans", "match_profile": "clothing_numeric", "keyword": "jean", "priority": "5", "disclosure_text": "Care: Wash inside out at 30°C. Do not bleach. Denim may soften with wear. Waist × length sizing — see size guide."},
+  {"preset_id": "uk-jeans", "match_profile": "clothing_numeric", "keyword": "denim", "priority": "5", "disclosure_text": "Care: Cold wash to preserve colour. Stretch denim: follow label for tumble dry. UK waist and leg length combinations."},
+  {"preset_id": "uk-shoes", "match_profile": "footwear_uk", "keyword": "shoe", "priority": "10", "disclosure_text": "Fit: UK whole sizes. Try with intended socks. Materials and sole type on box/label. Allow breaking-in period for leather."},
+  {"preset_id": "uk-shoes", "match_profile": "footwear_uk", "keyword": "sneaker", "priority": "10", "disclosure_text": "Fit: UK sizing. True to size for most styles. Wipe clean; avoid machine wash unless label states trainer-safe."},
+  {"preset_id": "uk-shoes", "match_profile": "footwear_uk", "keyword": "boot", "priority": "10", "disclosure_text": "Fit: UK sizes. Waterproofing varies by style — check product details. Use shoe trees for leather care."},
+  {"preset_id": "uk-shoes", "match_profile": "footwear_uk", "keyword": "trainer", "priority": "10", "disclosure_text": "Fit: UK sizing. Suitable for everyday wear. Clean with damp cloth; air dry away from direct heat."},
+  {"preset_id": "uk-dresses", "match_profile": "clothing_alpha", "keyword": "dress", "priority": "10", "disclosure_text": "Care: Machine wash gentle or hand wash per label. UK alpha sizing. Length noted on size chart (mini/midi/maxi)."},
+  {"preset_id": "uk-bags", "match_profile": "one_size", "keyword": "bag", "priority": "10", "disclosure_text": "Care: Wipe with damp cloth. Avoid prolonged rain unless stated water-resistant. One size — check strap drop on listing."},
+  {"preset_id": "uk-bags", "match_profile": "one_size", "keyword": "belt", "priority": "10", "disclosure_text": "Sizing: belt length/width on label. Leather may require conditioning. Buckle finish may vary slightly."},
+  {"preset_id": "uk-general", "match_profile": "generic", "keyword": "", "priority": "99", "disclosure_text": "Care: Always follow the garment label. UK sizing standards apply. Colours and details may vary slightly from photography. Contact us before purchase if you need exact measurements."},
+];
+
 // Override via sheet column "Shopify Category" (full TaxonomyCategory GID).
 ORG.TAXONOMY_GIDS = {
   "accessory": 'gid://shopify/TaxonomyCategory/aa-5-4',
@@ -156,8 +180,52 @@ ORG.resolveTaxonomyLabel = function resolveTaxonomyLabel(row, listing) {
   return '';
 };
 
-ORG.resolveDisclosures = function resolveDisclosures(row) {
-  return String(row.Disclosures || row.disclosures || '').trim();
+
+ORG.resolveDisclosureFromLibrary = function resolveDisclosureFromLibrary(searchText, variantProfile) {
+  const search = String(searchText || '').toLowerCase();
+  const profile = String(variantProfile || '').trim();
+  let bestRow = null;
+  let bestPriority = -1;
+  for (const row of ORG.DISCLOSURE_LIBRARY || []) {
+    const kw = String(row.keyword || '').trim().toLowerCase();
+    if (!kw || !search.includes(kw)) continue;
+    const pri = parseInt(String(row.priority || '0'), 10);
+    if (pri > bestPriority) {
+      bestPriority = pri;
+      bestRow = row;
+    }
+  }
+  if (bestRow) {
+    return {
+      presetId: String(bestRow.preset_id || '').trim(),
+      disclosures: String(bestRow.disclosure_text || '').trim(),
+    };
+  }
+  const byProfile = (ORG.DISCLOSURE_LIBRARY || []).find(
+    (r) => String(r.match_profile || '').trim() === profile,
+  );
+  if (byProfile) {
+    return {
+      presetId: String(byProfile.preset_id || '').trim(),
+      disclosures: String(byProfile.disclosure_text || '').trim(),
+    };
+  }
+  const fallback =
+    (ORG.DISCLOSURE_LIBRARY || []).find((r) => String(r.preset_id || '').trim() === 'uk-general') ||
+    (ORG.DISCLOSURE_LIBRARY || [])[(ORG.DISCLOSURE_LIBRARY || []).length - 1];
+  return {
+    presetId: String(fallback?.preset_id || 'uk-general').trim(),
+    disclosures: String(fallback?.disclosure_text || '').trim(),
+  };
+};
+
+ORG.resolveDisclosures = function resolveDisclosures(row, listing) {
+  const explicit = String(row.Disclosures || row.disclosures || '').trim();
+  if (explicit) return explicit;
+  const hay = ORG.buildTaxonomyHaystack(row, listing);
+  const profile = String(row['Variant profile'] || row.variant_profile || '').trim();
+  const hit = ORG.resolveDisclosureFromLibrary(hay, profile);
+  return hit.disclosures || '';
 };
 
 /** Shopify admin “Type” field (product_type on REST). */
@@ -195,7 +263,7 @@ ORG.enrichProduct = function enrichProduct(product, row, listing) {
   return {
     category_gid: ORG.resolveTaxonomyGid(row, listing),
     collection_handle: collectionHandle,
-    disclosures: ORG.resolveDisclosures(row),
+    disclosures: ORG.resolveDisclosures(row, listing),
   };
 };
 
@@ -205,7 +273,7 @@ ORG.enrichProduct = function enrichProduct(product, row, listing) {
 ORG.buildGraphqlEnrichment = function buildGraphqlEnrichment(row, productRestId, listing) {
   const productGid = ORG.productGid(productRestId);
   const categoryGid = ORG.resolveTaxonomyGid(row, listing);
-  const disclosures = ORG.resolveDisclosures(row);
+  const disclosures = ORG.resolveDisclosures(row, listing);
 
   const parts = [];
   const variables = {};

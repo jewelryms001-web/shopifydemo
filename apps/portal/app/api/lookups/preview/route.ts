@@ -38,6 +38,8 @@ export async function POST(req: Request) {
     'Option 2 values',
     'Prompt ID',
     'Shopify Category',
+    'Disclosure preset ID',
+    'Disclosures',
   ] as const;
 
   const starterPack: Record<string, string> = {};

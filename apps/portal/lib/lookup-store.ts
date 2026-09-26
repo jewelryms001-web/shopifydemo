@@ -14,6 +14,7 @@ const CSV_FALLBACK_FILES: Record<LookupDatasetId, string[]> = {
   prompt_library: ['sheet-prompt-library.csv'],
   variant_library: ['sheet-variant-library.csv'],
   taxonomy_keywords: ['shopify-taxonomy-gids.json', 'lookup/shopify-taxonomy-gids.json'],
+  disclosure_library: ['sheet-disclosure-library.csv'],
 };
 
 function isDatasetId(id: string): id is LookupDatasetId {

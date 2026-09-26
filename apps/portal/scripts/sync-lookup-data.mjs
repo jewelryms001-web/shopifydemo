@@ -16,6 +16,7 @@ const files = [
   ['lookup/lookup-product-type-map.csv', 'lookup-product-type-map.csv'],
   ['lookup/lookup-collection-map.csv', 'lookup-collection-map.csv'],
   ['sheet-prompt-library.csv', 'sheet-prompt-library.csv'],
+  ['sheet-disclosure-library.csv', 'sheet-disclosure-library.csv'],
   ['sheet-variant-library.csv', 'sheet-variant-library.csv'],
   ['lookup/shopify-taxonomy-gids.json', 'shopify-taxonomy-gids.json'],
 ];

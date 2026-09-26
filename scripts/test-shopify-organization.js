@@ -20,8 +20,9 @@ assert(gql.body.query.includes('productSet'), 'has category mutation');
 assert(gql.body.query.includes('metafieldsSet'), 'has disclosures mutation');
 assert(gql.body.variables.metafields[0].value.includes('nylon'), 'disclosures value');
 
-const skip = ORG.buildGraphqlEnrichment({}, 1, {});
-assert(skip.skip, 'skips when empty');
+const bare = ORG.buildGraphqlEnrichment({}, 1, {});
+assert(!bare.skip, 'uk-general disclosure applies when sheet Disclosures empty');
+assert(bare.body.query.includes('metafieldsSet'), 'disclosures mutation on bare row');
 
 // Mango linen shirt — must be Shirts, NOT T-Shirts
 const mangoRow = {
