@@ -26,7 +26,9 @@ def main() -> None:
     else:
         raise SystemExit("Build Shopify product node not found")
 
-    WORKFLOW.write_text(json.dumps(data, indent=2) + "\n")
+    raw = WORKFLOW.read_text()
+    ensure_ascii = raw.isascii()
+    WORKFLOW.write_text(json.dumps(data, indent=2, ensure_ascii=ensure_ascii) + "\n")
     print("Synced Build Shopify product node")
 
 
