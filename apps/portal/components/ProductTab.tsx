@@ -1,6 +1,6 @@
 'use client';
 
-import { Link2, Play, RefreshCw, RotateCcw, X } from 'lucide-react';
+import { Copy, Link2, Play, RefreshCw, RotateCcw, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ProductRecord } from '@/lib/product-types';
 import { PIPELINE_STEPS } from '@/lib/demo-payload';
@@ -15,9 +15,6 @@ import {
 } from '@/lib/portal-session';
 import { ShopifyPreviewCard } from './ShopifyPreviewCard';
 import styles from './portal.module.css';
-
-const DEFAULT_URL =
-  'https://shop.mango.com/us/en/p/men/shirts/linen/regular-fit-100-linen-shirt/37031400/51/00';
 
 const STEP_MS = 650;
 const POLL_MS = 3000;
@@ -161,7 +158,8 @@ function confirmClearUrl(hasProduct: boolean, running: boolean, hasUrl: boolean)
 }
 
 export function ProductTab() {
-  const [url, setUrl] = useState(DEFAULT_URL);
+  const [url, setUrl] = useState('');
+  const [copyToast, setCopyToast] = useState<string | null>(null);
   const [product, setProduct] = useState<ProductRecord | null>(null);
   const [running, setRunning] = useState(false);
   const [activeStep, setActiveStep] = useState(-1);
@@ -185,7 +183,7 @@ export function ProductTab() {
     const snap = readRunSnapshot();
     if (snap?.product) {
       setProduct(snap.product);
-      setUrl(snap.url || DEFAULT_URL);
+      if (snap.url) setUrl(snap.url);
       setHasSavedRun(true);
       setDoneSteps(new Set(PIPELINE_STEPS.map((s) => s.id)));
       setActiveStep(-1);
@@ -248,6 +246,8 @@ export function ProductTab() {
         );
       } else if (data.sheetHint && data.sheetRowFound === false) {
         setStatusHint(String(data.sheetHint));
+      } else if (data.waitingForShopify && data.waitingHint) {
+        setStatusHint(String(data.waitingHint));
       } else if (hint?.shopifyProductUrl?.startsWith('http')) {
         setStatusHint('Shopify URL on sheet — waiting for Run to finish…');
       } else if (hint?.title) {
@@ -269,7 +269,7 @@ export function ProductTab() {
 
   const pollJob = useCallback(
     async (jobId: string, n8nExecutionsUrl?: string) => {
-      const maxAttempts = 120;
+      const maxAttempts = 240;
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
         const res = await fetch(`/api/jobs/${jobId}`);
         const data = await res.json();
@@ -314,7 +314,9 @@ export function ProductTab() {
         await new Promise((r) => setTimeout(r, POLL_MS));
       }
       clearActiveJob();
-      throw new Error('Timed out waiting for sheet (try Refresh sheet or check n8n execution)');
+      throw new Error(
+        'Timed out waiting for Shopify URL (12 min). Refresh sheet — if QA is PASS but no Shopify URL, open n8n and check “Download ImgBB for Shopify”. Wait 5+ min after ImgBB errors before RETRY; keep Generated Image URL on the row.',
+      );
     },
     [applyPollPayload, url],
   );
@@ -410,6 +412,18 @@ export function ProductTab() {
     if (!confirmClearUrl(Boolean(product), running, Boolean(url.trim()))) return;
     setUrl('');
     setError(null);
+  }
+
+  async function copyToClipboard(label: string, text: string) {
+    const value = text.trim();
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopyToast(`Copied ${label}`);
+      window.setTimeout(() => setCopyToast(null), 2200);
+    } catch {
+      setError(`Could not copy ${label} — select and copy manually`);
+    }
   }
 
   async function runDemoAnimation() {
@@ -518,9 +532,19 @@ export function ProductTab() {
               type="url"
               value={url}
               onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://shop.mango.com/…"
+              placeholder="Paste competitor product URL (https://…)"
               disabled={running}
             />
+            <button
+              type="button"
+              className={styles.urlCopyBtn}
+              onClick={() => void copyToClipboard('URL', url)}
+              disabled={running || !url.trim()}
+              title="Copy URL"
+              aria-label="Copy competitor URL"
+            >
+              <Copy size={16} aria-hidden />
+            </button>
             <button
               type="button"
               className={styles.urlClearBtn}
@@ -569,23 +593,27 @@ export function ProductTab() {
             </button>
             <button
               type="button"
-              className={styles.textToolBtn}
+              className={[styles.textToolBtn, styles.dangerToolBtn].join(' ')}
               onClick={() => {
                 if (
                   !window.confirm(
-                    'Clear saved Run from this browser tab? You can still Refresh from sheet or Run again.',
+                    'Delete the last saved Run from this browser? Fields on screen stay until you refresh from sheet or start a new Run.',
                   )
                 ) {
                   return;
                 }
                 clearRunSnapshot();
                 setHasSavedRun(false);
+                setStatusHint('Saved Run cleared from this browser tab');
               }}
               disabled={running || !hasSavedRun}
+              title="Remove last saved Run snapshot (browser only)"
             >
-              Forget saved run
+              <Trash2 size={14} aria-hidden />
+              Delete saved run
             </button>
           </div>
+          {copyToast && <p className={styles.copyToast}>{copyToast}</p>}
           {mode === 'n8n' && authChecked && !qaUser && (
             <p className={styles.errorBanner}>
               QA sign-in required to run. Use Register or Sign in (top-right).
@@ -675,6 +703,7 @@ export function ProductTab() {
           product={product}
           live={!running && product != null}
           refreshKey={previewRefreshKey}
+          onCopy={copyToClipboard}
         />
       </aside>
     </div>

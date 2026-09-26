@@ -165,9 +165,25 @@ export async function GET(_req: Request, { params }: Params) {
     sheetHint: row
       ? undefined
       : 'No sheet row found for this URL. On Render, GOOGLE_SHEETS_ID and GOOGLE_SHEETS_RANGE must match n8n (Master_Sheetv1!A:BF).',
+    waitingForShopify: Boolean(row && isSheetRowWaitingForShopify(row)),
     waitingHint:
       row && isSheetRowWaitingForShopify(row)
-        ? 'QA passed on sheet — waiting for Shopify Product URL (n8n draft step still running).'
+        ? (() => {
+            const hasImgbb = Boolean(String(row['Generated Image URL'] || '').trim());
+            const batch = String(row['Batch run'] || '').trim().toUpperCase();
+            return [
+              'QA passed — Shopify step still running (Create product → Download ImgBB for Shopify → image upload).',
+              'This often takes 2–8 minutes; ImgBB may retry up to 4 times with backoff.',
+              hasImgbb
+                ? 'Generated Image URL is on the sheet — n8n is attaching it to Shopify.'
+                : 'If it fails, check n8n node “Download ImgBB for Shopify” on the execution.',
+              batch === 'RETRY' || batch === 'GO'
+                ? 'After an ImgBB rate limit, wait 5+ minutes before Run again (keep Generated Image URL on the row).'
+                : '',
+            ]
+              .filter(Boolean)
+              .join(' ');
+          })()
         : row &&
             !completeForJob &&
             !(sheetPreview?.scrapeStatus || sheetPreview?.title)
