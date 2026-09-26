@@ -2,7 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { csvToRecords } from './csv-parse';
 import { getPrisma } from './prisma';
+import {
+  detectGenderFromUrl,
+  type AudienceGender,
+} from './audience-gender';
 import { normalizeProductUrl } from './sheet-to-product';
+
+export { detectGenderFromUrl } from './audience-gender';
+export type { AudienceGender, AudienceChoice } from './audience-gender';
 
 export type SheetEnrichment = Record<string, string>;
 
@@ -22,11 +29,17 @@ export type LookupEnrichOpts = {
   /** Used when keyword rules use match_where=title (e.g. after partial scrape). */
   title?: string;
   description?: string;
+  /** When URL has no /men/ /women/ /kids/, portal sends manual audience for lookups. */
+  audienceGender?: AudienceGender;
 };
 
 export type EnrichmentMatchTrace = {
   lookupSource: 'db' | 'csv';
   urlGender: 'men' | 'women' | 'kids' | null;
+  detectedFromUrl: AudienceGender | null;
+  audienceGender: AudienceGender | null;
+  genderAmbiguous: boolean;
+  audienceSource: 'url' | 'manual' | 'unset';
   searchText: string;
   vendor: { domain: string; vendor: string } | null;
   productTypeRule: Record<string, string> | null;
@@ -249,14 +262,6 @@ function resolveShopifyCategoryGid(
   return '';
 }
 
-export function detectGenderFromUrl(url: string): 'men' | 'women' | 'kids' | null {
-  const u = url.toLowerCase();
-  if (/\/women\/|\/mujer\/|womens-/.test(u)) return 'women';
-  if (/\/men\/|\/hombre\/|\/mens\/|-mens-|mens-/.test(u)) return 'men';
-  if (/\/kids\/|\/boys\/|\/girls\/|\/children\//.test(u)) return 'kids';
-  return null;
-}
-
 /** When URL has no /women/ or /men/, use resolved lookup category (e.g. Women > Shirts). */
 export function detectGenderFromProductCategory(productCategory: string): 'men' | 'women' | 'kids' | null {
   const c = productCategory.trim().toLowerCase();
@@ -399,21 +404,21 @@ function resolveVariantPreset(
 
 function applyUrlCategoryHints(
   url: string,
-  urlGender: 'men' | 'women' | 'kids' | null,
+  lookupGender: 'men' | 'women' | 'kids' | null,
   typeRow: Record<string, string> | null,
 ) {
   const u = url.toLowerCase();
   const base = typeRow?.product_type || '';
   // Denim trucker jackets (Fashion Nova etc.) — slug has "denim" but not "jacket"
   if (u.includes('trucker')) {
-    const women = urlGender === 'women' || (u.includes('women') && !u.includes('mens'));
+    const women = lookupGender === 'women' || (u.includes('women') && !u.includes('mens'));
     return {
       product_type: women ? 'Women > Outerwear > Jacket' : 'Men > Outerwear > Jacket',
       variant_profile: 'clothing_alpha',
       collection_handle: women ? 'womens-outerwear' : 'mens-outerwear',
     };
   }
-  if (urlGender === 'men' || u.includes('/men/') || u.includes('/mens/') || /\bmens[-/]/.test(u)) {
+  if (lookupGender === 'men' || u.includes('/men/') || u.includes('/mens/') || /\bmens[-/]/.test(u)) {
     if (u.includes('oxford') || u.includes('-oxford-'))
       return {
         product_type: 'Men > Shirts > Oxford',
@@ -445,12 +450,44 @@ function applyUrlCategoryHints(
         collection_handle: 'mens-pants',
       };
   }
-  if (urlGender === 'women' || u.includes('women') || u.includes('womens')) {
+  if (lookupGender === 'women' || u.includes('women') || u.includes('womens')) {
     if (u.includes('-dress') || u.includes('/dress') || /\bmidi-dress\b/.test(u)) {
       return {
         product_type: 'Women > Dresses > Casual',
         variant_profile: 'clothing_alpha',
         collection_handle: 'womens-dresses',
+      };
+    }
+  }
+  if (lookupGender === 'men' && !/\bwomen'?s?\b/.test(u)) {
+    if (/\b(jean|jeans|denim)\b/.test(u) && !u.includes('trucker')) {
+      return {
+        product_type: 'Men > Jeans > Straight',
+        variant_profile: 'clothing_numeric',
+        collection_handle: 'mens-pants',
+      };
+    }
+    if (/\b(pant|pants|chino|trouser|jogger|baggy|straight|wide-leg)\b/.test(u)) {
+      return {
+        product_type: 'Men > Pants > Casual',
+        variant_profile: 'clothing_alpha',
+        collection_handle: 'mens-pants',
+      };
+    }
+  }
+  if (lookupGender === 'women' && !/\bmens?\b/.test(u)) {
+    if (/\b(jean|jeans|denim)\b/.test(u) && !u.includes('trucker')) {
+      return {
+        product_type: 'Women > Jeans > Straight',
+        variant_profile: 'clothing_numeric',
+        collection_handle: 'womens-bottoms',
+      };
+    }
+    if (/\b(pant|pants|legging|baggy|straight|wide-leg)\b/.test(u)) {
+      return {
+        product_type: 'Women > Pants > Casual',
+        variant_profile: 'clothing_alpha',
+        collection_handle: 'womens-bottoms',
       };
     }
   }
@@ -582,11 +619,18 @@ export async function computeProductEnrichment(
   await refreshLookupCache();
   const url = normalizeProductUrl(productUrl);
   const { productTypes, collections, disclosures: disclosureRows } = loadLookupTables();
-  const urlGender = detectGenderFromUrl(url);
+  const detectedFromUrl = detectGenderFromUrl(url);
+  const lookupGender = opts?.audienceGender ?? detectedFromUrl;
+  const genderAmbiguous = !detectedFromUrl && !opts?.audienceGender;
+  const audienceSource = opts?.audienceGender
+    ? 'manual'
+    : detectedFromUrl
+      ? 'url'
+      : 'unset';
   const searchText = buildSearchText(url, opts);
 
-  const typeRow = pickBestMapRow(productTypes, url, urlGender, searchText);
-  const hinted = applyUrlCategoryHints(url, urlGender, typeRow);
+  const typeRow = pickBestMapRow(productTypes, url, lookupGender, searchText);
+  const hinted = applyUrlCategoryHints(url, lookupGender, typeRow);
   const usedUrlCategoryHint = Boolean(
     hinted &&
       (hinted.product_type !== typeRow?.product_type ||
@@ -599,7 +643,7 @@ export async function computeProductEnrichment(
     hinted?.collection_handle || typeRow?.collection_handle || '';
 
   const categoryGender = detectGenderFromProductCategory(productCategory);
-  const collGender = urlGender ?? categoryGender;
+  const collGender = lookupGender ?? categoryGender;
   const collRow = pickBestMapRow(collections, url, collGender, searchText);
   let collection = collRow?.collection_handle || collectionFromType;
   if (
@@ -613,7 +657,7 @@ export async function computeProductEnrichment(
   const vendorMatch = resolveVendorMatch(url);
   const vendor = vendorMatch?.vendor || '';
   const variant = resolveVariantPreset(variantProfile, productCategory, url);
-  const promptId = resolvePromptId(productCategory, url, urlGender);
+  const promptId = resolvePromptId(productCategory, url, lookupGender);
   const prompts = promptFields(promptId);
   const shopifyCategoryGid = resolveShopifyCategoryGid(typeRow, productCategory, url);
   const disclosureSearch = [url, productCategory, opts?.title, opts?.description]
@@ -639,6 +683,9 @@ export async function computeProductEnrichment(
     'Option 3 name': variant.option3Name,
     'Option 3 values': variant.option3Values,
     Collection: collection,
+    'Target audience': lookupGender
+      ? lookupGender.charAt(0).toUpperCase() + lookupGender.slice(1)
+      : '',
     'Shopify Category': shopifyCategoryGid,
     'Disclosure preset ID': disclosure.presetId,
     Disclosures: disclosure.disclosures,
@@ -655,7 +702,11 @@ export async function computeProductEnrichment(
     enrichment: out,
     matched: {
       lookupSource: cacheSource,
-      urlGender,
+      urlGender: lookupGender,
+      detectedFromUrl,
+      audienceGender: lookupGender,
+      genderAmbiguous,
+      audienceSource,
       searchText,
       vendor: vendorMatch,
       productTypeRule: typeRow,

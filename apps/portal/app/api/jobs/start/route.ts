@@ -8,6 +8,7 @@ import {
   n8nExecutionsDashboardUrl,
   triggerN8nProductUrl,
 } from '@/lib/n8n-webhook';
+import { detectGenderFromUrl, parseAudienceGender } from '@/lib/audience-gender';
 import { processProductFromUrl } from '@/lib/process-product';
 import { insertProduct } from '@/lib/db';
 
@@ -15,7 +16,7 @@ export const runtime = 'nodejs';
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
-  let body: { url?: string };
+  let body: { url?: string; audienceGender?: string };
   try {
     body = await req.json();
   } catch {
@@ -41,8 +42,21 @@ export async function POST(req: Request) {
         { status: 401 },
       );
     }
+    const manualAudience = parseAudienceGender(body.audienceGender);
+    const detectedAudience = detectGenderFromUrl(url);
+    const audienceGender = manualAudience ?? detectedAudience;
+    if (!audienceGender) {
+      return NextResponse.json(
+        {
+          error:
+            'This URL has no /men/, /women/, or /kids/ path. Choose Men, Women, or Kids on the Product tab before Run.',
+        },
+        { status: 400 },
+      );
+    }
+
     const job = await createJob(url, qaUserId);
-    await prepareSheetRowForProductUrl(url);
+    await prepareSheetRowForProductUrl(url, { audienceGender });
     const baselineRow = await findSheetRowByUrl(url);
     if (baselineRow) {
       await updateJobSheetBaseline(job.id, sheetRowFingerprint(baselineRow));
