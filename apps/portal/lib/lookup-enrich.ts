@@ -199,6 +199,26 @@ export function detectGenderFromUrl(url: string): 'men' | 'women' | 'kids' | nul
   return null;
 }
 
+/** When URL has no /women/ or /men/, use resolved lookup category (e.g. Women > Shirts). */
+export function detectGenderFromProductCategory(productCategory: string): 'men' | 'women' | 'kids' | null {
+  const c = productCategory.trim().toLowerCase();
+  if (c.startsWith('women >') || c.startsWith('women>')) return 'women';
+  if (c.startsWith('men >') || c.startsWith('men>')) return 'men';
+  if (c.startsWith('kids >') || c.startsWith('kids>')) return 'kids';
+  return null;
+}
+
+function collectionConflictsWithGender(
+  handle: string,
+  gender: 'men' | 'women' | 'kids' | null,
+): boolean {
+  if (!gender || !handle) return false;
+  const h = handle.toLowerCase();
+  if (gender === 'women' && (h.startsWith('mens-') || h === 'mens')) return true;
+  if (gender === 'men' && (h.startsWith('womens-') || h === 'womens')) return true;
+  return false;
+}
+
 function genderMatches(rowGender: string, urlGender: 'men' | 'women' | 'kids' | null) {
   const g = rowGender.trim().toLowerCase();
   if (!g) return true;
@@ -506,8 +526,17 @@ export async function computeProductEnrichment(
   const collectionFromType =
     hinted?.collection_handle || typeRow?.collection_handle || '';
 
-  const collRow = pickBestMapRow(collections, url, urlGender, searchText);
-  const collection = collRow?.collection_handle || collectionFromType;
+  const categoryGender = detectGenderFromProductCategory(productCategory);
+  const collGender = urlGender ?? categoryGender;
+  const collRow = pickBestMapRow(collections, url, collGender, searchText);
+  let collection = collRow?.collection_handle || collectionFromType;
+  if (
+    collectionFromType &&
+    categoryGender &&
+    collectionConflictsWithGender(collection, categoryGender)
+  ) {
+    collection = collectionFromType;
+  }
 
   const vendorMatch = resolveVendorMatch(url);
   const vendor = vendorMatch?.vendor || '';
