@@ -191,11 +191,37 @@ const fnRow = {
   'Source Title':
     'Buy Unbothered Queen Ripped Straight Leg Jeans in Vintage Wash from Fashion Nova.',
 };
+// CSV uk-jeans has 3 sell colours — portal path keeps them even with ?color= URL
 const fnBuilt = VARIANTS.buildVariantRows(fnRow);
-assert(fnBuilt.rows.length === 18, `FN vintage wash 6×3×1 = 18 (got ${fnBuilt.rows.length})`);
-assert(
-  fnBuilt.rows.every((r) => r.option3 === 'Vintage Wash'),
-  'single inferred colour from URL',
-);
+assert(fnBuilt.rows.length === 54, `FN with 3-colour preset = 54 (got ${fnBuilt.rows.length})`);
+
+const fnTenColorRow = {
+  ...fnRow,
+  'Option 3 values': 'Black,Indigo,Khaki,Stone,Grey,Brown,Navy,Olive,Tan,White',
+};
+const fnTenBuilt = VARIANTS.buildVariantRows(fnTenColorRow);
+assert(fnTenBuilt.rows.length === 18, `FN 10-colour preset + URL → 1 colour (got ${fnTenBuilt.rows.length})`);
+
+// Portal already set 3 sell colours — URL slug must not collapse preset
+const portalColorsRow = {
+  ...fnRow,
+  Colors: 'Black,Indigo,Stone',
+};
+const portalBuilt = VARIANTS.buildVariantRows(portalColorsRow);
+assert(portalBuilt.rows.length === 54, 'portal 3 colours kept (54 variants)');
+assert(portalBuilt.rows.every((r) => ['Black', 'Indigo', 'Stone'].includes(r.option3)), 'sell colours');
+
+// Scrape [] or junk → preset from Option columns
+const emptyScrapeRow = {
+  ...csvJeansRow,
+  'Scraped variants': '[]',
+};
+assert(VARIANTS.buildVariantRows(emptyScrapeRow).rows.length === 54, 'empty scrape uses preset');
+
+const junkScrapeRow = {
+  ...csvJeansRow,
+  'Scraped variants': JSON.stringify([{}, { size: '' }]),
+};
+assert(VARIANTS.buildVariantRows(junkScrapeRow).source === 'library', 'junk scrape falls back to library');
 
 console.log('All shopify-variants tests passed');

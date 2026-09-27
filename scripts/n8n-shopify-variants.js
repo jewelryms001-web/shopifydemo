@@ -209,8 +209,12 @@ VARIANTS.inferSingleProductColor = function inferSingleProductColor(row) {
 VARIANTS.applySingleProductColor = function applySingleProductColor(options, row) {
   const single = VARIANTS.inferSingleProductColor(row);
   if (!single) return options;
+  const sellColors = VARIANTS.parseList(row.Colors || row['Sell colors'] || '');
+  if (sellColors.length > 0) return options;
   return options.map((opt) => {
     if (!/^colou?r$/i.test(opt.name)) return opt;
+    // Portal / sheet already narrowed sell colors — do not collapse to URL slug colour.
+    if (opt.values.length > 0 && opt.values.length <= 3) return opt;
     const match = opt.values.find((v) => String(v).toLowerCase() === single.toLowerCase());
     return { ...opt, values: match ? [match] : [single] };
   });
@@ -355,7 +359,10 @@ VARIANTS.buildVariantRows = function buildVariantRows(row) {
         qty: v.inventory ?? v.inventory_quantity ?? v.stock ?? null,
       });
     }
-    return { rows, used_library: false, source: 'scraped', scrapedOptionNames: optionNames };
+    if (rows.length > 0) {
+      return { rows, used_library: false, source: 'scraped', scrapedOptionNames: optionNames };
+    }
+    // Scrape wrote [] or unusable JSON — keep VariantLibrary / portal Option columns.
   }
 
   let optionConfig = VARIANTS.parseOptionConfig(row);
