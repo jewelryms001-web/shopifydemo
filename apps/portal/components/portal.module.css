@@ -1890,11 +1890,24 @@
   border-radius: 4px;
 }
 
-.lookupPreviewFields {
+.lookupPreviewFields,
+.lookupHintFields {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
   margin-top: 0.65rem;
+}
+
+.lookupTextarea {
+  font: inherit;
+  font-size: 0.82rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.22);
+  color: var(--text);
+  resize: vertical;
+  min-height: 2.75rem;
 }
 
 .lookupInput {

@@ -116,6 +116,12 @@ function buildRowValues(
     const idx = headers.indexOf(col);
     if (idx >= 0) row[idx] = '';
   }
+  for (const hintCol of ['Source Title', 'Source Description'] as const) {
+    const val = enrichment[hintCol];
+    if (!val) continue;
+    const idx = headers.indexOf(hintCol);
+    if (idx >= 0) row[idx] = val;
+  }
   const category =
     enrichment['Product category'] || enrichment.Type || '';
   if (category) {
@@ -247,7 +253,12 @@ async function clearOutputColumnsOnly(grid: SheetGrid, rowIndex: number) {
  */
 export async function prepareSheetRowForProductUrl(
   productUrl: string,
-  opts?: { audienceGender?: AudienceGender },
+  opts?: {
+    audienceGender?: AudienceGender;
+    /** Competitor listing text — improves Type/Collection lookup when URL slug is vague. */
+    competitorTitle?: string;
+    competitorDescription?: string;
+  },
 ) {
   if (!sheetsConfigured()) {
     throw new Error('Google Sheets env vars not configured on portal');
@@ -278,6 +289,8 @@ export async function prepareSheetRowForProductUrl(
     const existing = await findSheetRowByUrl(productUrl);
     const enrichment = await enrichProductUrl(productUrl, {
       audienceGender: opts?.audienceGender,
+      title: opts?.competitorTitle?.trim() || undefined,
+      description: opts?.competitorDescription?.trim() || undefined,
     });
     if (existing?.SKU) enrichment.SKU = existing.SKU;
     const prevImage = String(existing?.['Generated Image URL'] ?? '').trim();

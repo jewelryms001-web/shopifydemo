@@ -34,6 +34,7 @@ jobs:
           node scripts/test-scrape-extractors.js
           npx tsx scripts/test-audience-gender.ts
           npx tsx scripts/test-taxonomy-suggest.ts
+          npx tsx scripts/test-lookup-title-hint.ts
 
       - name: Validate Shopify taxonomy GID map
         run: python3 scripts/validate-shopify-taxonomy-gids.py

@@ -184,7 +184,16 @@ export function ProductTab() {
     matched: Record<string, unknown>;
   } | null>(null);
   const [lookupPreviewLoading, setLookupPreviewLoading] = useState(false);
+  const [competitorTitle, setCompetitorTitle] = useState('');
+  const [competitorDescription, setCompetitorDescription] = useState('');
   const runningRef = useRef(false);
+
+  function lookupHintPayload() {
+    return {
+      competitorTitle: competitorTitle.trim() || undefined,
+      competitorDescription: competitorDescription.trim() || undefined,
+    };
+  }
 
   useEffect(() => {
     runningRef.current = running;
@@ -468,7 +477,12 @@ export function ProductTab() {
       const res = await fetch('/api/lookups/preview', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: target, audienceChoice }),
+        body: JSON.stringify({
+          url: target,
+          audienceChoice,
+          title: competitorTitle.trim() || undefined,
+          description: competitorDescription.trim() || undefined,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -523,7 +537,11 @@ export function ProductTab() {
       const res = await fetch('/api/jobs/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: target, audienceGender: audience.audienceGender }),
+        body: JSON.stringify({
+          url: target,
+          audienceGender: audience.audienceGender,
+          ...lookupHintPayload(),
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -623,6 +641,41 @@ export function ProductTab() {
               }}
               disabled={running}
             />
+          )}
+          {mode === 'n8n' && (
+            <div className={styles.lookupHintFields}>
+              <p className={styles.lookupHint}>
+                Optional: paste the <strong>competitor title</strong> (and a short description) when
+                the URL slug is vague — lookups use this for Type/Collection rules, not taxonomy.
+                n8n still replaces <strong>Title</strong> / <strong>Description</strong> after scrape;
+                portal-written <strong>Type</strong>, <strong>Collection</strong>, and{' '}
+                <strong>Shopify Category</strong> stay on the row unless you edit the sheet.
+              </p>
+              <input
+                className={styles.lookupInput}
+                type="text"
+                placeholder="Competitor product title (for lookup rules)"
+                value={competitorTitle}
+                onChange={(e) => {
+                  setCompetitorTitle(e.target.value);
+                  setLookupPreview(null);
+                }}
+                disabled={running}
+                aria-label="Competitor product title for lookups"
+              />
+              <textarea
+                className={styles.lookupTextarea}
+                placeholder="Optional description snippet (fabric, silhouette, etc.)"
+                value={competitorDescription}
+                onChange={(e) => {
+                  setCompetitorDescription(e.target.value);
+                  setLookupPreview(null);
+                }}
+                disabled={running}
+                rows={2}
+                aria-label="Competitor description snippet for lookups"
+              />
+            </div>
           )}
           {mode === 'n8n' && authChecked && qaUser && (
             <button
