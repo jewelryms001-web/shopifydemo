@@ -191,6 +191,15 @@ assert(fnMerged.competitor_price === '22.95', `variant price wins (got ${fnMerge
 assert(fnMerged.competitor_currency === 'USD', `USD for .com FN (got ${fnMerged.competitor_currency})`);
 
 assert(SCRAPE.normalizeRetailPriceAmount('2099') === '20.99', 'integer cents → major units');
+assert(
+  Number(SCRAPE.normalizeRetailPriceAmount('11195')) <= 120,
+  'FN-style bogus JSON-LD integer should not become 111.95',
+);
+
+const embedHtml = `<html><script type="application/json">{"product":{"title":"Striped Shirt","vendor":"Fashion Nova","variants":[{"title":"S","price":"24.99","sku":"A1","option1":"S","option2":"Brown"}],"options":[{"name":"Size","values":["S","M"]},{"name":"Color","values":["Brown"]}]}}</script></html>`;
+const embed = SCRAPE.extractShopifyProductFromHtml(embedHtml, 'https://www.fashionnova.com/products/x');
+assert(embed && embed.variants.length === 1, 'Shopify product JSON embedded in HTML');
+assert(embed.competitor_price === '24.99', 'embedded variant price');
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed > 0 ? 1 : 0);
