@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Inject production scrape pipeline into ShopifyProductAdd.V2.json."""
+"""Inject production scrape pipeline into n8n workflow JSON files."""
 import json
 import re
 from pathlib import Path
@@ -212,8 +212,13 @@ return [{
     return extractors + "\n" + sku_block + "\n" + APPLY_MERGE_BLOCK + "\n" + tail
 
 
-def main():
-    path = ROOT / "ShopifyProductAdd.V2.json"
+WORKFLOW_PATHS = [
+    ROOT / "ShopifyProductAdd.V2.json",
+    ROOT / "PortalShopiProAddV5.10.7.json",
+]
+
+
+def patch_workflow(path: Path) -> None:
     data = json.loads(path.read_text())
 
     prepare_js = EXTRACTORS + "\n" + PREPARE_WRAPPER.strip()
@@ -251,6 +256,12 @@ def main():
 
     path.write_text(json.dumps(data, indent=2) + "\n")
     print("Patched production scrape pipeline into", path)
+
+
+def main():
+    for path in WORKFLOW_PATHS:
+        if path.is_file():
+            patch_workflow(path)
 
 
 if __name__ == "__main__":
