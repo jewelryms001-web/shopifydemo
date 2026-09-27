@@ -114,7 +114,12 @@ SCRAPE_EXTRACTORS.parsePriceOffer = function parsePriceOffer(offers) {
     if (!o || typeof o !== 'object') continue;
     const price = o.price ?? o.lowPrice ?? o.highPrice ?? '';
     const currency = o.priceCurrency || '';
-    if (price !== '' && price !== null) return { price: String(price), currency };
+    if (price !== '' && price !== null) {
+      return {
+        price: SCRAPE_EXTRACTORS.normalizeRetailPriceAmount(String(price)),
+        currency,
+      };
+    }
   }
   return { price: '', currency: '' };
 };
@@ -549,6 +554,54 @@ SCRAPE_EXTRACTORS.shopifyJsonUrl = function shopifyJsonUrl(productUrl) {
   return '';
 };
 
+/** When product.json is blocked, many Shopify themes embed product JSON in the page. */
+SCRAPE_EXTRACTORS.extractShopifyProductFromHtml = function extractShopifyProductFromHtml(html, baseUrl) {
+  const body = String(html || '');
+  if (!body) return null;
+
+  const tryNormalize = (data) => {
+    const layer = SCRAPE_EXTRACTORS.normalizeShopifyProduct(data, baseUrl);
+    if (!layer?.variants?.length && !layer?.title) return null;
+    return { ...layer, source: 'shopify_json' };
+  };
+
+  for (const m of body.matchAll(
+    /<script[^>]*type\s*=\s*["']application\/json["'][^>]*>([\s\S]*?)<\/script>/gi,
+  )) {
+    const text = m[1].trim();
+    if (!text.startsWith('{')) continue;
+    try {
+      const data = JSON.parse(text);
+      if (data?.product?.variants?.length) {
+        const layer = tryNormalize(data);
+        if (layer) return layer;
+      }
+      if (data?.variants?.length && (data.title || data.handle)) {
+        const layer = tryNormalize({ product: data });
+        if (layer) return layer;
+      }
+    } catch {
+      /* next script */
+    }
+  }
+
+  for (const m of body.matchAll(
+    /<script[^>]*id\s*=\s*["'][^"']*Product[^"']*["'][^>]*>([\s\S]*?)<\/script>/gi,
+  )) {
+    const text = m[1].trim();
+    if (!text.startsWith('{')) continue;
+    try {
+      const data = JSON.parse(text);
+      const layer = tryNormalize(data.product ? data : { product: data });
+      if (layer) return layer;
+    } catch {
+      /* continue */
+    }
+  }
+
+  return null;
+};
+
 // ─── Tier 4: Images + price heuristics ─────────────────────────────────────
 
 SCRAPE_EXTRACTORS.extractProductImages = function extractProductImages(html, baseUrl) {
@@ -674,9 +727,16 @@ SCRAPE_EXTRACTORS.extractPriceHeuristic = function extractPriceHeuristic(html) {
   return { price: '', currency: '' };
 };
 
+/** Fast-fashion DTC — JSON-LD garbage above this is usually a bad integer field. */
+SCRAPE_EXTRACTORS.APPAREL_PRICE_MAX = 120;
+
 /** Apparel / footwear retail in major currency units (not minor/cents). */
 SCRAPE_EXTRACTORS.isPlausibleRetailMajorPrice = function isPlausibleRetailMajorPrice(n) {
   return Number.isFinite(n) && n >= 1 && n <= 5000;
+};
+
+SCRAPE_EXTRACTORS.isPlausibleApparelPrice = function isPlausibleApparelPrice(n) {
+  return Number.isFinite(n) && n >= 5 && n <= SCRAPE_EXTRACTORS.APPAREL_PRICE_MAX;
 };
 
 SCRAPE_EXTRACTORS.normalizeRetailPriceAmount = function normalizeRetailPriceAmount(raw) {
@@ -684,10 +744,19 @@ SCRAPE_EXTRACTORS.normalizeRetailPriceAmount = function normalizeRetailPriceAmou
   if (!s) return '';
   const n = Number(s);
   if (!Number.isFinite(n) || n <= 0) return s;
-  const hasDecimal = s.includes('.');
-  if (!hasDecimal && n >= 1000) {
+  if (s.includes('.')) return s;
+
+  if (n >= 100) {
+    const candidates = [n / 100, n / 1000, n / 10000].filter((x) =>
+      SCRAPE_EXTRACTORS.isPlausibleApparelPrice(x),
+    );
+    if (candidates.length) {
+      candidates.sort((a, b) => b - a);
+      const pick = candidates[0];
+      return String(Math.round(pick * 100) / 100);
+    }
     const asMajor = n / 100;
-    if (SCRAPE_EXTRACTORS.isPlausibleRetailMajorPrice(asMajor)) {
+    if (SCRAPE_EXTRACTORS.isPlausibleRetailMajorPrice(asMajor) && asMajor <= 500) {
       return String(Math.round(asMajor * 100) / 100);
     }
   }
@@ -726,6 +795,7 @@ SCRAPE_EXTRACTORS.reconcileCompetitorPrice = function reconcileCompetitorPrice(s
   const priceBad =
     !price ||
     !SCRAPE_EXTRACTORS.isPlausibleRetailMajorPrice(pNum) ||
+    pNum > SCRAPE_EXTRACTORS.APPAREL_PRICE_MAX ||
     (variantPrice && vNum > 0 && (pNum > vNum * 3 || pNum < vNum / 3));
 
   if (variantPrice && priceBad) {
@@ -843,7 +913,25 @@ SCRAPE_EXTRACTORS.buildStructuredProduct = function buildStructuredProduct(html,
     );
   }
 
-  return SCRAPE_EXTRACTORS.reconcileCompetitorPrice(structured, baseUrl);
+  const reconciled = SCRAPE_EXTRACTORS.reconcileCompetitorPrice(structured, baseUrl);
+  const og = SCRAPE_EXTRACTORS.extractOpenGraph(body, baseUrl);
+  const ogPrice = SCRAPE_EXTRACTORS.normalizeRetailPriceAmount(og?.competitor_price || '');
+  const ogNum = Number(ogPrice);
+  const curNum = Number(reconciled.competitor_price);
+  if (
+    ogPrice &&
+    SCRAPE_EXTRACTORS.isPlausibleApparelPrice(ogNum) &&
+    (!reconciled.competitor_price ||
+      curNum > SCRAPE_EXTRACTORS.APPAREL_PRICE_MAX ||
+      (curNum > ogNum * 2 && ogNum >= 5))
+  ) {
+    reconciled.competitor_price = ogPrice;
+    reconciled.competitor_currency =
+      og.competitor_currency || reconciled.competitor_currency;
+    reconciled._sources = reconciled._sources || {};
+    reconciled._sources.competitor_price = 'open_graph+apparel_sanity';
+  }
+  return reconciled;
 };
 
 SCRAPE_EXTRACTORS.pickImageUrl = function pickImageUrl(scraped, row) {

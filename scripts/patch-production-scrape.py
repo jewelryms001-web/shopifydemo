@@ -42,7 +42,11 @@ async function tryShopifyJson(url) {
   }
 }
 
-const shopifyLayer = await tryShopifyJson(productUrl);
+let shopifyLayer = await tryShopifyJson(productUrl);
+if (!shopifyLayer || !shopifyLayer.variants?.length) {
+  const fromHtml = SCRAPE.extractShopifyProductFromHtml(body, productUrl);
+  if (fromHtml) shopifyLayer = fromHtml;
+}
 const structured = SCRAPE.buildStructuredProduct(body, productUrl, shopifyLayer);
 const candidateImages = structured.candidate_images || [];
 
