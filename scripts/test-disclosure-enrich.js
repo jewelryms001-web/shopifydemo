@@ -28,4 +28,15 @@ const shirtRow = {
 const shirtText = ORG.resolveDisclosures(shirtRow, {});
 assert(shirtText.includes('30°C') || shirtText.includes('wash'), 'shirt keyword disclosure');
 
+const baggyJeansUrl =
+  'https://www.fashionnova.com/products/after-hours-low-rise-baggy-jeans?color=black-wash';
+const baggyRow = {
+  'Product URL': baggyJeansUrl,
+  'Product category': 'Women > Jeans > Straight',
+  'Variant profile': 'clothing_numeric',
+};
+const baggyHit = ORG.resolveDisclosureFromLibrary(baggyJeansUrl + ' Women > Jeans > Straight', 'clothing_numeric');
+assert(baggyHit.presetId === 'uk-jeans', `baggy jeans → uk-jeans (got ${baggyHit.presetId})`);
+assert(!ORG.disclosureKeywordMatches('baggy-jeans', 'bag'), 'bag must not match inside baggy');
+
 console.log('All disclosure enrich tests passed');

@@ -179,19 +179,30 @@ function loadLookupTables() {
   return cache;
 }
 
+/** Short keywords use word boundaries so "baggy" does not match disclosure keyword "bag". */
+export function disclosureKeywordMatches(searchText: string, keyword: string): boolean {
+  const kw = String(keyword || '').trim().toLowerCase();
+  if (!kw) return false;
+  const search = String(searchText || '').toLowerCase();
+  const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (kw.length <= 4) {
+    return new RegExp(`\\b${escaped}s?\\b`, 'i').test(search);
+  }
+  return search.includes(kw);
+}
+
 /** Mirrors Google Sheet DisclosureLibrary formulas (Master_Sheetv1). */
 export function resolveDisclosureFromLibrary(
   rows: Record<string, string>[],
   searchText: string,
   variantProfile: string,
 ): { presetId: string; disclosures: string } {
-  const search = searchText.toLowerCase();
   let bestRow: Record<string, string> | null = null;
   let bestPriority = -1;
 
   for (const row of rows) {
     const kw = String(row.keyword || '').trim().toLowerCase();
-    if (!kw || !search.includes(kw)) continue;
+    if (!kw || !disclosureKeywordMatches(searchText, kw)) continue;
     const pri = parseInt(String(row.priority || '0'), 10);
     if (pri > bestPriority) {
       bestPriority = pri;

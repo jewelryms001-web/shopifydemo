@@ -181,6 +181,18 @@ ORG.resolveTaxonomyLabel = function resolveTaxonomyLabel(row, listing) {
 };
 
 
+/** Avoid baggy→bag, chinchilla→inch-style false positives on short keywords. */
+ORG.disclosureKeywordMatches = function disclosureKeywordMatches(searchText, keyword) {
+  const kw = String(keyword || '').trim().toLowerCase();
+  if (!kw) return false;
+  const search = String(searchText || '').toLowerCase();
+  const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (kw.length <= 4) {
+    return new RegExp(`\\b${escaped}s?\\b`, 'i').test(search);
+  }
+  return search.includes(kw);
+};
+
 ORG.resolveDisclosureFromLibrary = function resolveDisclosureFromLibrary(searchText, variantProfile) {
   const search = String(searchText || '').toLowerCase();
   const profile = String(variantProfile || '').trim();
@@ -188,7 +200,7 @@ ORG.resolveDisclosureFromLibrary = function resolveDisclosureFromLibrary(searchT
   let bestPriority = -1;
   for (const row of ORG.DISCLOSURE_LIBRARY || []) {
     const kw = String(row.keyword || '').trim().toLowerCase();
-    if (!kw || !search.includes(kw)) continue;
+    if (!kw || !ORG.disclosureKeywordMatches(search, kw)) continue;
     const pri = parseInt(String(row.priority || '0'), 10);
     if (pri > bestPriority) {
       bestPriority = pri;
