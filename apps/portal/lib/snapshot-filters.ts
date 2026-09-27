@@ -79,10 +79,12 @@ export function collectFilterOptions(rows: SnapshotListRow[]) {
   };
 }
 
+const ANALYTICS_SAMPLE_LIMITS = [10, 50, 100, 300, 500, 1000] as const;
+
 export function parseAnalyticsLimit(raw: string | null) {
   const n = Number(raw || 300);
-  if (n <= 100) return 100;
-  if (n <= 300) return 300;
-  if (n <= 500) return 500;
-  return 1000;
+  if (ANALYTICS_SAMPLE_LIMITS.includes(n as (typeof ANALYTICS_SAMPLE_LIMITS)[number])) {
+    return n;
+  }
+  return 300;
 }
