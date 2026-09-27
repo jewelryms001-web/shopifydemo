@@ -154,30 +154,38 @@ assert(payload.shopify_payload.product.options[0].name === 'Size', 'dynamic opti
 assert(payload.shopify_payload.product.options[1].name === 'Color', 'dynamic option2 name');
 assert(payload.variant_count === 60, '60 variants');
 
-// uk-jeans full preset (6×3×10) must stay within Shopify REST 100-variant limit
-const fullJeansRow = {
+// sheet-variant-library uk-jeans: 6×3×3 = 54 (under REST limit)
+const csvJeansRow = {
   'Option 1 name': 'Waist',
   'Option 1 values': '28,30,32,34,36,38',
   'Option 2 name': 'Length',
   'Option 2 values': '30,32,34',
   'Option 3 name': 'Color',
-  'Option 3 values': 'Black,Indigo,Khaki,Stone,Grey,Brown,Navy,Olive,Tan,White',
+  'Option 3 values': 'Black,Indigo,Stone',
   'Variant profile': 'clothing_numeric',
   'Scraped variants': '',
 };
-const fullJeansPayload = VARIANTS.buildShopifyPayload(
-  { ...fullJeansRow, Price: '111.95', SKU: 'WOST-TB9EBL', Vendor: 'Fashion Nova' },
+const csvJeansBuilt = VARIANTS.buildVariantRows(csvJeansRow);
+assert(csvJeansBuilt.rows.length === 54, `uk-jeans csv 6×3×3 = 54 (got ${csvJeansBuilt.rows.length})`);
+
+// Legacy 10-colour preset still capped at REST 100
+const tenColorJeansRow = {
+  ...csvJeansRow,
+  'Option 3 values': 'Black,Indigo,Khaki,Stone,Grey,Brown,Navy,Olive,Tan,White',
+};
+const tenColorPayload = VARIANTS.buildShopifyPayload(
+  { ...tenColorJeansRow, Price: '111.95', SKU: 'WOST-TB9EBL', Vendor: 'Fashion Nova' },
   listing,
 );
 assert(
-  fullJeansPayload.variant_count <= VARIANTS.REST_MAX_VARIANTS,
-  `capped jeans <= 100 (got ${fullJeansPayload.variant_count})`,
+  tenColorPayload.variant_count <= VARIANTS.REST_MAX_VARIANTS,
+  `capped jeans <= 100 (got ${tenColorPayload.variant_count})`,
 );
-assert(fullJeansPayload.variant_capped === true, 'cap flag set');
+assert(tenColorPayload.variant_capped === true, 'cap flag set');
 
 // Fashion Nova single-colour URL — one colour, not full 10-colour preset
 const fnRow = {
-  ...fullJeansRow,
+  ...csvJeansRow,
   source_product_url:
     'https://www.fashionnova.com/products/unbothered-queen-ripped-straight-leg-jeans?color=vintage-wash',
   'Source Title':
