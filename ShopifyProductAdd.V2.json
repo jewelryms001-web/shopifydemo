@@ -517,7 +517,12 @@
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={\n  \"variant\": {\n    \"id\": {{ $json.variant_id }},\n    \"inventory_management\": \"shopify\",\n    \"inventory_quantity\": {{ $json.inventory_quantity }}\n  }\n}",
-        "options": {}
+        "options": {
+          "retry": {
+            "maxTries": 5,
+            "waitBetweenTries": 3000
+          }
+        }
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
@@ -1863,6 +1868,35 @@
       ],
       "id": "5bd57d0f-f541-443c-a6e1-f81eb528a55b",
       "name": "Download image for vision"
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        80,
+        -120
+      ],
+      "id": "fede7825-bb31-42d2-939c-c2fda8e04f31",
+      "name": "Batch variant stock"
+    },
+    {
+      "parameters": {
+        "amount": 0.35,
+        "unit": "seconds"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        160,
+        -120
+      ],
+      "id": "8696063d-431b-4653-9567-e22232565e3c",
+      "name": "Wait variant stock pace",
+      "webhookId": "01bead18-00e9-4283-a411-dfdaa436ec27"
     }
   ],
   "connections": {
@@ -2193,7 +2227,7 @@
       "main": [
         [
           {
-            "node": "Has variant stock",
+            "node": "Batch variant stock",
             "type": "main",
             "index": 0
           }
@@ -2204,7 +2238,7 @@
       "main": [
         [
           {
-            "node": "Plan Shopify collection",
+            "node": "Wait variant stock pace",
             "type": "main",
             "index": 0
           }
@@ -2555,6 +2589,35 @@
         [
           {
             "node": "Analyze image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Batch variant stock": {
+      "main": [
+        [
+          {
+            "node": "Has variant stock",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Plan Shopify collection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait variant stock pace": {
+      "main": [
+        [
+          {
+            "node": "Batch variant stock",
             "type": "main",
             "index": 0
           }
