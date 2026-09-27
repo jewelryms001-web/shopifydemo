@@ -87,6 +87,8 @@ export function AnalysisTab() {
             value={limit}
             onChange={(e) => setLimit(Number(e.target.value))}
           >
+            <option value={10}>10 runs</option>
+            <option value={50}>50 runs</option>
             <option value={100}>100 runs</option>
             <option value={300}>300 runs (default)</option>
             <option value={500}>500 runs</option>
