@@ -16,7 +16,12 @@ export const runtime = 'nodejs';
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
-  let body: { url?: string; audienceGender?: string };
+  let body: {
+    url?: string;
+    audienceGender?: string;
+    competitorTitle?: string;
+    competitorDescription?: string;
+  };
   try {
     body = await req.json();
   } catch {
@@ -56,7 +61,11 @@ export async function POST(req: Request) {
     }
 
     const job = await createJob(url, qaUserId);
-    await prepareSheetRowForProductUrl(url, { audienceGender });
+    await prepareSheetRowForProductUrl(url, {
+      audienceGender,
+      competitorTitle: String(body.competitorTitle || '').trim() || undefined,
+      competitorDescription: String(body.competitorDescription || '').trim() || undefined,
+    });
     const baselineRow = await findSheetRowByUrl(url);
     if (baselineRow) {
       await updateJobSheetBaseline(job.id, sheetRowFingerprint(baselineRow));

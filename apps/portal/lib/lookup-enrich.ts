@@ -89,6 +89,7 @@ function dataDir() {
   const candidates = [
     process.env.PORTAL_LOOKUP_DIR,
     path.join(process.cwd(), 'data'),
+    path.join(process.cwd(), 'lookup'),
     path.join(process.cwd(), '..', '..', 'lookup'),
     path.join(process.cwd(), '..', '..'),
   ].filter(Boolean) as string[];
@@ -754,6 +755,9 @@ export async function computeProductEnrichment(
     if (col in out) continue;
     out[col] = '';
   }
+
+  if (opts?.title?.trim()) out['Source Title'] = opts.title.trim();
+  if (opts?.description?.trim()) out['Source Description'] = opts.description.trim();
 
   return {
     enrichment: out,

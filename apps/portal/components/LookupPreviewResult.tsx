@@ -15,6 +15,7 @@ type Matched = {
   shopifyCategoryPath?: string;
   taxonomySource?: string;
   taxonomyIndexScore?: number | null;
+  searchText?: string;
   variantPresetId?: string;
   promptId?: string;
   disclosurePresetId?: string;
@@ -73,6 +74,12 @@ export function LookupPreviewResult({ starterPack, matched, title = 'Would write
             )}
           </dd>
         </div>
+        {matched.searchText && (
+          <div className={styles.lookupDlRow}>
+            <dt>Lookup search text</dt>
+            <dd className={styles.lookupMono}>{matched.searchText}</dd>
+          </div>
+        )}
         <div className={styles.lookupDlRow}>
           <dt>Variant preset</dt>
           <dd>{starterPack['Variant preset ID'] || matched.variantPresetId || '—'}</dd>
