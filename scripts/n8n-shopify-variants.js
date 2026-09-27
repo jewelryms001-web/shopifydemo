@@ -5,6 +5,9 @@
 
 const VARIANTS = {};
 
+/** Shopify REST product create rejects payloads with more than 100 variants. */
+VARIANTS.REST_MAX_VARIANTS = 100;
+
 VARIANTS.isInternalSku = function isInternalSku(value) {
   const s = String(value || '').trim().toUpperCase();
   return /^[A-Z0-9]{2,4}-[A-Z0-9]{6}$/.test(s);
@@ -129,6 +132,88 @@ VARIANTS.legacyOptionConfig = function legacyOptionConfig(row) {
     options.push({ name: 'Color', values: colors });
   }
   return VARIANTS.applySellColors(options, row);
+};
+
+VARIANTS.countCombinations = function countCombinations(options) {
+  if (!options.length) return 0;
+  return options.reduce((acc, o) => acc * Math.max(1, o.values.length), 1);
+};
+
+/** Trim preset option values so REST create stays at or under REST_MAX_VARIANTS. */
+VARIANTS.capOptionsForRest = function capOptionsForRest(options, max) {
+  const limit = max || VARIANTS.REST_MAX_VARIANTS;
+  const opts = options.map((o) => ({ name: o.name, values: o.values.slice() }));
+  if (VARIANTS.countCombinations(opts) <= limit) {
+    return { options: opts, capped: false, variant_cap_note: '' };
+  }
+
+  const pickTrimIndex = () => {
+    const priority = ['color', 'colour', 'length', 'waist', 'size', 'uk size', 'us size'];
+    for (const name of priority) {
+      const idx = opts.findIndex((o) => o.name.toLowerCase() === name);
+      if (idx >= 0 && opts[idx].values.length > 1) return idx;
+    }
+    let best = -1;
+    for (let i = 0; i < opts.length; i++) {
+      if (opts[i].values.length <= 1) continue;
+      if (best < 0 || opts[i].values.length > opts[best].values.length) best = i;
+    }
+    return best;
+  };
+
+  while (VARIANTS.countCombinations(opts) > limit) {
+    const idx = pickTrimIndex();
+    if (idx < 0) break;
+    opts[idx].values.pop();
+  }
+
+  const note =
+    VARIANTS.countCombinations(opts) > limit
+      ? `Variant matrix still exceeds ${limit} after cap — use GraphQL create or reduce preset options.`
+      : `Trimmed preset options to ${VARIANTS.countCombinations(opts)} variants (Shopify REST max ${limit}).`;
+
+  return {
+    options: opts,
+    capped: true,
+    variant_cap_note: note,
+  };
+};
+
+VARIANTS.inferUrlColorSlug = function inferUrlColorSlug(url) {
+  const raw = String(url || '').trim();
+  if (!raw) return '';
+  try {
+    const u = new URL(raw);
+    const c = u.searchParams.get('color') || u.searchParams.get('Colour');
+    if (!c) return '';
+    return c
+      .replace(/-/g, ' ')
+      .replace(/\b\w/g, (ch) => ch.toUpperCase())
+      .trim();
+  } catch {
+    return '';
+  }
+};
+
+/** Single-colour PDPs (Fashion Nova ?color=, competitor title "in X from"). */
+VARIANTS.inferSingleProductColor = function inferSingleProductColor(row) {
+  const url = row.source_product_url || row['Product URL'] || row['Source Product URL'] || '';
+  const fromUrl = VARIANTS.inferUrlColorSlug(url);
+  if (fromUrl) return fromUrl;
+  const compTitle = String(row['Source Title'] || row.competitor_title || row.og_title || '').trim();
+  const m = compTitle.match(/\bin\s+(.+?)\s+from\b/i);
+  if (m) return m[1].trim();
+  return '';
+};
+
+VARIANTS.applySingleProductColor = function applySingleProductColor(options, row) {
+  const single = VARIANTS.inferSingleProductColor(row);
+  if (!single) return options;
+  return options.map((opt) => {
+    if (!/^colou?r$/i.test(opt.name)) return opt;
+    const match = opt.values.find((v) => String(v).toLowerCase() === single.toLowerCase());
+    return { ...opt, values: match ? [match] : [single] };
+  });
 };
 
 VARIANTS.cartesian = function cartesian(options) {
@@ -278,11 +363,16 @@ VARIANTS.buildVariantRows = function buildVariantRows(row) {
     optionConfig = VARIANTS.legacyOptionConfig(row);
   }
   if (optionConfig.length > 0) {
+    let config = VARIANTS.applySingleProductColor(optionConfig, row);
+    const cap = VARIANTS.capOptionsForRest(config);
+    config = cap.options;
     return {
-      rows: VARIANTS.buildRowsFromOptions(optionConfig),
+      rows: VARIANTS.buildRowsFromOptions(config),
       used_library: true,
       source: 'library',
-      optionConfig,
+      optionConfig: config,
+      variant_capped: cap.capped,
+      variant_cap_note: cap.variant_cap_note,
     };
   }
 
@@ -327,8 +417,20 @@ VARIANTS.buildShopifyPayload = function buildShopifyPayload(row, listing) {
     row.validated_category || row['Product category'] || '',
     row['Variant profile'] || row.variant_profile,
   );
-  const { rows, used_library, optionConfig, source, scrapedOptionNames } =
-    VARIANTS.buildVariantRows(row);
+  const {
+    rows,
+    used_library,
+    optionConfig,
+    source,
+    scrapedOptionNames,
+    variant_capped,
+    variant_cap_note,
+  } = VARIANTS.buildVariantRows(row);
+
+  let workingRows = rows;
+  if (workingRows.length > VARIANTS.REST_MAX_VARIANTS) {
+    workingRows = workingRows.slice(0, VARIANTS.REST_MAX_VARIANTS);
+  }
 
   const sellPrice = VARIANTS.resolvePrice(row);
   const totalInv = VARIANTS.resolveInventory(row);
@@ -348,7 +450,7 @@ VARIANTS.buildShopifyPayload = function buildShopifyPayload(row, listing) {
     listing.collection ||
     '';
 
-  if (rows.length === 0) {
+  if (workingRows.length === 0) {
     return {
       multi_variant: false,
       variant_count: 1,
@@ -380,11 +482,11 @@ VARIANTS.buildShopifyPayload = function buildShopifyPayload(row, listing) {
       ? scrapedOptionNames.map((name) => ({ name, values: [] }))
       : optionConfig && optionConfig.length
         ? optionConfig
-        : rows[0].options.map((o, i) => ({ name: o.name || `Option ${i + 1}`, values: [] }));
+        : workingRows[0].options.map((o, i) => ({ name: o.name || `Option ${i + 1}`, values: [] }));
 
   const optionNames = config.length
     ? config.map((o) => o.name)
-    : ['Option 1', 'Option 2', 'Option 3'].filter((_, i) => rows.some((r) => {
+    : ['Option 1', 'Option 2', 'Option 3'].filter((_, i) => workingRows.some((r) => {
       const v = [r.option1, r.option2, r.option3][i];
       return Boolean(v);
     }));
@@ -392,11 +494,11 @@ VARIANTS.buildShopifyPayload = function buildShopifyPayload(row, listing) {
   const valueSets = optionNames.map(() => new Set());
   const shopifyVariants = [];
   const inventoryUpdates = [];
-  const perVariantInv = rows.length > 0 && totalInv > 0
-    ? Math.max(1, Math.floor(totalInv / rows.length))
+  const perVariantInv = workingRows.length > 0 && totalInv > 0
+    ? Math.max(1, Math.floor(totalInv / workingRows.length))
     : 0;
 
-  rows.forEach((r, i) => {
+  workingRows.forEach((r, i) => {
     const vals = [r.option1, r.option2, r.option3];
     const variant = {
       price: sellPrice,
@@ -444,6 +546,8 @@ VARIANTS.buildShopifyPayload = function buildShopifyPayload(row, listing) {
     product.options = shopifyOptions;
   }
 
+  const sliced = rows.length > VARIANTS.REST_MAX_VARIANTS;
+
   return {
     multi_variant: shopifyVariants.length > 1,
     variant_count: shopifyVariants.length,
@@ -451,6 +555,10 @@ VARIANTS.buildShopifyPayload = function buildShopifyPayload(row, listing) {
     variant_preset: row['Variant preset ID'] || row.variant_preset_id || '',
     variant_source: source,
     used_library: Boolean(used_library),
+    variant_capped: Boolean(variant_capped || sliced),
+    variant_cap_note: variant_cap_note || (sliced
+      ? `Used first ${VARIANTS.REST_MAX_VARIANTS} of ${rows.length} scraped variants (REST limit).`
+      : ''),
     shopify_payload: { product },
     inventory_updates: inventoryUpdates,
   };

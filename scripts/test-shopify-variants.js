@@ -154,4 +154,40 @@ assert(payload.shopify_payload.product.options[0].name === 'Size', 'dynamic opti
 assert(payload.shopify_payload.product.options[1].name === 'Color', 'dynamic option2 name');
 assert(payload.variant_count === 60, '60 variants');
 
+// uk-jeans full preset (6×3×10) must stay within Shopify REST 100-variant limit
+const fullJeansRow = {
+  'Option 1 name': 'Waist',
+  'Option 1 values': '28,30,32,34,36,38',
+  'Option 2 name': 'Length',
+  'Option 2 values': '30,32,34',
+  'Option 3 name': 'Color',
+  'Option 3 values': 'Black,Indigo,Khaki,Stone,Grey,Brown,Navy,Olive,Tan,White',
+  'Variant profile': 'clothing_numeric',
+  'Scraped variants': '',
+};
+const fullJeansPayload = VARIANTS.buildShopifyPayload(
+  { ...fullJeansRow, Price: '111.95', SKU: 'WOST-TB9EBL', Vendor: 'Fashion Nova' },
+  listing,
+);
+assert(
+  fullJeansPayload.variant_count <= VARIANTS.REST_MAX_VARIANTS,
+  `capped jeans <= 100 (got ${fullJeansPayload.variant_count})`,
+);
+assert(fullJeansPayload.variant_capped === true, 'cap flag set');
+
+// Fashion Nova single-colour URL — one colour, not full 10-colour preset
+const fnRow = {
+  ...fullJeansRow,
+  source_product_url:
+    'https://www.fashionnova.com/products/unbothered-queen-ripped-straight-leg-jeans?color=vintage-wash',
+  'Source Title':
+    'Buy Unbothered Queen Ripped Straight Leg Jeans in Vintage Wash from Fashion Nova.',
+};
+const fnBuilt = VARIANTS.buildVariantRows(fnRow);
+assert(fnBuilt.rows.length === 18, `FN vintage wash 6×3×1 = 18 (got ${fnBuilt.rows.length})`);
+assert(
+  fnBuilt.rows.every((r) => r.option3 === 'Vintage Wash'),
+  'single inferred colour from URL',
+);
+
 console.log('All shopify-variants tests passed');
