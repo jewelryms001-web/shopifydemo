@@ -104,8 +104,38 @@ const genericColorsRow = {
 const genericBuilt = VARIANTS.buildVariantRows(genericColorsRow);
 assert(genericBuilt.rows.every((r) => !r.option2), 'no fake colour from generic preset');
 
-// Full Shopify payload with dynamic option names
 const listing = { title: 'Test Shirt', description_html: '<p>x</p>', tags: 'shirt', collection: 'mens-shirts' };
+
+// Universal Standard–style inclusive sizes (must not become two "Color" options)
+const usRow = {
+  Colors: 'Black',
+  'Scraped variants': JSON.stringify([
+    { size: '4XS_00-0', color: 'Black', option1: '4XS_00-0', option2: 'Black', price: '138.00' },
+    { size: 'M_18-20', color: 'Black', option1: 'M_18-20', option2: 'Black', price: '138.00' },
+    { size: '4XL_38-40', color: 'Black', option1: '4XL_38-40', option2: 'Black', price: '138.00' },
+  ]),
+};
+const usBuilt = VARIANTS.buildVariantRows(usRow);
+assert(usBuilt.scrapedOptionNames[0] === 'Size', `US size slot 0 (got ${usBuilt.scrapedOptionNames[0]})`);
+assert(usBuilt.scrapedOptionNames[1] === 'Color', `US color slot 1 (got ${usBuilt.scrapedOptionNames[1]})`);
+const usPayload = VARIANTS.buildShopifyPayload(
+  {
+    ...usRow,
+    'Product category': 'Women > Pants > Casual',
+    Price: '138.00',
+    SKU: 'WOCA-TEST01',
+    Vendor: 'Universal Standard',
+  },
+  listing,
+);
+const usOpts = usPayload.shopify_payload.product.options;
+assert(usOpts[0].name === 'Size' && usOpts[1].name === 'Color', 'Shopify options Size + Color');
+assert(
+  usOpts[0].name !== usOpts[1].name,
+  'no duplicated option name',
+);
+
+// Full Shopify payload with dynamic option names
 const payload = VARIANTS.buildShopifyPayload(
   {
     ...ukShirtRow,

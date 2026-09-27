@@ -165,7 +165,45 @@ VARIANTS.isSizeToken = function isSizeToken(value) {
   if (/^(xxx?s|xx?s|xs|s|m|l|xl|xx?l|xxx?l|[0-5]x|one\s*size|o\/s)$/i.test(s)) return true;
   if (/^\d{1,2}(\.5)?$/.test(s)) return true;
   if (/^(uk|us|eu)?\s?\d{1,2}$/i.test(s)) return true;
+  // Inclusive / extended sizing (Universal Standard, etc.): 4XS_00-0, M_18-20, 2XL_30-32
+  if (/^(?:[0-5]?X{0,3}[SL]|XX?S|XX?L|[0-5]XSL)(?:_[\d]+(?:-[\d]+)?(?:-\d+)?|_[\d.-]+)?$/i.test(s)) {
+    return true;
+  }
+  if (/^[SML]_\d/i.test(s)) return true;
+  if (/^[0-5]?X{0,2}[SL]_\d/i.test(s)) return true;
   return false;
+};
+
+VARIANTS.ensureUniqueOptionNames = function ensureUniqueOptionNames(names, rows) {
+  const out = names.slice();
+  const used = new Set();
+  for (let i = 0; i < out.length; i++) {
+    const key = `option${i + 1}`;
+    const values = rows
+      .map((r) =>
+        VARIANTS.norm(
+          r[key] || (i === 0 ? r.size : i === 1 ? r.color : r.length),
+        ),
+      )
+      .filter(Boolean);
+    let n = out[i] || `Option ${i + 1}`;
+    if (used.has(n)) {
+      if (values.length > 0 && values.every(VARIANTS.isSizeToken)) n = 'Size';
+      else if (values.length > 0 && values.every((v) => !VARIANTS.isLengthToken(v))) n = 'Color';
+      else n = `Option ${i + 1}`;
+    }
+    if (used.has(n) && values.every(VARIANTS.isSizeToken)) {
+      n = i === 0 ? 'Size' : `Size ${i + 1}`;
+    }
+    let bump = 2;
+    while (used.has(n)) {
+      n = `Option ${i + 1}${bump > 2 ? ` (${bump})` : ''}`;
+      bump += 1;
+    }
+    out[i] = n;
+    used.add(n);
+  }
+  return out;
 };
 
 VARIANTS.isLengthToken = function isLengthToken(value) {
@@ -199,7 +237,7 @@ VARIANTS.inferScrapedOptionNames = function inferScrapedOptionNames(rows) {
       if (n === 'Size' && i !== first) names[i] = `Option ${i + 1}`;
     });
   }
-  return names;
+  return VARIANTS.ensureUniqueOptionNames(names, rows);
 };
 
 VARIANTS.buildVariantRows = function buildVariantRows(row) {
@@ -337,11 +375,12 @@ VARIANTS.buildShopifyPayload = function buildShopifyPayload(row, listing) {
     };
   }
 
-  const config = optionConfig && optionConfig.length
-    ? optionConfig
-    : source === 'scraped' && scrapedOptionNames
+  const config =
+    source === 'scraped' && scrapedOptionNames
       ? scrapedOptionNames.map((name) => ({ name, values: [] }))
-      : rows[0].options.map((o, i) => ({ name: o.name || `Option ${i + 1}`, values: [] }));
+      : optionConfig && optionConfig.length
+        ? optionConfig
+        : rows[0].options.map((o, i) => ({ name: o.name || `Option ${i + 1}`, values: [] }));
 
   const optionNames = config.length
     ? config.map((o) => o.name)
