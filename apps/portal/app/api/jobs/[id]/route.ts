@@ -1,11 +1,10 @@
 import { NextResponse } from 'next/server';
 import { findSheetRowByUrl } from '@/lib/google-sheets';
+import { getJob, getRunSnapshotByJobId } from '@/lib/jobs-pg';
 import {
-  getJob,
-  getRunSnapshotByJobId,
-  insertRunSnapshot,
-  updateJobStatus,
-} from '@/lib/jobs-pg';
+  finalizeJobFromSheetRow,
+  isPortalCancelledJob,
+} from '@/lib/job-sheet-finalize';
 import {
   isSheetRowPreviewable,
   isSheetRowWaitingForShopify,
@@ -16,8 +15,6 @@ import {
   sheetRowOutcomeForJob,
   sheetRowQaFailureMessage,
 } from '@/lib/sheet-to-product';
-import { insertProduct } from '@/lib/db';
-import { freezePortalVariantPreset } from '@/lib/variant-source';
 
 export const runtime = 'nodejs';
 
@@ -48,21 +45,6 @@ function staleCompleteHint(
   return 'Sheet matches values from when this Run started — waiting for n8n to update the row.';
 }
 
-async function finalizeJobFromRow(
-  jobId: string,
-  productUrl: string,
-  row: Record<string, string>,
-  outcome: 'complete' | 'failed',
-  errorMessage?: string | null,
-) {
-  const product = mapSheetRowToProduct(row, productUrl);
-  product.portalVariantPresetSnapshot = freezePortalVariantPreset(product);
-  insertProduct(product);
-  await insertRunSnapshot(jobId, productUrl, product);
-  await updateJobStatus(jobId, outcome, errorMessage ?? null);
-  return product;
-}
-
 export async function GET(_req: Request, { params }: Params) {
   try {
     return await getJobPollResponse(params);
@@ -80,7 +62,7 @@ async function getJobPollResponse(params: Promise<{ id: string }>) {
     return NextResponse.json({ error: 'Job not found' }, { status: 404 });
   }
 
-  if (job.status === 'failed') {
+  if (job.status === 'failed' && !isPortalCancelledJob(job)) {
     const saved = await getRunSnapshotByJobId(job.id);
     const row = await findSheetRowByUrl(job.product_url);
     const sheetProduct = row ? mapSheetRowToProduct(row, job.product_url) : null;
@@ -122,7 +104,7 @@ async function getJobPollResponse(params: Promise<{ id: string }>) {
   }
 
   if (row && completeForJob) {
-    const product = await finalizeJobFromRow(job.id, job.product_url, row, 'complete');
+    const product = await finalizeJobFromSheetRow(job.id, job.product_url, row, 'complete');
     return NextResponse.json({
       jobId: job.id,
       status: 'complete',
@@ -136,7 +118,7 @@ async function getJobPollResponse(params: Promise<{ id: string }>) {
 
   if (row && qaFailedForJob) {
     const message = sheetRowQaFailureMessage(row);
-    const product = await finalizeJobFromRow(
+    const product = await finalizeJobFromSheetRow(
       job.id,
       job.product_url,
       row,

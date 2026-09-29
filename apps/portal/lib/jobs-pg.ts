@@ -80,6 +80,23 @@ export async function getJob(id: string): Promise<ProductJob | null> {
   return row ? mapJob(row) : null;
 }
 
+/** Most recent job for a product URL (for reconcile after Stop waiting + n8n retry). */
+export async function getLatestJobForProductUrl(
+  productUrl: string,
+): Promise<ProductJob | null> {
+  const prisma = getPrisma();
+  if (!prisma) return null;
+  const { productUrlsMatch } = await import('./sheet-to-product');
+  const rows = await prisma.productJob.findMany({
+    orderBy: { created_at: 'desc' },
+    take: 50,
+  });
+  for (const row of rows) {
+    if (productUrlsMatch(row.product_url, productUrl)) return mapJob(row);
+  }
+  return null;
+}
+
 export async function updateJobSheetBaseline(id: string, fingerprint: string) {
   const prisma = getPrisma();
   if (!prisma) throw new Error('DATABASE_URL not set');
