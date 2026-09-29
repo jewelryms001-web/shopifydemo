@@ -162,13 +162,21 @@
   cursor: wait;
 }
 
-.stopRunBtn {
-  color: #fff;
-  background: linear-gradient(135deg, #c94a4a, #8b2e2e);
+.stopSideBtn {
+  flex: 0 0 auto;
+  color: #ffb4b4;
+  border-color: rgba(201, 74, 74, 0.55);
+  font-weight: 600;
+  font-size: 0.78rem;
+  gap: 0.35rem;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.65rem 0.75rem;
 }
 
-.stopRunBtn:hover:not(:disabled) {
-  transform: translateY(-1px);
+.stopSideBtn:hover:not(:disabled) {
+  background: rgba(201, 74, 74, 0.12);
+  border-color: rgba(201, 74, 74, 0.75);
 }
 
 .runBtnInner {

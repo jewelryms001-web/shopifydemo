@@ -312,9 +312,26 @@ export function ProductTab() {
     setN8nExecUrl(null);
     setActiveStep(-1);
     setStatusHint(
-      'Stopped waiting in portal — n8n may still be running. Use Refresh sheet when the row updates, or retry the failed node in n8n.',
+      'Stopped waiting in this tab — n8n may still be running. When n8n finishes, use Refresh sheet to load the row and sync History (Postgres).',
     );
   }, []);
+
+  function clearBrowserTabRunCache() {
+    clearRunSnapshot();
+    clearActiveJob();
+    pollCancelledRef.current = false;
+    currentPollingJobIdRef.current = null;
+    setHasSavedRun(false);
+    setUrl('');
+    setCompetitorTitle('');
+    setCompetitorDescription('');
+    setLookupPreview(null);
+    setProduct(null);
+    setDoneSteps(new Set());
+    setActiveStep(-1);
+    setError(null);
+    setPreviewRefreshKey((k) => k + 1);
+  }
 
   const pollJob = useCallback(
     async (jobId: string, n8nExecutionsUrl?: string) => {
@@ -446,7 +463,32 @@ export function ProductTab() {
         const progress = applySheetProgress(data.sheetPreview as SheetPreview, false);
         setDoneSteps(progress.done);
         setActiveStep(progress.active);
-        setStatusHint(`Refreshed from sheet at ${new Date().toLocaleTimeString()}`);
+        let hint = `Refreshed from sheet at ${new Date().toLocaleTimeString()}`;
+        try {
+          const recRes = await fetch('/api/jobs/reconcile', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url: target }),
+          });
+          const rec = await readJsonResponse<Record<string, unknown>>(recRes);
+          if (rec.reconciled && rec.product) {
+            setProduct(rec.product as ProductRecord);
+            writeRunSnapshot({
+              jobId: String(rec.jobId || 'reconciled'),
+              url: target,
+              product: rec.product as ProductRecord,
+              savedAt: new Date().toISOString(),
+            });
+            setHasSavedRun(true);
+            hint =
+              rec.status === 'complete'
+                ? `${hint} — run synced to History (n8n finished after Stop waiting).`
+                : `${hint} — QA outcome saved to History.`;
+          }
+        } catch {
+          /* reconcile optional */
+        }
+        setStatusHint(hint);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Sheet refresh failed');
@@ -750,24 +792,33 @@ export function ProductTab() {
             />
           )}
           <div className={styles.demoTop}>
-            {running ? (
-              <button
-                type="button"
-                className={[styles.runBtn, styles.stopRunBtn].join(' ')}
-                onClick={() => void stopRunWaiting()}
-                title="Stop portal polling (does not kill n8n — use Executions to retry nodes)"
-              >
+            <button
+              type="button"
+              className={styles.runBtn}
+              onClick={runPipeline}
+              disabled={running}
+            >
+              {running ? (
                 <span className={styles.runBtnInner}>
-                  <X size={16} aria-hidden />
-                  Stop waiting
+                  <span className={styles.spinner} aria-hidden />
+                  Processing…
                 </span>
-              </button>
-            ) : (
-              <button type="button" className={styles.runBtn} onClick={runPipeline}>
+              ) : (
                 <span className={styles.runBtnInner}>
                   <Play size={16} fill="currentColor" aria-hidden />
                   Run pipeline
                 </span>
+              )}
+            </button>
+            {running && (
+              <button
+                type="button"
+                className={[styles.ghostBtn, styles.stopSideBtn].join(' ')}
+                onClick={() => void stopRunWaiting()}
+                title="Stop portal polling only — n8n keeps running; Refresh sheet when done"
+              >
+                <X size={15} aria-hidden />
+                Stop
               </button>
             )}
             <button
@@ -786,7 +837,7 @@ export function ProductTab() {
               className={styles.textToolBtn}
               onClick={restoreLastRun}
               disabled={running || !hasSavedRun}
-              title="Bring back the last finished Run (survives Refresh sheet and tab refresh)"
+              title="Restore the last browser snapshot (separate from History on Postgres)"
             >
               <RotateCcw size={14} aria-hidden />
               Restore last run
@@ -797,28 +848,24 @@ export function ProductTab() {
               onClick={() => {
                 if (
                   !window.confirm(
-                    'Delete the last saved Run from this browser?\n\nThis clears the saved snapshot and resets the field panel and preview below (URL stays). Use Refresh sheet to load live sheet data.',
+                    'Clear this tab for a new Run?\n\n' +
+                      '• Removes browser-only cache (URL, fields, preview, “Restore last run”).\n' +
+                      '• Does NOT delete History on Render Postgres — finished runs stay in the History tab.\n' +
+                      '• Does not change the Google Sheet row.',
                   )
                 ) {
                   return;
                 }
-                clearRunSnapshot();
-                clearActiveJob();
-                pollCancelledRef.current = false;
-                currentPollingJobIdRef.current = null;
-                setHasSavedRun(false);
-                setProduct(null);
-                setDoneSteps(new Set());
-                setActiveStep(-1);
-                setError(null);
-                setPreviewRefreshKey((k) => k + 1);
-                setStatusHint('Saved run deleted — fields cleared. Refresh sheet for live row data.');
+                clearBrowserTabRunCache();
+                setStatusHint(
+                  'Tab cleared for a new Run. History on Postgres is unchanged — open History tab to view past runs.',
+                );
               }}
-              disabled={running || !hasSavedRun}
-              title="Remove last saved Run snapshot (browser only)"
+              disabled={running || (!hasSavedRun && !product)}
+              title="Clear browser tab cache only (History on Postgres is kept)"
             >
               <Trash2 size={14} aria-hidden />
-              Delete saved run
+              Clear tab for new Run
             </button>
           </div>
           {copyToast && <p className={styles.copyToast}>{copyToast}</p>}
