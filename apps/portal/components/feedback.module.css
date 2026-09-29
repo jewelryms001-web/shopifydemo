@@ -369,6 +369,59 @@
   cursor: not-allowed;
 }
 
+.identityBlock {
+  animation: fbFadeIn 0.35s ease both;
+}
+
+.fieldLabel {
+  display: block;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(148, 163, 184, 0.95);
+  margin: 0 0 0.35rem;
+}
+
+.anonymousBtn {
+  width: 100%;
+  margin-top: 0.65rem;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.65rem 0.75rem;
+  border-radius: 12px;
+  border: 1px dashed rgba(148, 163, 184, 0.45);
+  background: transparent;
+  color: rgba(226, 232, 240, 0.9);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.anonymousBtn:active {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(148, 163, 184, 0.7);
+}
+
+.anonymousBadge,
+.namedBadge {
+  font-size: 0.68rem;
+  padding: 0.35rem 0.55rem;
+  border-radius: 8px;
+  margin: 0 0 0.85rem;
+}
+
+.anonymousBadge {
+  background: rgba(148, 163, 184, 0.15);
+  color: rgba(203, 213, 225, 0.95);
+}
+
+.namedBadge {
+  background: rgba(56, 189, 248, 0.12);
+  color: rgba(186, 230, 253, 0.95);
+  word-break: break-word;
+}
+
 .optionalName {
   width: 100%;
   margin-bottom: 0.85rem;

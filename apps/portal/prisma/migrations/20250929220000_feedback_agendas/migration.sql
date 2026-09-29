@@ -34,6 +34,8 @@ CREATE TABLE IF NOT EXISTS "feedback_submissions" (
     "id" TEXT NOT NULL,
     "agenda_id" TEXT NOT NULL,
     "respondent_label" TEXT,
+    "respondent_email" TEXT,
+    "is_anonymous" BOOLEAN NOT NULL DEFAULT false,
     "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "feedback_submissions_pkey" PRIMARY KEY ("id")

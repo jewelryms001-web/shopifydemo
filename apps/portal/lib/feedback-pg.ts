@@ -219,10 +219,18 @@ export async function deleteFeedbackQuestion(id: string) {
   await prisma.feedbackQuestion.delete({ where: { id } });
 }
 
+function isValidEmail(value: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+}
+
 export async function submitFeedbackScores(
   publicToken: string,
   scores: Record<string, number>,
-  respondentLabel?: string | null,
+  identity: {
+    anonymous?: boolean;
+    name?: string | null;
+    email?: string | null;
+  },
 ) {
   const prisma = requireFeedbackDb();
   const agenda = await prisma.feedbackAgenda.findUnique({
@@ -247,12 +255,24 @@ export async function submitFeedbackScores(
     }
   }
 
+  const anonymous = Boolean(identity.anonymous);
+  const name = String(identity.name || '').trim();
+  const email = String(identity.email || '').trim();
+  if (!anonymous) {
+    if (!name) throw new Error('Please enter your name or use Submit anonymously.');
+    if (!email || !isValidEmail(email)) {
+      throw new Error('Please enter a valid email or use Submit anonymously.');
+    }
+  }
+
   const submissionId = crypto.randomUUID();
   await prisma.feedbackSubmission.create({
     data: {
       id: submissionId,
       agenda_id: agenda.id,
-      respondent_label: respondentLabel?.trim() || null,
+      respondent_label: anonymous ? null : name,
+      respondent_email: anonymous ? null : email,
+      is_anonymous: anonymous,
       scores: {
         create: agenda.questions.map((q) => ({
           id: crypto.randomUUID(),

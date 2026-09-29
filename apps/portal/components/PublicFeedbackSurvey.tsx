@@ -12,13 +12,21 @@ type PublicAgenda = {
   questions: FeedbackQuestionRow[];
 };
 
+type IdentityMode = 'unset' | 'named' | 'anonymous';
+
+function isValidEmail(value: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+}
+
 export function PublicFeedbackSurvey({ token }: { token: string }) {
   const [agenda, setAgenda] = useState<PublicAgenda | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [identityMode, setIdentityMode] = useState<IdentityMode>('unset');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   const [step, setStep] = useState(0);
   const [scores, setScores] = useState<Record<string, number>>({});
-  const [name, setName] = useState('');
   const [done, setDone] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -43,13 +51,43 @@ export function PublicFeedbackSurvey({ token }: { token: string }) {
 
   const questions = agenda?.questions ?? [];
   const total = questions.length;
-  const current = questions[step];
-  const progress = total > 0 ? ((step + (scores[current?.id ?? ''] ? 1 : 0)) / total) * 100 : 0;
+  const onIdentityStep = identityMode === 'unset';
+  const current = onIdentityStep ? undefined : questions[step];
+  const questionProgress = total > 0 ? step + (current && scores[current.id] ? 1 : 0) : 0;
+  const progress = onIdentityStep
+    ? 0
+    : total > 0
+      ? (questionProgress / total) * 100
+      : 0;
 
   const allAnswered = useMemo(
     () => questions.every((q) => scores[q.id] >= 1 && scores[q.id] <= 10),
     [questions, scores],
   );
+
+  function continueWithName() {
+    setError(null);
+    const n = name.trim();
+    const e = email.trim();
+    if (!n) {
+      setError('Enter your name or tap Continue anonymously.');
+      return;
+    }
+    if (!e || !isValidEmail(e)) {
+      setError('Enter a valid email or tap Continue anonymously.');
+      return;
+    }
+    setIdentityMode('named');
+    setStep(0);
+  }
+
+  function continueAnonymous() {
+    setError(null);
+    setName('');
+    setEmail('');
+    setIdentityMode('anonymous');
+    setStep(0);
+  }
 
   async function submit() {
     if (!allAnswered) {
@@ -62,7 +100,12 @@ export function PublicFeedbackSurvey({ token }: { token: string }) {
       const res = await fetch(`/api/feedback/public/${encodeURIComponent(token)}/submit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ scores, respondentLabel: name.trim() || undefined }),
+        body: JSON.stringify({
+          scores,
+          anonymous: identityMode === 'anonymous',
+          name: identityMode === 'named' ? name.trim() : undefined,
+          email: identityMode === 'named' ? email.trim() : undefined,
+        }),
       });
       const data = await readJsonResponse<{ error?: string }>(res);
       if (!res.ok) throw new Error(data.error || 'Submit failed');
@@ -110,7 +153,7 @@ export function PublicFeedbackSurvey({ token }: { token: string }) {
     );
   }
 
-  const isLast = step >= total - 1;
+  const isLast = !onIdentityStep && step >= total - 1;
   const selected = current ? scores[current.id] : undefined;
 
   return (
@@ -128,15 +171,60 @@ export function PublicFeedbackSurvey({ token }: { token: string }) {
 
         {error && <p className={styles.publicError}>{error}</p>}
 
-        {total === 0 ? (
+        {onIdentityStep ? (
+          <div className={styles.identityBlock}>
+            <p className={styles.stepLabel}>Before we start</p>
+            <p className={styles.questionPrompt}>Your name and email help us follow up — or stay anonymous.</p>
+            <label className={styles.fieldLabel} htmlFor="fb-respondent-name">
+              Name
+            </label>
+            <input
+              id="fb-respondent-name"
+              className={styles.optionalName}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Full name"
+              autoComplete="name"
+            />
+            <label className={styles.fieldLabel} htmlFor="fb-respondent-email">
+              Email
+            </label>
+            <input
+              id="fb-respondent-email"
+              className={styles.optionalName}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@company.com"
+              type="email"
+              autoComplete="email"
+            />
+            <div className={styles.navRow}>
+              <button type="button" className={styles.navBtnPrimary} onClick={continueWithName}>
+                Continue with name
+              </button>
+            </div>
+            <button type="button" className={styles.anonymousBtn} onClick={continueAnonymous}>
+              Continue anonymously
+            </button>
+          </div>
+        ) : total === 0 ? (
           <p className={styles.publicWhen}>No questions on this agenda yet.</p>
         ) : (
           <>
+            {identityMode === 'anonymous' && (
+              <p className={styles.anonymousBadge}>Submitting anonymously</p>
+            )}
+            {identityMode === 'named' && (
+              <p className={styles.namedBadge}>
+                {name.trim()} · {email.trim()}
+              </p>
+            )}
+
             <p className={styles.stepLabel}>
               Question {step + 1} of {total}
             </p>
-            <p className={styles.questionPrompt} key={current.id}>
-              {current.prompt}
+            <p className={styles.questionPrompt} key={current!.id}>
+              {current!.prompt}
             </p>
 
             <div className={styles.scoreGrid} role="group" aria-label="Score 1 to 10">
@@ -146,7 +234,7 @@ export function PublicFeedbackSurvey({ token }: { token: string }) {
                   type="button"
                   className={`${styles.scoreBtn} ${selected === n ? styles.scoreBtnSelected : ''}`}
                   onClick={() => {
-                    setScores((s) => ({ ...s, [current.id]: n }));
+                    setScores((s) => ({ ...s, [current!.id]: n }));
                     if (!isLast) {
                       window.setTimeout(() => setStep((st) => Math.min(st + 1, total - 1)), 220);
                     }
@@ -162,37 +250,26 @@ export function PublicFeedbackSurvey({ token }: { token: string }) {
               <span>10 — high</span>
             </div>
 
-            {isLast && (
-              <>
-                <input
-                  className={styles.optionalName}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Your name or team (optional)"
-                  autoComplete="name"
-                />
-                <div className={styles.navRow}>
-                  <button
-                    type="button"
-                    className={styles.navBtn}
-                    disabled={step === 0}
-                    onClick={() => setStep((s) => Math.max(0, s - 1))}
-                  >
-                    Back
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.navBtnPrimary}
-                    disabled={!allAnswered || submitting}
-                    onClick={() => void submit()}
-                  >
-                    {submitting ? 'Sending…' : 'Submit feedback'}
-                  </button>
-                </div>
-              </>
-            )}
-
-            {!isLast && (
+            {isLast ? (
+              <div className={styles.navRow}>
+                <button
+                  type="button"
+                  className={styles.navBtn}
+                  disabled={step === 0}
+                  onClick={() => setStep((s) => Math.max(0, s - 1))}
+                >
+                  Back
+                </button>
+                <button
+                  type="button"
+                  className={styles.navBtnPrimary}
+                  disabled={!allAnswered || submitting}
+                  onClick={() => void submit()}
+                >
+                  {submitting ? 'Sending…' : 'Submit feedback'}
+                </button>
+              </div>
+            ) : (
               <div className={styles.navRow}>
                 <button
                   type="button"
