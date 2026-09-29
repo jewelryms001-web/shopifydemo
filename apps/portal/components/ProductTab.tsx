@@ -190,6 +190,8 @@ export function ProductTab() {
   const [competitorTitle, setCompetitorTitle] = useState('');
   const [competitorDescription, setCompetitorDescription] = useState('');
   const runningRef = useRef(false);
+  const pollCancelledRef = useRef(false);
+  const currentPollingJobIdRef = useRef<string | null>(null);
 
   function lookupHintPayload() {
     return {
@@ -290,14 +292,46 @@ export function ProductTab() {
     [],
   );
 
+  const stopRunWaiting = useCallback(async () => {
+    pollCancelledRef.current = true;
+    const jobId = currentPollingJobIdRef.current || readActiveJob()?.jobId;
+    if (jobId) {
+      try {
+        await fetch(`/api/jobs/${jobId}/cancel`, { method: 'POST' });
+      } catch {
+        /* portal cancel is best-effort */
+      }
+    }
+    clearActiveJob();
+    currentPollingJobIdRef.current = null;
+    setRunning(false);
+    setN8nExecUrl(null);
+    setActiveStep(-1);
+    setStatusHint(
+      'Stopped waiting in portal — n8n may still be running. Use Refresh sheet when the row updates, or retry the failed node in n8n.',
+    );
+  }, []);
+
   const pollJob = useCallback(
     async (jobId: string, n8nExecutionsUrl?: string) => {
+      currentPollingJobIdRef.current = jobId;
       const maxAttempts = 240;
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        if (pollCancelledRef.current) {
+          clearActiveJob();
+          return null;
+        }
         const res = await fetch(`/api/jobs/${jobId}`);
         const data = await res.json();
         if (!res.ok) {
           throw new Error(data.error || 'Job poll failed');
+        }
+        if (
+          data.status === 'failed' &&
+          String(data.error || '').includes('Cancelled in portal')
+        ) {
+          clearActiveJob();
+          return null;
         }
         if (data.status === 'complete' && data.product) {
           setDoneSteps(new Set(PIPELINE_STEPS.map((s) => s.id)));
@@ -334,6 +368,10 @@ export function ProductTab() {
           throw new Error(data.error || 'Workflow failed');
         }
         applyPollPayload(data, n8nExecutionsUrl, attempt);
+        if (pollCancelledRef.current) {
+          clearActiveJob();
+          return null;
+        }
         await new Promise((r) => setTimeout(r, POLL_MS));
       }
       clearActiveJob();
@@ -354,6 +392,8 @@ export function ProductTab() {
       return;
     }
     let cancelled = false;
+    pollCancelledRef.current = false;
+    currentPollingJobIdRef.current = active.jobId;
     (async () => {
       setRunning(true);
       setError(null);
@@ -363,15 +403,15 @@ export function ProductTab() {
       setStatusHint('Resuming poll after page refresh…');
       try {
         const p = await pollJob(active.jobId);
-        if (!cancelled) setProduct(p);
+        if (!cancelled && p) setProduct(p);
       } catch (e) {
-        if (!cancelled) {
+        if (!cancelled && !pollCancelledRef.current) {
           setError(e instanceof Error ? e.message : 'Poll failed');
         }
       } finally {
         if (!cancelled) {
           setRunning(false);
-          setStatusHint(null);
+          if (!pollCancelledRef.current) setStatusHint(null);
         }
       }
     })();
@@ -529,6 +569,8 @@ export function ProductTab() {
       return;
     }
     setError(null);
+    pollCancelledRef.current = false;
+    currentPollingJobIdRef.current = null;
     setRunning(true);
     setDoneSteps(new Set());
     setActiveStep(0);
@@ -584,13 +626,16 @@ export function ProductTab() {
         );
         if (execUrl) setN8nExecUrl(execUrl);
         const finished = await pollJob(data.jobId, execUrl);
-        setProduct(finished);
+        if (finished) setProduct(finished);
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Network error — try again');
+      if (!pollCancelledRef.current) {
+        setError(e instanceof Error ? e.message : 'Network error — try again');
+      }
     }
     setRunning(false);
-    setStatusHint(null);
+    if (!pollCancelledRef.current) setStatusHint(null);
+    currentPollingJobIdRef.current = null;
   }
 
   return (
@@ -700,19 +745,26 @@ export function ProductTab() {
             />
           )}
           <div className={styles.demoTop}>
-            <button type="button" className={styles.runBtn} onClick={runPipeline} disabled={running}>
-              {running ? (
+            {running ? (
+              <button
+                type="button"
+                className={[styles.runBtn, styles.stopRunBtn].join(' ')}
+                onClick={() => void stopRunWaiting()}
+                title="Stop portal polling (does not kill n8n — use Executions to retry nodes)"
+              >
                 <span className={styles.runBtnInner}>
-                  <span className={styles.spinner} aria-hidden />
-                  Processing…
+                  <X size={16} aria-hidden />
+                  Stop waiting
                 </span>
-              ) : (
+              </button>
+            ) : (
+              <button type="button" className={styles.runBtn} onClick={runPipeline}>
                 <span className={styles.runBtnInner}>
                   <Play size={16} fill="currentColor" aria-hidden />
                   Run pipeline
                 </span>
-              )}
-            </button>
+              </button>
+            )}
             <button
               type="button"
               className={styles.ghostBtn}
@@ -740,14 +792,22 @@ export function ProductTab() {
               onClick={() => {
                 if (
                   !window.confirm(
-                    'Delete the last saved Run from this browser? Fields on screen stay until you refresh from sheet or start a new Run.',
+                    'Delete the last saved Run from this browser?\n\nThis clears the saved snapshot and resets the field panel and preview below (URL stays). Use Refresh sheet to load live sheet data.',
                   )
                 ) {
                   return;
                 }
                 clearRunSnapshot();
+                clearActiveJob();
+                pollCancelledRef.current = false;
+                currentPollingJobIdRef.current = null;
                 setHasSavedRun(false);
-                setStatusHint('Saved Run cleared from this browser tab');
+                setProduct(null);
+                setDoneSteps(new Set());
+                setActiveStep(-1);
+                setError(null);
+                setPreviewRefreshKey((k) => k + 1);
+                setStatusHint('Saved run deleted — fields cleared. Refresh sheet for live row data.');
               }}
               disabled={running || !hasSavedRun}
               title="Remove last saved Run snapshot (browser only)"

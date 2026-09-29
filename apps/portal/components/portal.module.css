@@ -162,6 +162,15 @@
   cursor: wait;
 }
 
+.stopRunBtn {
+  color: #fff;
+  background: linear-gradient(135deg, #c94a4a, #8b2e2e);
+}
+
+.stopRunBtn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
 .runBtnInner {
   display: inline-flex;
   align-items: center;
