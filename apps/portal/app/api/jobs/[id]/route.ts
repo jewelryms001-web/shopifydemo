@@ -64,6 +64,16 @@ async function finalizeJobFromRow(
 }
 
 export async function GET(_req: Request, { params }: Params) {
+  try {
+    return await getJobPollResponse(params);
+  } catch (e) {
+    const message = e instanceof Error ? e.message : 'Job poll failed';
+    console.error('[jobs poll]', message, e);
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+async function getJobPollResponse(params: Promise<{ id: string }>) {
   const { id } = await params;
   const job = await getJob(id);
   if (!job) {
