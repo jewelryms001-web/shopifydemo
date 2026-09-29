@@ -61,3 +61,60 @@ model LookupDataset {
 
   @@map("lookup_datasets")
 }
+
+/** Feedback agendas — manage at /feedback/manage; public ratings at /feedback/s/{token}. */
+model FeedbackAgenda {
+  id           String   @id
+  name         String
+  public_token String   @unique
+  scheduled_at DateTime? @db.Timestamptz(6)
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+
+  questions   FeedbackQuestion[]
+  submissions FeedbackSubmission[]
+
+  @@index([created_at(sort: Desc)], map: "feedback_agendas_created_idx")
+  @@map("feedback_agendas")
+}
+
+model FeedbackQuestion {
+  id         String   @id
+  agenda_id  String
+  sort_order Int      @default(0)
+  prompt     String
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  agenda FeedbackAgenda @relation(fields: [agenda_id], references: [id], onDelete: Cascade)
+  scores FeedbackScore[]
+
+  @@index([agenda_id], map: "feedback_questions_agenda_idx")
+  @@map("feedback_questions")
+}
+
+model FeedbackSubmission {
+  id               String   @id
+  agenda_id        String
+  respondent_label String?
+  created_at       DateTime @default(now()) @db.Timestamptz(6)
+
+  agenda FeedbackAgenda @relation(fields: [agenda_id], references: [id], onDelete: Cascade)
+  scores FeedbackScore[]
+
+  @@index([agenda_id], map: "feedback_submissions_agenda_idx")
+  @@map("feedback_submissions")
+}
+
+model FeedbackScore {
+  id            String @id
+  submission_id String
+  question_id   String
+  score         Int
+
+  submission FeedbackSubmission @relation(fields: [submission_id], references: [id], onDelete: Cascade)
+  question   FeedbackQuestion   @relation(fields: [question_id], references: [id], onDelete: Cascade)
+
+  @@unique([submission_id, question_id], map: "feedback_scores_submission_question_key")
+  @@index([question_id], map: "feedback_scores_question_idx")
+  @@map("feedback_scores")
+}

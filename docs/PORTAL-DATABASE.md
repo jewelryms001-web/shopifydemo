@@ -69,4 +69,6 @@ Useful commands:
 
 QA auth: `/login`, `/register` — session cookie `portal_qa_session`. **Run pipeline requires sign-in** (n8n mode).
 
-Dev-only UI: `/history`, `/analysis` (same host as portal).
+Dev-only UI: `/history`, `/analysis`, `/feedback/manage` (same host as portal; not linked from main tabs).
+
+Public feedback surveys: `/feedback/s/{token}` (shareable 1–10 ratings, no login).
