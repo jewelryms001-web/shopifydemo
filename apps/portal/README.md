@@ -4,7 +4,7 @@ Enterprise SaaS **shell** (Product + Connect tabs). Matches the CEO deck color p
 
 **Product tab:** paste a competitor URL → animated pipeline → sheet-aligned fields + Shopify-style preview card.  
 **Execution today:** `ShopifyProductAdd.V2.json` (n8n) + Google Sheets pilot.  
-**This app:** UI preview on Vercel — Mango linen demo is fully wired; other URLs use HTTP scrape + fallback copy.
+**This app:** Production on **Render** (Postgres + n8n webhook). **Vercel** optional for staging/QA previews. Demo mode works without env vars; live mode needs sheet + n8n config.
 
 ### SQLite on Vercel
 
