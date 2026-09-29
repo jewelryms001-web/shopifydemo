@@ -1,3 +1,16 @@
+/** Frozen portal Option grid stored on Postgres run snapshots only. */
+export type PortalVariantPresetSnapshot = {
+  variantPresetId: string;
+  variantProfile?: string;
+  option1Name: string;
+  option1Values: string;
+  option2Name: string;
+  option2Values: string;
+  option3Name: string;
+  option3Values: string;
+  capturedAt: string;
+};
+
 /** Portal product row — aligned with Google Sheet / n8n pipeline columns. */
 export type ProductRecord = {
   productUrl: string;
@@ -32,6 +45,8 @@ export type ProductRecord = {
   portalPresetComboCount: number;
   /** Human-readable provenance line for history UI. */
   variantBuildSummary: string;
+  /** Postgres snapshot only — portal Option grid at job save (not updated from live sheet). */
+  portalVariantPresetSnapshot: PortalVariantPresetSnapshot | null;
   price: string;
   sku: string;
   inventoryQuantity: string;
@@ -104,6 +119,7 @@ export const EMPTY_PRODUCT: ProductRecord = {
   scrapedVariantRowCount: 0,
   portalPresetComboCount: 0,
   variantBuildSummary: '',
+  portalVariantPresetSnapshot: null,
   price: '',
   sku: '',
   inventoryQuantity: '1',

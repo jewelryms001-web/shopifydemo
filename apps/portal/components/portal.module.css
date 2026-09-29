@@ -444,6 +444,21 @@
   color: var(--muted);
 }
 
+.variantFrozenDl {
+  margin: 0.55rem 0 0;
+  font-size: 0.72rem;
+}
+
+.variantFrozenDl dt {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.variantFrozenDl dd {
+  margin: 0.2rem 0 0;
+  line-height: 1.4;
+}
+
 .draftLink {
   display: inline-flex;
   align-items: center;

@@ -1,10 +1,11 @@
-import type { ProductRecord } from './product-types';
+import type { PortalVariantPresetSnapshot, ProductRecord } from './product-types';
 
 /** Matches n8n `VARIANTS.buildVariantRows` → `source` (`scraped` | `library` | `none`). */
 export type VariantBuildSource = 'scrape' | 'portal_preset' | 'none';
 
 export type PortalVariantPreset = {
   variantPresetId: string;
+  variantProfile?: string;
   option1Name: string;
   option1Values: string;
   option2Name: string;
@@ -12,6 +13,20 @@ export type PortalVariantPreset = {
   option3Name: string;
   option3Values: string;
 };
+
+export function freezePortalVariantPreset(
+  product: ProductRecord,
+  capturedAt = new Date().toISOString(),
+): PortalVariantPresetSnapshot {
+  const preset = portalPresetFromProduct(product);
+  return {
+    ...preset,
+    variantProfile: product.variantProfile,
+    capturedAt,
+  };
+}
+
+export type { PortalVariantPresetSnapshot };
 
 export type VariantBuildPlan = {
   source: VariantBuildSource;

@@ -29,6 +29,22 @@ export function VariantProvenanceBanner({ product }: Props) {
         {plan.scrapedVariantRowCount} rows
       </p>
       <p className={styles.variantProvenanceHint}>{product.variantBuildSummary || plan.summary}</p>
+      {product.portalVariantPresetSnapshot && (
+        <dl className={styles.variantFrozenDl}>
+          <div>
+            <dt>Frozen portal preset (snapshot)</dt>
+            <dd>
+              {product.portalVariantPresetSnapshot.variantPresetId || '—'}
+              {product.portalVariantPresetSnapshot.option1Name
+                ? ` · ${product.portalVariantPresetSnapshot.option1Name}: ${product.portalVariantPresetSnapshot.option1Values || '—'}`
+                : ''}
+              {product.portalVariantPresetSnapshot.option2Name
+                ? ` · ${product.portalVariantPresetSnapshot.option2Name}: ${product.portalVariantPresetSnapshot.option2Values || '—'}`
+                : ''}
+            </dd>
+          </div>
+        </dl>
+      )}
     </div>
   );
 }
