@@ -2,6 +2,7 @@
 
 import { Copy, ExternalLink, Tag } from 'lucide-react';
 import type { ProductRecord } from '@/lib/product-types';
+import { resolveVariantBuildPlan, variantBuildSourceLabel } from '@/lib/variant-source';
 import { pipelineIcon } from '@/lib/pipeline-icons';
 import styles from './portal.module.css';
 
@@ -34,13 +35,11 @@ export function ShopifyPreviewCard({ product, live, refreshKey = 0, onCopy }: Pr
     rawImage && refreshKey > 0
       ? `${rawImage}${rawImage.includes('?') ? '&' : '?'}portalRefresh=${refreshKey}`
       : rawImage;
-  const sizeCount = product.option1Values
-    ? product.option1Values.split(',').filter(Boolean).length
-    : 0;
-  const colorCount = product.option2Values
-    ? product.option2Values.split(',').filter(Boolean).length
-    : 1;
-  const variantCount = sizeCount > 0 ? sizeCount * Math.max(1, colorCount) : 0;
+  const variantPlan = resolveVariantBuildPlan(product);
+  const variantCount = product.variantBuildCount ?? variantPlan.shopifyVariantCount;
+  const variantSourceLabel = variantBuildSourceLabel(
+    product.variantBuildSource || variantPlan.source,
+  );
 
   return (
     <section
@@ -79,7 +78,9 @@ export function ShopifyPreviewCard({ product, live, refreshKey = 0, onCopy }: Pr
           <p className={styles.shopifyPrice}>
             £{product.price || product.competitorPrice || '—'}
             {variantCount > 0 && (
-              <span className={styles.variantCount}>{variantCount} variant combos</span>
+              <span className={styles.variantCount}>
+                {variantCount} variants · {variantSourceLabel}
+              </span>
             )}
           </p>
 

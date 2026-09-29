@@ -54,6 +54,7 @@ jobs:
           python3 scripts/sync-n8n-js-to-workflows.py
           python3 scripts/patch-plan-steps-workflow.py
           python3 scripts/patch-variant-stock-rate-limit.py
+          python3 scripts/patch-variant-build-source-sheet.py
           git diff --exit-code ShopifyProductAdd.V2.json PortalShopiProAddV5.10.7.json || (
             echo "::error::Workflow JSON out of sync with repo JS. Run: python3 scripts/patch-internal-sku.py && git add ShopifyProductAdd.V2.json PortalShopiProAddV5.10.7.json && git commit"
             exit 1

@@ -1,6 +1,7 @@
 import type { ProductRecord } from './product-types';
 import { describeTaxonomyGid } from './taxonomy-suggest';
 import { EMPTY_PRODUCT } from './product-types';
+import { enrichProductVariantProvenance } from './variant-source';
 
 /** Map Google Sheet header row → ProductRecord (same columns as sheet-products.csv). */
 /** Fill gaps in a saved snapshot from the live sheet (e.g. Shopify URL written after early snapshot). */
@@ -67,6 +68,13 @@ export function mapSheetRowToProduct(
     colors: g('Colors'),
     lengths: g('Lengths'),
     scrapedVariants: g('Scraped variants') || '[]',
+    variantBuildSource: g('Variant build source'),
+    variantBuildCount: (() => {
+      const v = g('Variant build count');
+      if (!v) return null;
+      const n = Number(v);
+      return Number.isFinite(n) ? n : null;
+    })(),
     price: g('Price'),
     sku: g('SKU'),
     inventoryQuantity: g('Inventory quantity') || '1',
@@ -107,7 +115,7 @@ export function mapSheetRowToProduct(
     out.taxonomyCategoryName = taxMeta.name;
     out.taxonomyCategoryPath = taxMeta.fullName;
   }
-  return out;
+  return enrichProductVariantProvenance(out);
 }
 
 export function normalizeProductUrl(url: string) {

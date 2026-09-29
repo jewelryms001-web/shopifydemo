@@ -17,6 +17,7 @@ import {
   sheetRowQaFailureMessage,
 } from '@/lib/sheet-to-product';
 import { insertProduct } from '@/lib/db';
+import { freezePortalVariantPreset } from '@/lib/variant-source';
 
 export const runtime = 'nodejs';
 
@@ -55,6 +56,7 @@ async function finalizeJobFromRow(
   errorMessage?: string | null,
 ) {
   const product = mapSheetRowToProduct(row, productUrl);
+  product.portalVariantPresetSnapshot = freezePortalVariantPreset(product);
   insertProduct(product);
   await insertRunSnapshot(jobId, productUrl, product);
   await updateJobStatus(jobId, outcome, errorMessage ?? null);

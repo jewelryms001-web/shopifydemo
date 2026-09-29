@@ -29,20 +29,40 @@ export const PRODUCT_FIELD_GROUPS: ProductFieldGroup[] = [
     ],
   },
   {
-    title: 'Variants & pricing',
+    title: 'Variant build (Shopify)',
+    fields: [
+      { key: 'variantBuildSource', label: 'Variant build source' },
+      { key: 'variantBuildCount', label: 'Variant build count (Shopify)' },
+      { key: 'variantBuildSummary', label: 'Variant build note', multiline: true },
+      { key: 'scrapedVariantRowCount', label: 'Scrape matrix row count' },
+      { key: 'portalPresetComboCount', label: 'Portal preset combo count' },
+    ],
+  },
+  {
+    title: 'Portal variant preset (lookup / sheet)',
     fields: [
       { key: 'variantProfile', label: 'Variant profile' },
       { key: 'variantPresetId', label: 'Variant preset ID' },
-      { key: 'option1Name', label: 'Option 1 name' },
-      { key: 'option1Values', label: 'Option 1 values' },
-      { key: 'option2Name', label: 'Option 2 name' },
-      { key: 'option2Values', label: 'Option 2 values' },
-      { key: 'option3Name', label: 'Option 3 name' },
-      { key: 'option3Values', label: 'Option 3 values' },
-      { key: 'sizes', label: 'Sizes' },
-      { key: 'colors', label: 'Colors' },
-      { key: 'lengths', label: 'Lengths' },
-      { key: 'scrapedVariants', label: 'Scraped variants (JSON)', multiline: true },
+      { key: 'option1Name', label: 'Portal — Option 1 name' },
+      { key: 'option1Values', label: 'Portal — Option 1 values' },
+      { key: 'option2Name', label: 'Portal — Option 2 name' },
+      { key: 'option2Values', label: 'Portal — Option 2 values' },
+      { key: 'option3Name', label: 'Portal — Option 3 name' },
+      { key: 'option3Values', label: 'Portal — Option 3 values' },
+    ],
+  },
+  {
+    title: 'Scrape variant extract',
+    fields: [
+      { key: 'sizes', label: 'Scrape — Sizes (legacy)' },
+      { key: 'colors', label: 'Scrape — Colors (legacy)' },
+      { key: 'lengths', label: 'Scrape — Lengths (legacy)' },
+      { key: 'scrapedVariants', label: 'Scrape — variant matrix (JSON)', multiline: true },
+    ],
+  },
+  {
+    title: 'Pricing & SKU',
+    fields: [
       { key: 'competitorPrice', label: 'Competitor price' },
       { key: 'competitorCurrency', label: 'Competitor currency' },
       { key: 'price', label: 'Price' },
@@ -95,6 +115,12 @@ export function formatProductFieldValue(product: ProductRecord, key: keyof Produ
   const v = product[key];
   if (v === null || v === undefined || v === '') return '—';
   if (typeof v === 'boolean') return v ? 'yes' : 'no';
+  if (key === 'variantBuildSource') {
+    const s = String(v).toLowerCase();
+    if (s === 'scrape') return 'scrape (matrix wins)';
+    if (s === 'portal_preset') return 'portal_preset (Option 1/2/3)';
+    if (s === 'none') return 'none (single variant)';
+  }
   return String(v);
 }
 

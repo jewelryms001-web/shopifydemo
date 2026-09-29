@@ -1,4 +1,5 @@
 import type { ProductRecord } from './product-types';
+import { enrichProductVariantProvenance } from './variant-source';
 import type { JobStatus } from './jobs-pg';
 
 export type RunHistoryRow = {
@@ -23,14 +24,18 @@ export type RunHistoryRow = {
 };
 
 export function productFromPayload(raw: ProductRecord | string): ProductRecord | null {
+  let p: ProductRecord | null = null;
   if (typeof raw === 'string') {
     try {
-      return JSON.parse(raw) as ProductRecord;
+      p = JSON.parse(raw) as ProductRecord;
     } catch {
       return null;
     }
+  } else {
+    p = raw;
   }
-  return raw;
+  if (!p) return null;
+  return enrichProductVariantProvenance(p);
 }
 
 export function summarizeRunHistoryRow(

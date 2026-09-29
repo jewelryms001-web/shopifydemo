@@ -644,6 +644,8 @@ export const SHEET_COLUMNS_TO_CLEAR = [
   'Colors',
   'Lengths',
   'Scraped variants',
+  'Variant build source',
+  'Variant build count',
   'Price',
   'Inventory quantity',
   'Disclosure preset ID',

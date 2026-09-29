@@ -102,6 +102,33 @@ VARIANTS.applySellColors = function applySellColors(options, row) {
 };
 
 /** Read Shopify option config from VariantLibrary columns on the product row. */
+/** Portal / VariantLibrary columns on the sheet row (fallback when scrape matrix empty). */
+VARIANTS.snapshotPortalVariantPreset = function snapshotPortalVariantPreset(row) {
+  return {
+    variant_preset_id: VARIANTS.norm(row['Variant preset ID'] || row.variant_preset_id || ''),
+    variant_profile: VARIANTS.norm(row['Variant profile'] || row.variant_profile || ''),
+    option_1: {
+      name: VARIANTS.norm(row['Option 1 name'] || ''),
+      values: VARIANTS.norm(row['Option 1 values'] || ''),
+    },
+    option_2: {
+      name: VARIANTS.norm(row['Option 2 name'] || ''),
+      values: VARIANTS.norm(row['Option 2 values'] || ''),
+    },
+    option_3: {
+      name: VARIANTS.norm(row['Option 3 name'] || ''),
+      values: VARIANTS.norm(row['Option 3 values'] || ''),
+    },
+  };
+};
+
+/** Portal sheet + history column value (scrape | portal_preset | none). */
+VARIANTS.portalVariantBuildSource = function portalVariantBuildSource(source) {
+  if (source === 'scraped') return 'scrape';
+  if (source === 'library') return 'portal_preset';
+  return 'none';
+};
+
 VARIANTS.parseOptionConfig = function parseOptionConfig(row) {
   const options = [];
   for (let i = 1; i <= 3; i++) {
@@ -424,6 +451,8 @@ VARIANTS.buildShopifyPayload = function buildShopifyPayload(row, listing) {
     row.validated_category || row['Product category'] || '',
     row['Variant profile'] || row.variant_profile,
   );
+  const scrapeVariantRowCount = VARIANTS.parseScrapedVariants(row).length;
+  const portalVariantPreset = VARIANTS.snapshotPortalVariantPreset(row);
   const {
     rows,
     used_library,
@@ -433,6 +462,7 @@ VARIANTS.buildShopifyPayload = function buildShopifyPayload(row, listing) {
     variant_capped,
     variant_cap_note,
   } = VARIANTS.buildVariantRows(row);
+  const variantBuildSource = VARIANTS.portalVariantBuildSource(source);
 
   let workingRows = rows;
   if (workingRows.length > VARIANTS.REST_MAX_VARIANTS) {
@@ -463,6 +493,9 @@ VARIANTS.buildShopifyPayload = function buildShopifyPayload(row, listing) {
       variant_count: 1,
       variant_profile: profileKey,
       variant_source: source,
+      variant_build_source: variantBuildSource,
+      scrape_variant_row_count: scrapeVariantRowCount,
+      portal_variant_preset: portalVariantPreset,
       used_library: false,
       shopify_payload: {
         product: {
@@ -561,6 +594,9 @@ VARIANTS.buildShopifyPayload = function buildShopifyPayload(row, listing) {
     variant_profile: profileKey,
     variant_preset: row['Variant preset ID'] || row.variant_preset_id || '',
     variant_source: source,
+    variant_build_source: variantBuildSource,
+    scrape_variant_row_count: scrapeVariantRowCount,
+    portal_variant_preset: portalVariantPreset,
     used_library: Boolean(used_library),
     variant_capped: Boolean(variant_capped || sliced),
     variant_cap_note: variant_cap_note || (sliced

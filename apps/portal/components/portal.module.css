@@ -413,6 +413,52 @@
   color: var(--muted);
 }
 
+.variantProvenanceBanner {
+  padding: 0.75rem 0.85rem;
+  margin-bottom: 0.5rem;
+  border-radius: 12px;
+  border: 1px solid rgba(124, 108, 255, 0.28);
+  background: rgba(124, 108, 255, 0.07);
+}
+
+.variantProvenanceLead {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.variantProvenanceMeta {
+  margin: 0.35rem 0 0;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.variantProvenanceMeta code {
+  font-size: 0.7rem;
+}
+
+.variantProvenanceHint {
+  margin: 0.45rem 0 0;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.variantFrozenDl {
+  margin: 0.55rem 0 0;
+  font-size: 0.72rem;
+}
+
+.variantFrozenDl dt {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.variantFrozenDl dd {
+  margin: 0.2rem 0 0;
+  line-height: 1.4;
+}
+
 .draftLink {
   display: inline-flex;
   align-items: center;

@@ -1,3 +1,16 @@
+/** Frozen portal Option grid stored on Postgres run snapshots only. */
+export type PortalVariantPresetSnapshot = {
+  variantPresetId: string;
+  variantProfile?: string;
+  option1Name: string;
+  option1Values: string;
+  option2Name: string;
+  option2Values: string;
+  option3Name: string;
+  option3Values: string;
+  capturedAt: string;
+};
+
 /** Portal product row — aligned with Google Sheet / n8n pipeline columns. */
 export type ProductRecord = {
   productUrl: string;
@@ -22,6 +35,18 @@ export type ProductRecord = {
   colors: string;
   lengths: string;
   scrapedVariants: string;
+  /** n8n Build Shopify product: scrape | portal_preset | none (sheet: Variant build source). */
+  variantBuildSource: string;
+  /** Shopify variant rows actually built (sheet: Variant build count). */
+  variantBuildCount: number | null;
+  /** Parsed scrape matrix row count (Scraped variants JSON). */
+  scrapedVariantRowCount: number;
+  /** Cartesian combo count from portal Option 1/2/3 columns. */
+  portalPresetComboCount: number;
+  /** Human-readable provenance line for history UI. */
+  variantBuildSummary: string;
+  /** Postgres snapshot only — portal Option grid at job save (not updated from live sheet). */
+  portalVariantPresetSnapshot: PortalVariantPresetSnapshot | null;
   price: string;
   sku: string;
   inventoryQuantity: string;
@@ -89,6 +114,12 @@ export const EMPTY_PRODUCT: ProductRecord = {
   colors: '',
   lengths: '',
   scrapedVariants: '[]',
+  variantBuildSource: '',
+  variantBuildCount: null,
+  scrapedVariantRowCount: 0,
+  portalPresetComboCount: 0,
+  variantBuildSummary: '',
+  portalVariantPresetSnapshot: null,
   price: '',
   sku: '',
   inventoryQuantity: '1',
