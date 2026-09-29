@@ -64,6 +64,9 @@ const scrapedRow = {
   ]),
 };
 const scrapedBuilt = VARIANTS.buildVariantRows(scrapedRow);
+const scrapedPayload = VARIANTS.buildShopifyPayload(scrapedRow, { title: 't', description_html: '', tags: '', collection: '' });
+assert(scrapedPayload.variant_build_source === 'scrape', 'scrape source label');
+assert(scrapedPayload.scrape_variant_row_count > 0, 'scrape row count');
 assert(scrapedBuilt.source === 'scraped', 'scraped wins');
 assert(scrapedBuilt.rows.length === 2, 'uses scraped only');
 
@@ -150,6 +153,8 @@ const payload = VARIANTS.buildShopifyPayload(
 );
 assert(payload.multi_variant === true, 'multi variant');
 assert(payload.used_library === true, 'from library');
+assert(payload.variant_build_source === 'portal_preset', 'portal sheet source label');
+assert(payload.portal_variant_preset?.option_1?.name === 'Size', 'portal preset snapshot');
 assert(payload.shopify_payload.product.options[0].name === 'Size', 'dynamic option1 name');
 assert(payload.shopify_payload.product.options[1].name === 'Color', 'dynamic option2 name');
 assert(payload.variant_count === 60, '60 variants');

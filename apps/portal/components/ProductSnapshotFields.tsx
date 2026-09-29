@@ -7,6 +7,7 @@ import {
   isHttpFieldValue,
   PRODUCT_FIELD_GROUPS,
 } from '@/lib/product-field-groups';
+import { VariantProvenanceBanner } from './VariantProvenanceBanner';
 import styles from './portal.module.css';
 
 type Props = {
@@ -20,6 +21,7 @@ export function ProductSnapshotFields({
 }: Props) {
   return (
     <section className={styles.fieldStack} aria-label="Snapshot fields">
+      <VariantProvenanceBanner product={product} />
       {PRODUCT_FIELD_GROUPS.map((group) => (
         <details key={group.title} className={styles.fieldGroup} open={group.title === defaultOpenGroup}>
           <summary className={styles.fieldGroupTitle}>{group.title}</summary>

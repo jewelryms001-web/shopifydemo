@@ -22,6 +22,16 @@ export type ProductRecord = {
   colors: string;
   lengths: string;
   scrapedVariants: string;
+  /** n8n Build Shopify product: scrape | portal_preset | none (sheet: Variant build source). */
+  variantBuildSource: string;
+  /** Shopify variant rows actually built (sheet: Variant build count). */
+  variantBuildCount: number | null;
+  /** Parsed scrape matrix row count (Scraped variants JSON). */
+  scrapedVariantRowCount: number;
+  /** Cartesian combo count from portal Option 1/2/3 columns. */
+  portalPresetComboCount: number;
+  /** Human-readable provenance line for history UI. */
+  variantBuildSummary: string;
   price: string;
   sku: string;
   inventoryQuantity: string;
@@ -89,6 +99,11 @@ export const EMPTY_PRODUCT: ProductRecord = {
   colors: '',
   lengths: '',
   scrapedVariants: '[]',
+  variantBuildSource: '',
+  variantBuildCount: null,
+  scrapedVariantRowCount: 0,
+  portalPresetComboCount: 0,
+  variantBuildSummary: '',
   price: '',
   sku: '',
   inventoryQuantity: '1',
