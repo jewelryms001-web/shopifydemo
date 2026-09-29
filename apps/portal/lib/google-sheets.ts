@@ -60,6 +60,13 @@ type SheetGrid = {
   tab: string;
 };
 
+const SHEET_GRID_CACHE_MS = 2500;
+let sheetGridCache: { grid: SheetGrid; fetchedAt: number } | null = null;
+
+export function invalidateSheetGridCache() {
+  sheetGridCache = null;
+}
+
 async function loadSheetGrid(): Promise<SheetGrid | null> {
   if (!sheetsConfigured()) return null;
   const range = process.env.GOOGLE_SHEETS_RANGE!;
@@ -76,6 +83,54 @@ async function loadSheetGrid(): Promise<SheetGrid | null> {
   if (values.length === 0) return null;
   const headers = values[0].map((h) => h.trim());
   return { headers, values, tab };
+}
+
+async function getCachedSheetGrid(): Promise<SheetGrid | null> {
+  const now = Date.now();
+  if (
+    sheetGridCache &&
+    now - sheetGridCache.fetchedAt < SHEET_GRID_CACHE_MS
+  ) {
+    return sheetGridCache.grid;
+  }
+  const grid = await loadSheetGrid();
+  if (grid) sheetGridCache = { grid, fetchedAt: now };
+  return grid;
+}
+
+function rowFromGridValues(
+  headers: string[],
+  rowArr: string[],
+): Record<string, string> {
+  const row: Record<string, string> = {};
+  headers.forEach((h, j) => {
+    row[h] = String(rowArr[j] ?? '').trim();
+  });
+  return row;
+}
+
+function findRowInGrid(
+  grid: SheetGrid,
+  productUrl: string,
+): Record<string, string> | null {
+  const urlIdx = grid.headers.indexOf('Product URL');
+  const sourceIdx = grid.headers.indexOf('Source Product URL');
+  if (urlIdx < 0) return null;
+
+  for (let i = 1; i < grid.values.length; i++) {
+    const rowArr = grid.values[i] || [];
+    const rowUrl = String(rowArr[urlIdx] ?? '').trim();
+    const sourceUrl =
+      sourceIdx >= 0 ? String(rowArr[sourceIdx] ?? '').trim() : '';
+    if (!rowUrl && !sourceUrl) continue;
+    if (rowUrl && productUrlsMatch(rowUrl, productUrl)) {
+      return rowFromGridValues(grid.headers, rowArr);
+    }
+    if (sourceUrl && productUrlsMatch(sourceUrl, productUrl)) {
+      return rowFromGridValues(grid.headers, rowArr);
+    }
+  }
+  return null;
 }
 
 function rowIndexForUrl(
@@ -263,6 +318,7 @@ export async function prepareSheetRowForProductUrl(
   if (!sheetsConfigured()) {
     throw new Error('Google Sheets env vars not configured on portal');
   }
+  invalidateSheetGridCache();
   const prepMode = (process.env.PORTAL_SHEET_PREP || 'enrich').trim().toLowerCase();
   const grid = await loadSheetGrid();
   if (!grid) {
@@ -307,6 +363,7 @@ export async function prepareSheetRowForProductUrl(
     );
   }
 
+  invalidateSheetGridCache();
   const verify = await findSheetRowByUrl(productUrl);
   if (!verify) {
     throw new Error(
@@ -324,40 +381,9 @@ export async function findSheetRowByUrl(
   productUrl: string,
 ): Promise<Record<string, string> | null> {
   if (!sheetsConfigured()) return null;
-  const sheets = sheetsClient();
-  const range = process.env.GOOGLE_SHEETS_RANGE!;
-  const res = await sheets.spreadsheets.values.get({
-    spreadsheetId: process.env.GOOGLE_SHEETS_ID!,
-    range,
-    valueRenderOption: 'UNFORMATTED_VALUE',
-  });
-  const values = res.data.values;
-  if (!values || values.length < 2) return null;
-
-  const headers = values[0].map((h) => String(h).trim());
-  const urlIdx = headers.indexOf('Product URL');
-  const sourceIdx = headers.indexOf('Source Product URL');
-  if (urlIdx < 0) return null;
-
-  function rowFromArray(rowArr: unknown[]) {
-    const row: Record<string, string> = {};
-    headers.forEach((h, j) => {
-      row[h] = String(rowArr[j] ?? '').trim();
-    });
-    return row;
-  }
-
-  for (let i = 1; i < values.length; i++) {
-    const rowArr = values[i];
-    const rowUrl = String(rowArr[urlIdx] ?? '').trim();
-    const sourceUrl =
-      sourceIdx >= 0 ? String(rowArr[sourceIdx] ?? '').trim() : '';
-    if (!rowUrl && !sourceUrl) continue;
-    if (rowUrl && productUrlsMatch(rowUrl, productUrl)) return rowFromArray(rowArr);
-    if (sourceUrl && productUrlsMatch(sourceUrl, productUrl))
-      return rowFromArray(rowArr);
-  }
-  return null;
+  const grid = await getCachedSheetGrid();
+  if (!grid || grid.values.length < 2) return null;
+  return findRowInGrid(grid, productUrl);
 }
 
 export async function fetchSheetRowIfComplete(productUrl: string) {

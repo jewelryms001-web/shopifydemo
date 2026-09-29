@@ -23,6 +23,94 @@ import styles from './portal.module.css';
 const STEP_MS = 650;
 const POLL_MS = 3000;
 
+function isTransientPollError(message: string) {
+  return (
+    /\b502\b/.test(message) ||
+    /\b503\b/.test(message) ||
+    /empty body/i.test(message) ||
+    /empty response/i.test(message)
+  );
+}
+
+async function pollJobOnce(jobId: string) {
+  const res = await fetch(`/api/jobs/${jobId}`);
+  const data = await readJsonResponse<Record<string, unknown>>(res);
+  return { res, data };
+}
+
+async function recoverPollViaReconcile(productUrl: string, jobId: string) {
+  const recRes = await fetch('/api/jobs/reconcile', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url: productUrl }),
+  });
+  const rec = await readJsonResponse<Record<string, unknown>>(recRes);
+  if (rec.reconciled && rec.product && (rec.status === 'complete' || rec.alreadyComplete)) {
+    return {
+      status: 'complete' as const,
+      product: rec.product as ProductRecord,
+      jobId: String(rec.jobId || jobId),
+      recovered: true,
+    };
+  }
+  if (rec.reconciled && rec.status === 'failed' && rec.product) {
+    return {
+      status: 'failed' as const,
+      product: rec.product as ProductRecord,
+      error: String(rec.error || 'QA failed'),
+      jobId: String(rec.jobId || jobId),
+      recovered: true,
+    };
+  }
+  return null;
+}
+
+async function fetchJobPollWithRetry(jobId: string, productUrl: string) {
+  let lastError: Error | null = null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const { res, data } = await pollJobOnce(jobId);
+      if (!res.ok) {
+        throw new Error(String(data.error || 'Job poll failed'));
+      }
+      return data;
+    } catch (e) {
+      lastError = e instanceof Error ? e : new Error(String(e));
+      if (isTransientPollError(lastError.message) && attempt < 3) {
+        await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
+        continue;
+      }
+      if (isTransientPollError(lastError.message) && productUrl.startsWith('http')) {
+        try {
+          const recovered = await recoverPollViaReconcile(productUrl, jobId);
+          if (recovered?.status === 'complete') {
+            return {
+              status: 'complete',
+              product: recovered.product,
+              jobId: recovered.jobId,
+              pollRecovered: true,
+            };
+          }
+          if (recovered?.status === 'failed') {
+            return {
+              status: 'failed',
+              qaFailed: true,
+              error: recovered.error,
+              product: recovered.product,
+              jobId: recovered.jobId,
+              pollRecovered: true,
+            };
+          }
+        } catch {
+          /* fall through */
+        }
+      }
+      throw lastError;
+    }
+  }
+  throw lastError ?? new Error('Job poll failed');
+}
+
 type SheetPreview = {
   scrapeStatus?: string;
   qaStatus?: string;
@@ -342,11 +430,7 @@ export function ProductTab() {
           clearActiveJob();
           return null;
         }
-        const res = await fetch(`/api/jobs/${jobId}`);
-        const data = await readJsonResponse<Record<string, unknown>>(res);
-        if (!res.ok) {
-          throw new Error(String(data.error || 'Job poll failed'));
-        }
+        const data = await fetchJobPollWithRetry(jobId, url.trim());
         if (
           data.status === 'failed' &&
           String(data.error || '').includes('Cancelled in portal')
@@ -366,6 +450,11 @@ export function ProductTab() {
           });
           setHasSavedRun(true);
           clearActiveJob();
+          if (data.pollRecovered) {
+            setStatusHint(
+              'Run finished on sheet — portal synced History after a brief server timeout (no action needed).',
+            );
+          }
           return p;
         }
         if (data.status === 'failed') {

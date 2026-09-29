@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server';
 import { findSheetRowByUrl } from '@/lib/google-sheets';
 import { getJob, getRunSnapshotByJobId } from '@/lib/jobs-pg';
 import {
-  finalizeJobFromSheetRow,
   isPortalCancelledJob,
+  scheduleFinalizeJobFromSheetRow,
 } from '@/lib/job-sheet-finalize';
 import {
   isSheetRowPreviewable,
@@ -104,7 +104,8 @@ async function getJobPollResponse(params: Promise<{ id: string }>) {
   }
 
   if (row && completeForJob) {
-    const product = await finalizeJobFromSheetRow(job.id, job.product_url, row, 'complete');
+    const product = mapSheetRowToProduct(row, job.product_url);
+    scheduleFinalizeJobFromSheetRow(job.id, job.product_url, row, 'complete');
     return NextResponse.json({
       jobId: job.id,
       status: 'complete',
@@ -112,19 +113,15 @@ async function getJobPollResponse(params: Promise<{ id: string }>) {
       sheetProduct: product,
       sheetPreview,
       sheetRowFound: true,
+      finalizeScheduled: true,
       polledAt: new Date().toISOString(),
     });
   }
 
   if (row && qaFailedForJob) {
     const message = sheetRowQaFailureMessage(row);
-    const product = await finalizeJobFromSheetRow(
-      job.id,
-      job.product_url,
-      row,
-      'failed',
-      message,
-    );
+    const product = mapSheetRowToProduct(row, job.product_url);
+    scheduleFinalizeJobFromSheetRow(job.id, job.product_url, row, 'failed', message);
     return NextResponse.json({
       jobId: job.id,
       status: 'failed',
@@ -134,6 +131,7 @@ async function getJobPollResponse(params: Promise<{ id: string }>) {
       sheetProduct: product,
       sheetPreview,
       sheetRowFound: true,
+      finalizeScheduled: true,
       polledAt: new Date().toISOString(),
     });
   }
