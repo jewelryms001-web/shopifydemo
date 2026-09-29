@@ -3,6 +3,7 @@
 import { Copy, Link2, Play, RefreshCw, RotateCcw, Search, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ProductRecord } from '@/lib/product-types';
+import { readJsonResponse } from '@/lib/fetch-json';
 import { PIPELINE_STEPS } from '@/lib/demo-payload';
 import { pipelineIcon } from '@/lib/pipeline-icons';
 import {
@@ -297,7 +298,10 @@ export function ProductTab() {
     const jobId = currentPollingJobIdRef.current || readActiveJob()?.jobId;
     if (jobId) {
       try {
-        await fetch(`/api/jobs/${jobId}/cancel`, { method: 'POST' });
+        const cancelRes = await fetch(`/api/jobs/${jobId}/cancel`, { method: 'POST' });
+        if (cancelRes.headers.get('content-type')?.includes('json')) {
+          await readJsonResponse(cancelRes);
+        }
       } catch {
         /* portal cancel is best-effort */
       }
@@ -322,9 +326,9 @@ export function ProductTab() {
           return null;
         }
         const res = await fetch(`/api/jobs/${jobId}`);
-        const data = await res.json();
+        const data = await readJsonResponse<Record<string, unknown>>(res);
         if (!res.ok) {
-          throw new Error(data.error || 'Job poll failed');
+          throw new Error(String(data.error || 'Job poll failed'));
         }
         if (
           data.status === 'failed' &&
@@ -363,9 +367,9 @@ export function ProductTab() {
               savedAt: new Date().toISOString(),
             });
             setHasSavedRun(true);
-            throw new Error(data.error || 'QA failed — see sheet fields below');
+            throw new Error(String(data.error || 'QA failed — see sheet fields below'));
           }
-          throw new Error(data.error || 'Workflow failed');
+          throw new Error(String(data.error || 'Workflow failed'));
         }
         applyPollPayload(data, n8nExecutionsUrl, attempt);
         if (pollCancelledRef.current) {
@@ -431,8 +435,8 @@ export function ProductTab() {
     setError(null);
     try {
       const res = await fetch(`/api/sheet/row?url=${encodeURIComponent(target)}`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Sheet refresh failed');
+      const data = await readJsonResponse<Record<string, unknown>>(res);
+      if (!res.ok) throw new Error(String(data.error || 'Sheet refresh failed'));
       if (!data.sheetRowFound) {
         setError('No sheet row for this URL yet — Run pipeline or add the URL on Master_Sheetv1');
         return;
@@ -527,10 +531,10 @@ export function ProductTab() {
           description: competitorDescription.trim() || undefined,
         }),
       });
-      const data = await res.json();
+      const data = await readJsonResponse<Record<string, unknown>>(res);
       if (!res.ok) {
         setLookupPreview(null);
-        setError(data.error || 'Lookup preview failed');
+        setError(String(data.error || 'Lookup preview failed'));
         return;
       }
       setLookupPreview({
@@ -588,19 +592,20 @@ export function ProductTab() {
           ...lookupHintPayload(),
         }),
       });
-      const data = await res.json();
+      const data = await readJsonResponse<Record<string, unknown>>(res);
       if (!res.ok) {
-        setError(data.error || 'Request failed');
+        setError(String(data.error || 'Request failed'));
         setRunning(false);
         return;
       }
       if (data.mode === 'demo' && data.product) {
+        const demoProduct = data.product as ProductRecord;
         await runDemoAnimation();
-        setProduct(data.product);
+        setProduct(demoProduct);
         writeRunSnapshot({
           jobId: 'demo',
           url: target,
-          product: data.product,
+          product: demoProduct,
           savedAt: new Date().toISOString(),
         });
         setHasSavedRun(true);
@@ -609,14 +614,14 @@ export function ProductTab() {
       }
       if (data.jobId) {
         writeActiveJob({
-          jobId: data.jobId,
+          jobId: String(data.jobId),
           url: target,
           startedAt: new Date().toISOString(),
         });
         setDoneSteps(new Set(['queue']));
         setActiveStep(1);
         const when = data.webhookSentAt
-          ? new Date(data.webhookSentAt).toLocaleTimeString()
+          ? new Date(String(data.webhookSentAt)).toLocaleTimeString()
           : 'just now';
         const execUrl = data.n8nExecutionsUrl as string | undefined;
         setStatusHint(
@@ -625,7 +630,7 @@ export function ProductTab() {
             : `n8n webhook sent at ${when} — polling sheet every 3s`,
         );
         if (execUrl) setN8nExecUrl(execUrl);
-        const finished = await pollJob(data.jobId, execUrl);
+        const finished = await pollJob(String(data.jobId), execUrl);
         if (finished) setProduct(finished);
       }
     } catch (e) {
