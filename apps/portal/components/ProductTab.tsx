@@ -828,7 +828,9 @@ export function ProductTab() {
             </p>
           )}
           {mode === 'demo' && (
-            <p className={styles.modeBannerMuted}>Demo mode (set env vars on Vercel for live n8n)</p>
+            <p className={styles.modeBannerMuted}>
+              Demo mode — production portal runs on Render; Vercel can host staging/QA with the same env vars for live n8n.
+            </p>
           )}
           {statusHint && (running || sheetRefreshing) && (
             <p className={styles.statusHint}>{statusHint}</p>
