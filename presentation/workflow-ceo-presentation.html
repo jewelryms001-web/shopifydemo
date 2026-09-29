@@ -321,6 +321,9 @@
       padding: 0.1rem 0.35rem; border-radius: 4px; font-size: 0.72rem;
     }
 
+    .cost-highlight { font-size: 1.35rem; font-weight: 800; color: var(--accent); letter-spacing: -0.02em; }
+    .deck-appendix-hint { font-size: 0.68rem; color: var(--muted); margin-top: 0.5rem; }
+
     @media (max-width: 900px) {
       .sidebar {
         position: fixed; left: 0; top: 0; bottom: 0; z-index: 200;
@@ -346,6 +349,7 @@
         </div>
       </div>
       <nav class="nav-list" id="navList"></nav>
+      <p class="deck-appendix-hint" style="padding:0.5rem 1rem 0.75rem">n8n node appendix: add <kbd>?appendix=1</kbd> to this page URL</p>
     </aside>
 
     <div class="main">
@@ -366,12 +370,12 @@
           <div class="slide-inner">
             <div class="tag">ShopifyProductAdd V2 · CEO close · September 2026</div>
             <h1><span class="gradient">One URL → Shopify Draft</span></h1>
-            <p class="lead">Proven engine: Google Sheets + n8n (64 nodes, QA ≥ 90, batch queue). <strong>Pilot today</strong> — <strong>SaaS portal tomorrow</strong> (Vercel app: Credentials + Workflow).</p>
+            <p class="lead"><strong>Portal Run</strong> on Render (Product tab) → sheet prep + n8n webhook → live preview + History in Postgres. Google Sheet remains the data plane; operators no longer rely on manual sheet trigger for demos.</p>
             <div class="grid-4">
-              <div class="card stat"><div class="num">64</div><div class="lbl">Workflow nodes (61 steps + 3 notes)</div></div>
-              <div class="card stat"><div class="num">26</div><div class="lbl">Target brand sites</div></div>
+              <div class="card stat"><div class="num">Portal</div><div class="lbl">Run · Lookups · Connect · /history</div></div>
+              <div class="card stat"><div class="num">64</div><div class="lbl">n8n nodes (engine, appendix in deck)</div></div>
               <div class="card stat"><div class="num">90+</div><div class="lbl">QA pass score</div></div>
-              <div class="card stat"><div class="num">2–4m</div><div class="lbl">Per product (auto)</div></div>
+              <div class="card stat"><div class="num">~0.5¢</div><div class="lbl">OpenAI / successful run (typical)</div></div>
             </div>
             <p style="margin-top:0.5rem;font-size:0.76rem;color:var(--muted)">Matches <code>ShopifyProductAdd.V2.json</code> on <code>main</code> — incl. Schedule batch, Batch route rows, Download image for vision, ImgBB cache/retry.</p>
             <div class="pipeline" style="margin-top:1rem">
@@ -455,9 +459,9 @@
           <div class="slide-inner">
             <div class="tag">Our solution</div>
             <h1>ShopifyProductAdd — AI automation pipeline</h1>
-            <p class="lead">Production n8n workflow: <strong>Google Sheets Trigger</strong> (edit URL) or <strong>Schedule batch</strong> (<code>Batch run = GO</code>) → one product per run → Shopify draft.</p>
+            <p class="lead"><strong>Default path:</strong> Portal <strong>Run pipeline</strong> → writes/enriches sheet row + <code>RETRY</code> → n8n webhook → portal polls sheet every 3s → Shopify draft. Legacy: sheet edit trigger or <code>Batch run = GO</code> schedule still works for batch ops.</p>
             <div class="pipeline">
-              <span class="pipe-step"><strong>Sheet / GO</strong></span>
+              <span class="pipe-step"><strong>Portal Run</strong></span>
               <span class="pipe-arrow">→</span>
               <span class="pipe-step">Scrape</span>
               <span class="pipe-arrow">→</span>
@@ -572,25 +576,29 @@
           <div class="slide-inner">
             <div class="tag">Delivered</div>
             <h1>What we built (shipped)</h1>
-            <div class="grid-2">
+            <div class="grid-3">
               <div class="card">
-                <h3>📊 Google Sheets control plane</h3>
+                <h3>🖥️ Portal (Render)</h3>
                 <ul>
-                  <li><strong>Master_Sheetv1</strong> — paste URL + optional Variant preset ID + Prompt ID</li>
-                  <li><strong>LookupTables</strong> — vendor, category, collection (formula-driven)</li>
-                  <li><strong>VariantLibrary</strong> — UK/US size grids, sell colors, any Shopify option combo</li>
-                  <li><strong>PromptLibrary</strong> — AI copy prompts by Prompt ID</li>
+                  <li><strong>Product</strong> — URL, audience, Run pipeline, live Shopify preview</li>
+                  <li><strong>Lookups</strong> — edit CSV-backed rules in Postgres</li>
+                  <li><strong>Connect</strong> — integration mode · QA sign-in</li>
+                  <li><strong>/history</strong> · <strong>/analysis</strong> · <strong>/feedback/manage</strong> (URL-only)</li>
                 </ul>
               </div>
               <div class="card">
-                <h3>⚙️ n8n workflow (V2)</h3>
+                <h3>📊 Google Sheet (data plane)</h3>
                 <ul>
-                  <li>Smart scrape router: HTTP · Shopify .json · Browserless</li>
-                  <li>6-tier code extractors + AI gap-fill only</li>
-                  <li>Schedule batch · <strong>Batch run</strong> column (GO / DONE / SKIP)</li>
-                  <li>Vision: download image → Analyze → Photoroom → ImgBB → Shopify CDN</li>
-                  <li>QA retry: reuse ImgBB image · overlap vs <strong>Source Title</strong> (competitor)</li>
-                  <li>Multi-variant builder · collection assign · sheet write-back</li>
+                  <li>Portal <strong>enrich</strong> writes lookups + clears output columns + <code>RETRY</code></li>
+                  <li>n8n writes scrape · AI · QA · Shopify URLs back</li>
+                  <li>VariantLibrary · PromptLibrary · LookupTables (formulas + portal seed)</li>
+                </ul>
+              </div>
+              <div class="card">
+                <h3>⚙️ n8n V2 engine</h3>
+                <ul>
+                  <li>Scrape router · vision · QA gate · Shopify create</li>
+                  <li>See <strong>n8n engine summary</strong> slide — node appendix hidden unless <code>?appendix=1</code></li>
                 </ul>
               </div>
             </div>
@@ -616,24 +624,149 @@
             <div class="tag">System design</div>
             <h1>End-to-end architecture</h1>
             <div class="card" style="font-family:monospace;font-size:0.72rem;line-height:1.8;color:var(--muted)">
-              <span style="color:var(--accent2)">Start (either)</span> Google Sheets Trigger <em>or</em> Schedule batch<br>
-              &nbsp;&nbsp;→ Read Master sheet rows → Batch route rows → Validate sheet row (pick 1 row)<br>
-              &nbsp;&nbsp;├─ <span style="color:var(--warn)">needs scrape?</span> → HTTP | .json | Browserless → Apply scraped (+ Source Title/Description)<br>
-              &nbsp;&nbsp;└─ Active product row → Has image?<br>
-              &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ Reuse Photoroom? (skip if ImgBB on sheet + QA retry)<br>
-              &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ Download image for vision → Analyze image (binary)<br>
-              &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ Photoroom → Upload ImgBB → Resolve product image<br>
-              &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ AI write listing → Check overlap → AI QA score → QA ≥ 90?<br>
-              &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ Create draft → Fetch ImgBB binary (cache/retry) → Shopify image → Collection → Sheet (Batch run DONE)
+              <span style="color:var(--accent)">Portal</span> Run → sheet row prep (lookups + RETRY) → <span style="color:var(--accent2)">n8n webhook</span><br>
+              &nbsp;&nbsp;→ Validate sheet row (same row n8n always used)<br>
+              &nbsp;&nbsp;├─ Scrape: HTTP · Shopify .json · Browserless (routed in code)<br>
+              &nbsp;&nbsp;└─ Image → <strong>gpt-4o</strong> Analyze → Photoroom → ImgBB → <strong>gpt-4o-mini</strong> copy + QA → Shopify draft<br>
+              <span style="color:var(--accent)">Portal</span> polls sheet → preview + Postgres History snapshot
             </div>
-            <div class="note note-future">
-              <strong>Design principle:</strong> Code extracts first (free, fast). AI fills gaps only. Browserless only for bot-protected domains (~20% of URLs).
+            <div class="note note-ok">
+              <strong>Shift from manual trigger:</strong> CEO demo = paste URL in portal, click Run — not “edit sheet cell and hope trigger fires”.
             </div>
           </div>
         </section>
 
+        <section class="slide" data-title="Portal — Run pipeline" data-tags="portal render product tab run webhook poll history">
+          <div class="slide-inner">
+            <div class="tag">Shipped · apps/portal on Render</div>
+            <h1>Portal operator flow</h1>
+            <ol>
+              <li>QA sign-in (optional policy) → <strong>Product</strong> tab</li>
+              <li>Paste competitor <strong>Product URL</strong> · pick audience (Men / Women / Auto)</li>
+              <li><strong>Run pipeline</strong> — portal enriches Master_Sheetv1 row, sets <code>Batch run = RETRY</code>, calls n8n</li>
+              <li>Portal polls <code>GET /api/jobs/:id</code> every 3s — live preview from sheet columns</li>
+              <li>On QA PASS + Shopify URL → Run complete · snapshot in <strong>/history</strong> (Postgres)</li>
+            </ol>
+            <div class="grid-2">
+              <div class="card">
+                <h3>Why portal vs sheet-only</h3>
+                <ul>
+                  <li>One-click demo — no Batch run / trigger confusion</li>
+                  <li>Stop waiting · refresh sheet · reconcile after n8n retry</li>
+                  <li>Variant provenance labels (portal preset vs scrape matrix)</li>
+                </ul>
+              </div>
+              <div class="card">
+                <h3>Sheet still required</h3>
+                <ul>
+                  <li>n8n reads/writes the same Master_Sheetv1 tab</li>
+                  <li>Formulas + PromptLibrary stay editable by ops</li>
+                  <li>Batch <code>GO</code> schedule for overnight queues (optional)</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="slide" data-title="Manual sheet → Portal Run" data-tags="trigger shift migration batch go retry">
+          <div class="slide-inner">
+            <div class="tag">Control plane change</div>
+            <h1>From manual sheet trigger to portal Run</h1>
+            <table>
+              <tr><th>Before (pilot)</th><th>Now (demo + ops)</th></tr>
+              <tr><td>Edit Product URL cell → wait for Sheets Trigger</td><td>Portal <strong>Run pipeline</strong> → deterministic row prep</td></tr>
+              <tr><td>Operator sets <code>GO</code> / understands Validate row pick</td><td>Portal sets <code>RETRY</code> + baseline fingerprint for “fresh” run</td></tr>
+              <tr><td>Watch n8n Executions only</td><td>Portal step rail + sheet preview + History snapshot</td></tr>
+              <tr><td>Batch schedule for queues</td><td>Still available — portal does not replace overnight <code>GO</code> batch</td></tr>
+            </table>
+            <div class="note note-ok">
+              <strong>CEO message:</strong> We productized the trigger — sheet becomes shared state, portal becomes the cockpit.
+            </div>
+          </div>
+        </section>
+
+        <section class="slide" data-title="n8n engine summary" data-tags="n8n summary nodes scrape qa shopify compact">
+          <div class="slide-inner">
+            <div class="tag">Engine · ShopifyProductAdd.V2.json</div>
+            <h1>n8n engine (summary)</h1>
+            <p class="lead">64 nodes on <code>main</code> — full node-by-node slides are in the appendix (<kbd>?appendix=1</kbd> on this deck URL).</p>
+            <table class="dense">
+              <tr><th>Stage</th><th>Key nodes</th><th>Notes</th></tr>
+              <tr><td>Pick row</td><td>Validate sheet row · Active product row</td><td>One product / execution</td></tr>
+              <tr><td>Scrape</td><td>Route scrape method · HTTP / Browserless · Prepare page</td><td>Code extractors first</td></tr>
+              <tr><td>AI scrape (optional)</td><td><strong>AI scrape product</strong></td><td><code>gpt-4o-mini</code> — skipped when Shopify .json is complete</td></tr>
+              <tr><td>Vision</td><td>Download image for vision · <strong>Analyze image</strong> · Photoroom · ImgBB</td><td><code>gpt-4o</code> vision · detail <code>low</code></td></tr>
+              <tr><td>Copy + QA</td><td><strong>AI write listing</strong> · Check text overlap · <strong>AI QA score listing</strong></td><td>Both <code>gpt-4o-mini</code> · gate ≥ 90</td></tr>
+              <tr><td>Shopify</td><td>Create product · variants · collection · image upload</td><td>Draft + ImgBB → CDN</td></tr>
+            </table>
+          </div>
+        </section>
+
+        <section class="slide" data-title="OpenAI cost per run" data-tags="openai cost gpt-4o mini tokens 100 products 0.48">
+          <div class="slide-inner">
+            <div class="tag">From workflow JSON · observed + list pricing</div>
+            <h1>AI cost — one successful run</h1>
+            <p class="lead">Four OpenAI nodes in <code>ShopifyProductAdd.V2.json</code>. Text = <strong>gpt-4o-mini</strong>. Vision = <strong>gpt-4o</strong> (image analyze, <code>detail: low</code>).</p>
+            <table>
+              <tr><th>Node (n8n)</th><th>Model</th><th>Typical use / run</th><th>Est. USD / run</th></tr>
+              <tr><td><strong>Analyze image</strong></td><td>gpt-4o</td><td>1 product photo · JSON facts</td><td>~$0.003 – $0.006</td></tr>
+              <tr><td><strong>AI write listing</strong></td><td>gpt-4o-mini</td><td>Title · HTML description · SEO · tags</td><td>~$0.0008 – $0.0015</td></tr>
+              <tr><td><strong>AI QA score listing</strong></td><td>gpt-4o-mini</td><td>Copyright + quality score</td><td>~$0.0004 – $0.0008</td></tr>
+              <tr><td><strong>AI scrape product</strong></td><td>gpt-4o-mini</td><td>Gap-fill only · <em>off</em> on fast Shopify .json path</td><td>$0 – ~$0.001</td></tr>
+              <tr><td colspan="3"><strong>Total OpenAI (typical PASS run, Everlane-class URL)</strong></td><td><strong>~$0.004 – $0.006</strong></td></tr>
+            </table>
+            <div class="grid-2" style="margin-top:0.75rem">
+              <div class="card stat"><div class="cost-highlight">~0.48¢</div><div class="lbl">OpenAI per successful run (mid estimate)</div></div>
+              <div class="card stat"><div class="cost-highlight">~$0.48</div><div class="lbl">OpenAI for ~100 successful runs (your observed scale)</div></div>
+            </div>
+            <p style="font-size:0.72rem;margin-top:0.5rem;color:var(--muted)">Uses OpenAI list pricing (~$2.50/1M gpt-4o input, ~$0.15/1M gpt-4o-mini input) + low-detail vision token band. Actuals vary with prompt length from PromptLibrary and scrape payload size.</p>
+          </div>
+        </section>
+
+        <section class="slide" data-title="Hosting — 1 year" data-tags="hostinger kvm2 n8n render server cost annual">
+          <div class="slide-inner">
+            <div class="tag">Infrastructure · annual planning</div>
+            <h1>Hosting &amp; platform — ~1 year</h1>
+            <p class="lead">Separate <strong>private engine</strong> (n8n on VPS) from <strong>customer-facing portal</strong> (Render). Prices are plan-dependent — verify at renewal.</p>
+            <table>
+              <tr><th>Item</th><th>Role</th><th>Typical paid plan (USD / yr)</th></tr>
+              <tr><td><strong>Hostinger KVM 2 VPS</strong></td><td>Docker · n8n · private workflow engine</td><td>~$84 – $180 <span style="color:var(--muted)">(promo vs renewal)</span></td></tr>
+              <tr><td><strong>n8n license</strong></td><td>Self-hosted Community on VPS</td><td>$0 <span style="color:var(--muted)">— or n8n Cloud Pro ~$720/yr if managed</span></td></tr>
+              <tr><td><strong>Render — portal web</strong></td><td>Next.js <code>apps/portal</code> · production demos</td><td>~$84 – $252 <span style="color:var(--muted)">($7–21/mo tier)</span></td></tr>
+              <tr><td><strong>Render — Postgres</strong></td><td>Jobs · History · lookups · feedback</td><td>~$84 – $420 <span style="color:var(--muted)">($7–35/mo tier)</span></td></tr>
+              <tr><td><strong>Google Sheet</strong></td><td>Master_Sheetv1 data plane</td><td>$0 <span style="color:var(--muted)">(Workspace if needed)</span></td></tr>
+              <tr><td><strong>Shopify</strong></td><td>Draft store (output)</td><td>~$228 – $588 <span style="color:var(--muted)">(Basic–Grow, GBP equivalent)</span></td></tr>
+            </table>
+            <div class="note note-warn">
+              <strong>Not double-counting:</strong> OpenAI + Photoroom + Browserless are <em>usage</em> costs (next slide) — on top of fixed hosting.
+            </div>
+          </div>
+        </section>
+
+        <section class="slide" data-title="Paid APIs per run" data-tags="photoroom imgbb browserless openai per run annual subscription">
+          <div class="slide-inner">
+            <div class="tag">Web services · plan + marginal cost</div>
+            <h1>Paid APIs — yearly plan + per successful run</h1>
+            <table class="dense">
+              <tr><th>Service</th><th>Typical annual plan</th><th>Per successful run (marginal)</th><th>In workflow</th></tr>
+              <tr><td><strong>OpenAI</strong></td><td>Pay-as-you-go</td><td><strong>~$0.004 – $0.006</strong> (~0.5¢)</td><td>4 nodes — see prior slide</td></tr>
+              <tr><td><strong>Photoroom API</strong></td><td>~$96 – $360/yr (tiered credits/mo)</td><td>~$0.008 – $0.05 / image <span style="color:var(--muted)">(at plan cap)</span></td><td>Remove background Photoroom</td></tr>
+              <tr><td><strong>ImgBB</strong></td><td>$0 free API tier</td><td>~$0 <span style="color:var(--muted)">(within rate limits)</span></td><td>Upload + Shopify download cache</td></tr>
+              <tr><td><strong>Browserless</strong></td><td>~$120 – $600/yr (credit packs)</td><td>~$0.002 – $0.02 / page <span style="color:var(--muted)">(Mode B only)</span></td><td>Browserless fetch page</td></tr>
+              <tr><td><strong>Google Sheets API</strong></td><td>Included</td><td>~$0</td><td>Read/write Master_Sheetv1</td></tr>
+              <tr><td><strong>Shopify Admin API</strong></td><td>Store subscription</td><td>~$0 marginal</td><td>Create draft + variants + image</td></tr>
+            </table>
+            <div class="grid-3" style="margin-top:0.75rem">
+              <div class="card stat"><div class="num">~$0.01 – $0.07</div><div class="lbl">All-in variable / run (Mode A, no browser)</div></div>
+              <div class="card stat"><div class="num">~$0.03 – $0.12</div><div class="lbl">All-in variable / run (Mode B + Browserless)</div></div>
+              <div class="card stat"><div class="num">100 runs</div><div class="lbl">~$1 – $7 variable + ~$500–1.5k fixed infra/API subs (yr)</div></div>
+            </div>
+            <p style="font-size:0.72rem;margin-top:0.5rem;color:var(--muted)">Photoroom &amp; Browserless $/run = annual plan ÷ included credits/units. Mode A = Shopify .json / HTTP (most demo URLs). Mode B = Mango, Zara, Lululemon, etc.</p>
+          </div>
+        </section>
+
         <!-- BATCH + RELIABILITY -->
-        <section class="slide" data-title="Batch schedule & row pick" data-tags="batch schedule go done validate route">
+        <section class="slide deck-appendix" data-title="Batch schedule & row pick" data-tags="batch schedule go done validate route">
           <div class="slide-inner">
             <div class="tag">Shipped · PRs #103–#106</div>
             <h1>Batch schedule &amp; row selection</h1>
@@ -652,7 +785,7 @@
         </section>
 
         <!-- 4 TRIGGER -->
-        <section class="slide" data-title="Phase 1 — Trigger" data-tags="trigger validate sheet google sheets">
+        <section class="slide deck-appendix" data-title="Phase 1 — Trigger" data-tags="trigger validate sheet google sheets">
           <div class="slide-inner">
             <div class="tag">Phase 1 · Triggers &amp; validation</div>
             <h1>Trigger & validation nodes</h1>
@@ -683,7 +816,7 @@
         </section>
 
         <!-- 5 SCRAPE -->
-        <section class="slide" data-title="Phase 2 — Scrape" data-tags="scrape fetch http extractors ai scrape">
+        <section class="slide deck-appendix" data-title="Phase 2 — Scrape" data-tags="scrape fetch http extractors ai scrape">
           <div class="slide-inner">
             <div class="tag">Phase 2 · Scrape pipeline</div>
             <h1>Scrape & extract nodes</h1>
@@ -717,7 +850,7 @@
         </section>
 
         <!-- 6 BROWSERLESS -->
-        <section class="slide" data-title="Browserless Routing" data-tags="browserless mango macys zara built phase4">
+        <section class="slide deck-appendix" data-title="Browserless Routing" data-tags="browserless mango macys zara built phase4">
           <div class="slide-inner">
             <div class="tag">Already built · Phase 4 patch (not “Phase 5a sprint”)</div>
             <h1>Browserless path (bot-protected sites)</h1>
@@ -745,7 +878,7 @@
         </section>
 
         <!-- 7 SHOPIFY JSON -->
-        <section class="slide" data-title="Shopify JSON Fast Path" data-tags="shopify json everlane skims doen built scrape">
+        <section class="slide deck-appendix" data-title="Shopify JSON Fast Path" data-tags="shopify json everlane skims doen built scrape">
           <div class="slide-inner">
             <div class="tag">Built · Shopify fast path · Phase 5b merged (PR #84)</div>
             <h1>Shopify stores — fastest scrape</h1>
@@ -765,7 +898,7 @@
         </section>
 
         <!-- 8 LOOKUP -->
-        <section class="slide" data-title="Lookup Sheets Wired" data-tags="lookup variantlibrary promptlibrary formulas pr74 pr82">
+        <section class="slide deck-appendix" data-title="Lookup Sheets Wired" data-tags="lookup variantlibrary promptlibrary formulas pr74 pr82">
           <div class="slide-inner">
             <div class="tag">Already built · PRs #74–#82 (sheet + workflow alignment)</div>
             <h1>Sheet-driven intelligence <span class="badge badge-ok">Live</span></h1>
@@ -791,7 +924,7 @@
         </section>
 
         <!-- 9 AI IMAGE -->
-        <section class="slide" data-title="Phase 3 — Image & AI" data-tags="photoroom imgbb analyze image ai listing">
+        <section class="slide deck-appendix" data-title="Phase 3 — Image & AI" data-tags="photoroom imgbb analyze image ai listing">
           <div class="slide-inner">
             <div class="tag">Phase 3 · Image + AI listing</div>
             <h1>Image pipeline & AI copy nodes</h1>
@@ -828,7 +961,7 @@
         </section>
 
         <!-- 10 SHOPIFY CREATE -->
-        <section class="slide" data-title="Phase 4 — Shopify Create" data-tags="shopify create variant collection draft">
+        <section class="slide deck-appendix" data-title="Phase 4 — Shopify Create" data-tags="shopify create variant collection draft">
           <div class="slide-inner">
             <div class="tag">Phase 4 · Shopify publish</div>
             <h1>Shopify create & variant nodes</h1>
@@ -858,7 +991,7 @@
         </section>
 
         <!-- 11 ALL NODES TABLE -->
-        <section class="slide" data-title="All Nodes Reference" data-tags="nodes reference list complete">
+        <section class="slide deck-appendix" data-title="All Nodes Reference" data-tags="nodes reference list complete">
           <div class="slide-inner">
             <div class="tag">Reference</div>
             <h1>64 nodes — grouped status</h1>
@@ -1018,7 +1151,7 @@
         </section>
 
         <!-- 15 TIER A -->
-        <section class="slide" data-title="Tier A — Shopify Sites" data-tags="everlane skims mate fashion nova tecovas doen shopify json tier a">
+        <section class="slide deck-appendix" data-title="Tier A — Shopify Sites" data-tags="everlane skims mate fashion nova tecovas doen shopify json tier a">
           <div class="slide-inner">
             <div class="tag">Mode A · 10 Shopify DTC brands</div>
             <h1>Tier A — Shopify stores</h1>
@@ -1042,7 +1175,7 @@
         </section>
 
         <!-- 16 TIER B -->
-        <section class="slide" data-title="Tier B — Browser Sites" data-tags="zara mango macys lululemon calvin klein tommy browserless tier b">
+        <section class="slide deck-appendix" data-title="Tier B — Browser Sites" data-tags="zara mango macys lululemon calvin klein tommy browserless tier b">
           <div class="slide-inner">
             <div class="tag">Mode B · Bot-protected · 12 brands</div>
             <h1>Tier B — Browserless required</h1>
@@ -1066,7 +1199,7 @@
         </section>
 
         <!-- 17 TIER C -->
-        <section class="slide" data-title="Tier C — Custom Platforms" data-tags="levis patagonia ralph lauren aarong custom parser tier c">
+        <section class="slide deck-appendix" data-title="Tier C — Custom Platforms" data-tags="levis patagonia ralph lauren aarong custom parser tier c">
           <div class="slide-inner">
             <div class="tag">Mode C · Custom platforms · 4 brands</div>
             <h1>Tier C — Custom extractors needed</h1>
@@ -1085,7 +1218,7 @@
         </section>
 
         <!-- 18 PRIORITY GAPS -->
-        <section class="slide" data-title="Priority Gaps P0 P1 P2" data-tags="p0 p1 p2 gaps missing browserless shopify json parser">
+        <section class="slide deck-appendix" data-title="Priority Gaps P0 P1 P2" data-tags="p0 p1 p2 gaps missing browserless shopify json parser">
           <div class="slide-inner">
             <div class="tag">What's missing · priority order</div>
             <h1>Priority gaps (P0 → P2)</h1>
@@ -1153,7 +1286,7 @@
         </section>
 
         <!-- 20 FUTURE PHASES -->
-        <section class="slide" data-title="Suggested Build Phases" data-tags="phase 5a 5b 5c 5d 5e 5f roadmap implement">
+        <section class="slide deck-appendix" data-title="Suggested Build Phases" data-tags="phase 5a 5b 5c 5d 5e 5f roadmap implement">
           <div class="slide-inner">
             <div class="tag">Suggested next work · not started yet</div>
             <h1>Recommended build phases (when we start)</h1>
@@ -1180,6 +1313,7 @@
           <div class="slide-inner">
             <div class="tag">Operations</div>
             <h1>Time & capacity per product</h1>
+            <p class="lead">Wall-clock for portal Run + n8n. Variable <strong>$</strong> per run — see slides <strong>OpenAI cost per run</strong> and <strong>Paid APIs per run</strong>.</p>
             <div class="grid-2">
               <div class="card stat"><div class="num">~2m</div><div class="lbl">Shopify .json path</div></div>
               <div class="card stat"><div class="num">~3m</div><div class="lbl">HTTP scrape path</div></div>
@@ -1188,10 +1322,11 @@
             </div>
             <table>
               <tr><th>Stage</th><th>Duration</th><th>Notes</th></tr>
+              <tr><td>Portal sheet prep</td><td>2–5s</td><td>Enrich + RETRY + webhook</td></tr>
               <tr><td>Scrape (HTTP)</td><td>2–8s</td><td>Free</td></tr>
               <tr><td>Scrape (Browserless)</td><td>10–30s</td><td>~1 credit</td></tr>
-              <tr><td>AI scrape + listing + QA</td><td>30–60s</td><td>OpenAI tokens</td></tr>
-              <tr><td>Photoroom + ImgBB + Shopify image</td><td>15–30s</td><td>Per product</td></tr>
+              <tr><td>gpt-4o vision + gpt-4o-mini copy/QA</td><td>30–60s</td><td>~0.5¢ OpenAI typical</td></tr>
+              <tr><td>Photoroom + ImgBB + Shopify image</td><td>15–30s</td><td>See API cost slide</td></tr>
               <tr><td>Shopify create + variants + collection</td><td>5–15s</td><td>API calls</td></tr>
               <tr><td><strong>Total end-to-end</strong></td><td><strong>2–4 min</strong></td><td>One URL = one product</td></tr>
             </table>
@@ -1210,9 +1345,10 @@
               <div class="card">
                 <h3>✅ Say this</h3>
                 <ul>
-                  <li>“Paste one competitor URL — get a Shopify draft in under 3 minutes”</li>
+                  <li>“Paste one competitor URL in the portal — Shopify draft in under 3 minutes”</li>
                   <li>“AI rewrites 100% original copy — copyright QA gate at 90+ score”</li>
-                  <li>“Sheet formulas control vendor, category, sizes, colors — no code edits”</li>
+                  <li>“~half a cent OpenAI per product at our current volume (~100 runs ≈ $0.48)”</li>
+                  <li>“Sheet + portal lookups control vendor, category, variants — no code deploy per brand”</li>
                   <li>“Multi-variant products: 6 sizes × 3 colors = 18 SKUs auto-created”</li>
                   <li>“Smart router saves cost — browser only when site blocks us”</li>
                 </ul>
@@ -1230,11 +1366,11 @@
             </div>
             <h2>Recommended live demo flow (5 min)</h2>
             <ol>
-              <li>Open sheet — show only URL column needs typing</li>
-              <li>Paste Everlane shirt URL → watch execution in n8n</li>
-              <li>Show sheet fill: Title, QA PASS, Shopify URL</li>
-              <li>Open Shopify admin — draft product with variants</li>
-              <li>Optional: Mango URL with Browserless to show hard-site path</li>
+              <li>Open <strong>portal</strong> Product tab (Render URL) — not the raw sheet</li>
+              <li>Paste Everlane (or Universal Standard) URL → <strong>Run pipeline</strong></li>
+              <li>Show step rail + live preview (QA PASS, variants, Shopify preview card)</li>
+              <li>Optional: open n8n execution in parallel for technical audience</li>
+              <li>Open Shopify admin draft · mention <strong>/history</strong> snapshot</li>
             </ol>
           </div>
         </section>
@@ -1337,10 +1473,10 @@
             <h1>Pilot vs enterprise</h1>
             <table class="dense">
               <tr><th></th><th>Today (pilot)</th><th>After close (product)</th></tr>
-              <tr><td><strong>Control plane</strong></td><td>Google Sheets + Batch run GO</td><td>Next.js portal · RBAC · audit log</td></tr>
-              <tr><td><strong>Execution</strong></td><td>n8n workflow (64 nodes)</td><td>Same logic → API + workers over time</td></tr>
-              <tr><td><strong>Credentials</strong></td><td>n8n credential store</td><td>Encrypted vault per tenant</td></tr>
-              <tr><td><strong>Who it fits</strong></td><td>Small ops team, fast iteration</td><td>Enterprise merchandising + compliance</td></tr>
+              <tr><td><strong>Control plane</strong></td><td>Portal Run + Sheet data plane</td><td>Multi-tenant RBAC · audit · approvals</td></tr>
+              <tr><td><strong>Execution</strong></td><td>n8n on Hostinger VPS (64 nodes)</td><td>Same logic → dedicated workers / queue</td></tr>
+              <tr><td><strong>Credentials</strong></td><td>n8n + Render env</td><td>Encrypted vault per tenant</td></tr>
+              <tr><td><strong>Who it fits</strong></td><td>Pilot / demo store</td><td>Enterprise merchandising + compliance</td></tr>
             </table>
             <div class="note note-ok" style="margin-top:0.75rem">
               <strong>We are not throwing away the engine.</strong> We productize what already works.
@@ -1348,28 +1484,34 @@
           </div>
         </section>
 
-        <section class="slide" data-title="SaaS Portal Preview" data-tags="portal vercel nextjs credentials workflow tabs">
+        <section class="slide" data-title="SaaS Portal Preview" data-tags="portal render nextjs product lookups connect">
           <div class="slide-inner">
-            <div class="tag">Product vision · v0 shipped in repo</div>
-            <h1>Portal — two tabs</h1>
-            <p class="lead">Folder <code>apps/portal</code> · deploy on Vercel (root directory = <code>apps/portal</code>). Same colors as this deck.</p>
-            <div class="grid-2">
+            <div class="tag">Shipped · production on Render</div>
+            <h1>Portal — operator cockpit</h1>
+            <p class="lead"><code>apps/portal</code> · primary deploy <strong>Render</strong> (Postgres + <code>prisma migrate deploy</code> on start). Vercel optional for staging.</p>
+            <div class="grid-3">
               <div class="card">
-                <h3>Tab 1 — Credentials</h3>
+                <h3>Product</h3>
                 <ul>
-                  <li>Shopify · Google · OpenAI · Photoroom · ImgBB · Browserless</li>
-                  <li>Today: “via n8n” · Future: connect / rotate in app</li>
+                  <li>Run pipeline · live sheet preview · Stop / refresh / History sync</li>
+                  <li>Variant provenance (portal preset vs scrape matrix)</li>
                 </ul>
               </div>
               <div class="card">
-                <h3>Tab 2 — Workflow</h3>
+                <h3>Lookups &amp; Connect</h3>
                 <ul>
-                  <li>Trigger &amp; batch · Scrape · Vision · QA · Shopify</li>
-                  <li>Mirror of n8n — later: live runs &amp; version tag</li>
+                  <li>Edit lookup CSVs in Postgres without redeploy</li>
+                  <li>Integration mode · credential hints (secrets stay in n8n today)</li>
+                </ul>
+              </div>
+              <div class="card">
+                <h3>Dev URLs (not in main nav)</h3>
+                <ul>
+                  <li><code>/history</code> · <code>/analysis</code> · <code>/feedback/manage</code></li>
                 </ul>
               </div>
             </div>
-            <p style="font-size:0.78rem;color:var(--muted);margin-top:0.75rem">Demo flow: <strong>this deck</strong> → <strong>live n8n</strong> → <strong>portal URL</strong>.</p>
+            <p style="font-size:0.78rem;color:var(--muted);margin-top:0.75rem">Demo flow: <strong>this deck</strong> → <strong>portal Run</strong> → optional n8n execution for engineers.</p>
           </div>
         </section>
 
@@ -1398,8 +1540,8 @@
             <h1>What customers see vs what stays private</h1>
             <table>
               <tr><th>Surface</th><th>Hosted</th><th>Role</th></tr>
-              <tr><td><strong>Portal + deck</strong></td><td>Vercel (public)</td><td>Product UI, sales, status</td></tr>
-              <tr><td><strong>n8n</strong></td><td>Private network</td><td>Workflow engine until API parity</td></tr>
+              <tr><td><strong>Portal + deck</strong></td><td>Render (public HTTPS)</td><td>Product UI, Run, History, sales</td></tr>
+              <tr><td><strong>n8n</strong></td><td>Hostinger KVM VPS (private)</td><td>Workflow engine — webhook from portal</td></tr>
               <tr><td><strong>Google Sheet</strong></td><td>Google</td><td>Pilot ops — phased out per tenant</td></tr>
               <tr><td><strong>Shopify</strong></td><td>Shopify</td><td>Draft products (output)</td></tr>
             </table>
@@ -1415,18 +1557,18 @@
               <div class="card">
                 <h3>What you get today</h3>
                 <ul>
-                  <li>Working URL → Shopify draft pipeline</li>
+                  <li>Portal Run → URL → Shopify draft pipeline</li>
                   <li>Measurable QA + copyright gates</li>
-                  <li>Sheet batch + 26-brand routing</li>
-                  <li>CEO deck + live n8n demo</li>
+                  <li>Cost model: ~0.5¢ OpenAI / run · hosting slide</li>
+                  <li>CEO deck + live portal demo</li>
                 </ul>
               </div>
               <div class="card">
                 <h3>What we build after yes</h3>
                 <ul>
-                  <li>Portal v1 on Vercel (credentials + runs)</li>
-                  <li>Postgres + tenant model</li>
-                  <li>Webhook: app → n8n → status in UI</li>
+                  <li>Multi-tenant auth + billing</li>
+                  <li>Credential vault (move off n8n UI)</li>
+                  <li>Parallel batch workers + SLA monitoring</li>
                   <li>Weekly workflow improvements in git</li>
                 </ul>
               </div>
@@ -1442,7 +1584,9 @@
   </div>
 
   <script>
-    const slides = [...document.querySelectorAll('.slide')];
+    const showAppendix = new URLSearchParams(window.location.search).get('appendix') === '1';
+    const allSlides = [...document.querySelectorAll('.slide')];
+    const slides = allSlides.filter((s) => showAppendix || !s.classList.contains('deck-appendix'));
     const navList = document.getElementById('navList');
     const searchBox = document.getElementById('searchBox');
     const pageLabel = document.getElementById('pageLabel');
@@ -1490,8 +1634,10 @@
 
     searchBox.addEventListener('input', () => {
       const q = searchBox.value.toLowerCase().trim();
-      document.querySelectorAll('.nav-item').forEach((item, i) => {
-        const slide = slides[i];
+      document.querySelectorAll('.nav-item').forEach((item) => {
+        const idx = Number(item.dataset.index);
+        const slide = slides[idx];
+        if (!slide) return;
         const text = (slide.dataset.title + ' ' + (slide.dataset.tags || '') + ' ' + slide.textContent).toLowerCase();
         const match = !q || text.includes(q);
         item.classList.toggle('hidden', !match);
