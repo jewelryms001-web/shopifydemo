@@ -94,8 +94,8 @@ export function estimatePortalPresetComboCount(preset: PortalVariantPreset): num
 
 const REST_MAX_VARIANTS = 100;
 
-export function normalizeVariantBuildSource(raw: string): VariantBuildSource | '' {
-  const s = raw.trim().toLowerCase();
+export function normalizeVariantBuildSource(raw: string | null | undefined): VariantBuildSource | '' {
+  const s = String(raw ?? '').trim().toLowerCase();
   if (!s) return '';
   if (s === 'scraped' || s === 'scrape') return 'scrape';
   if (s === 'library' || s === 'portal_preset' || s === 'portal-preset' || s === 'preset') {
@@ -107,7 +107,7 @@ export function normalizeVariantBuildSource(raw: string): VariantBuildSource | '
 
 export function resolveVariantBuildPlan(product: ProductRecord): VariantBuildPlan {
   const portalPreset = portalPresetFromProduct(product);
-  const scraped = parseScrapedVariantsJson(product.scrapedVariants);
+  const scraped = parseScrapedVariantsJson(String(product.scrapedVariants ?? ''));
   const usableScraped = scraped.filter(scrapedRowIsUsable);
   const portalPresetComboCount = estimatePortalPresetComboCount(portalPreset);
 
