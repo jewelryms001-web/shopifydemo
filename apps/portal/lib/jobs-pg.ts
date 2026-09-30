@@ -211,13 +211,68 @@ export async function listRunSnapshots(
   return rows.map(mapSnapshotListRow);
 }
 
-export async function countJobsByStatus(): Promise<{ total: number; complete: number; failed: number }> {
+export async function countJobsByStatus(): Promise<{
+  total: number;
+  complete: number;
+  failed: number;
+  running: number;
+  queued: number;
+}> {
   const prisma = getPrisma();
-  if (!prisma) return { total: 0, complete: 0, failed: 0 };
-  const [total, complete, failed] = await Promise.all([
+  if (!prisma) {
+    return { total: 0, complete: 0, failed: 0, running: 0, queued: 0 };
+  }
+  const [total, complete, failed, running, queued] = await Promise.all([
     prisma.productJob.count(),
     prisma.productJob.count({ where: { status: 'complete' } }),
     prisma.productJob.count({ where: { status: 'failed' } }),
+    prisma.productJob.count({ where: { status: 'running' } }),
+    prisma.productJob.count({ where: { status: 'queued' } }),
   ]);
-  return { total, complete, failed };
+  return { total, complete, failed, running, queued };
+}
+
+export async function countRunSnapshots(): Promise<number> {
+  const prisma = getPrisma();
+  if (!prisma) return 0;
+  return prisma.runSheetSnapshot.count();
+}
+
+/** Jobs with no row in run_sheet_snapshots (History empty while Product runs succeeded). */
+export async function countJobsWithoutSnapshot(): Promise<number> {
+  const prisma = getPrisma();
+  if (!prisma) return 0;
+  const jobs = await prisma.productJob.findMany({
+    select: { id: true },
+    take: 2000,
+  });
+  if (jobs.length === 0) return 0;
+  const snaps = await prisma.runSheetSnapshot.findMany({
+    where: { job_id: { in: jobs.map((j) => j.id) } },
+    select: { job_id: true },
+    distinct: ['job_id'],
+  });
+  const withSnap = new Set(snaps.map((s) => s.job_id));
+  return jobs.filter((j) => !withSnap.has(j.id)).length;
+}
+
+export type ProductJobRow = ProductJob;
+
+export async function listJobsWithoutSnapshot(limit: number): Promise<ProductJobRow[]> {
+  const prisma = getPrisma();
+  if (!prisma) return [];
+  const cap = Math.min(Math.max(limit, 1), 100);
+  const jobs = await prisma.productJob.findMany({
+    orderBy: { updated_at: 'desc' },
+    take: cap * 4,
+  });
+  if (jobs.length === 0) return [];
+  const ids = jobs.map((j) => j.id);
+  const snaps = await prisma.runSheetSnapshot.findMany({
+    where: { job_id: { in: ids } },
+    select: { job_id: true },
+    distinct: ['job_id'],
+  });
+  const withSnap = new Set(snaps.map((s) => s.job_id));
+  return jobs.filter((j) => !withSnap.has(j.id)).slice(0, cap).map(mapJob);
 }

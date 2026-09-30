@@ -1,6 +1,12 @@
 import { NextResponse } from 'next/server';
 import { computeRunAnalytics } from '@/lib/compute-run-analytics';
-import { countJobsByStatus, listRunSnapshots, postgresConfigured } from '@/lib/jobs-pg';
+import {
+  countJobsByStatus,
+  countJobsWithoutSnapshot,
+  countRunSnapshots,
+  listRunSnapshots,
+  postgresConfigured,
+} from '@/lib/jobs-pg';
 import { emptyAnalytics } from '@/lib/run-history';
 import {
   applySnapshotFilters,
@@ -38,6 +44,11 @@ export async function GET(req: Request) {
       limit,
       filters,
       filterOptions,
+      diagnostics: {
+        snapshotCount: await countRunSnapshots(),
+        jobCounts: jobCounts,
+        jobsWithoutSnapshot: await countJobsWithoutSnapshot(),
+      },
     });
   } catch (e) {
     const message = e instanceof Error ? e.message : 'Analytics failed';

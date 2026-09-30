@@ -25,6 +25,10 @@ export function AnalysisTab() {
   const [collection, setCollection] = useState('all');
   const [shopifyCategory, setShopifyCategory] = useState('all');
   const [qaUserId, setQaUserId] = useState('all');
+  const [diagnostics, setDiagnostics] = useState<{
+    snapshotCount: number;
+    jobsWithoutSnapshot: number;
+  } | null>(null);
   const [filterOptions, setFilterOptions] = useState<FilterOptions>({
     productCategories: [],
     collections: [],
@@ -53,6 +57,7 @@ export function AnalysisTab() {
     setSampleSize(data.sampleSize ?? 0);
     setFetchPoolSize(data.fetchPoolSize ?? 0);
     if (data.filterOptions) setFilterOptions(data.filterOptions);
+    setDiagnostics(data.diagnostics || null);
     setLoading(false);
   }, [limit, productCategory, collection, shopifyCategory, qaUserId]);
 
@@ -164,7 +169,17 @@ export function AnalysisTab() {
       )}
 
       {configured && analytics.totalSnapshots === 0 && !loading && (
-        <p className={styles.modeBannerMuted}>No data yet — finish at least one Run on the Product tab.</p>
+        <p className={styles.modeBannerMuted}>
+          No snapshot data for analytics yet — same store as{' '}
+          <a href="/history" style={{ color: 'var(--accent)' }}>
+            /history
+          </a>
+          . Finish a Product Run or use <strong>Sync History from Google Sheet</strong> on the History page when the
+          sheet already has QA PASS rows
+          {diagnostics && diagnostics.jobsWithoutSnapshot > 0
+            ? ` (${diagnostics.jobsWithoutSnapshot} job(s) missing snapshots).`
+            : '.'}
+        </p>
       )}
 
       {analytics.objectives.length > 0 && (
