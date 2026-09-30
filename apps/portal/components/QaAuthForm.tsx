@@ -8,7 +8,8 @@ import styles from './portal.module.css';
 type Mode = 'login' | 'register';
 
 function safeReturnPath(raw: string | null) {
-  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return '/';
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return '/product';
+  if (raw === '/') return '/product';
   return raw;
 }
 

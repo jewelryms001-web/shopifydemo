@@ -18,7 +18,7 @@ type Props = {
   returnTo?: string;
 };
 
-export function QaSignInGate({ children, featureLabel, returnTo = '/' }: Props) {
+export function QaSignInGate({ children, featureLabel, returnTo = '/product' }: Props) {
   const [user, setUser] = useState<QaUser | null>(null);
   const [loaded, setLoaded] = useState(false);
 
@@ -38,7 +38,8 @@ export function QaSignInGate({ children, featureLabel, returnTo = '/' }: Props) 
   }
 
   if (!user) {
-    const loginHref = returnTo && returnTo !== '/' ? `/login?next=${encodeURIComponent(returnTo)}` : '/login';
+    const loginHref =
+      returnTo && returnTo !== '/product' ? `/login?next=${encodeURIComponent(returnTo)}` : '/login';
     return (
       <div className={styles.modeBannerMuted}>
         <p style={{ margin: '0 0 0.75rem' }}>

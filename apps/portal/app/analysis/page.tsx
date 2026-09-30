@@ -5,7 +5,7 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 
-/** Legacy path — Analytics lives on the main portal Analytics tab. */
+/** Legacy path — use /analytics for the Analytics tab. */
 export default function AnalysisPage() {
-  redirect('/?tab=analytics');
+  redirect('/analytics');
 }
