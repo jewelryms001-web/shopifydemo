@@ -3,11 +3,49 @@
 export type AudienceGender = 'men' | 'women' | 'kids';
 export type AudienceChoice = 'auto' | AudienceGender;
 
+/**
+ * Audience signals in the URL path or product handle (not the full query string).
+ * Examples that must match:
+ * - `/collections/women-dresses/...` (LA Apparel — `women-dresses`, not `/women/`)
+ * - `/products/womens-vintage-...` (Tecovas — `womens-` in handle)
+ * Order: women before men so `/women-…` never hits men rules.
+ */
 export function detectGenderFromUrl(url: string): AudienceGender | null {
-  const u = url.toLowerCase();
-  if (/\/women\/|\/mujer\/|womens-/.test(u)) return 'women';
-  if (/\/men\/|\/hombre\/|\/mens\/|-mens-|mens-/.test(u)) return 'men';
-  if (/\/kids\/|\/boys\/|\/girls\/|\/children\//.test(u)) return 'kids';
+  const raw = String(url || '').trim().toLowerCase();
+  let path = raw;
+  try {
+    path = new URL(raw).pathname.toLowerCase();
+  } catch {
+    /* use full string */
+  }
+  // Path + full URL so `…/products/womens-foo` still matches handle when path is only `/products/womens-foo`.
+  const u = `${path} ${raw}`;
+
+  if (
+    /\/women(?:\/|[-_])/.test(u) ||
+    /\/womens(?:\/|[-_])/.test(u) ||
+    /(?:^|[/?#&])womens[-_]/.test(u) ||
+    /\/mujer(?:\/|[-_])/.test(u)
+  ) {
+    return 'women';
+  }
+  if (
+    /\/men(?:\/|[-_])/.test(u) ||
+    /\/mens(?:\/|[-_])/.test(u) ||
+    /(?:^|[/?#&])mens[-_]/.test(u) ||
+    /-mens-/.test(u) ||
+    /\/hombre(?:\/|[-_])/.test(u)
+  ) {
+    return 'men';
+  }
+  if (
+    /\/kids(?:\/|[-_])/.test(u) ||
+    /\/boys(?:\/|[-_])/.test(u) ||
+    /\/girls(?:\/|[-_])/.test(u) ||
+    /\/children(?:\/|[-_])/.test(u)
+  ) {
+    return 'kids';
+  }
   return null;
 }
 
@@ -54,7 +92,12 @@ const WEAK: Record<AudienceGender, RegExp> = {
   kids: /\b(school uniform|onesie|nappy|diaper)\b/gi,
 };
 
-const UNISEX = /\b(unisex|gender[- ]neutral|for (?:everyone|all))\b/i;
+/**
+ * Unisex is not a fourth portal audience (lookups + sheet still use Men / Women / Kids).
+ * When this matches title/tags/description, confidence is capped below AUDIENCE_CONFIDENT_THRESHOLD
+ * so Auto never runs without a manual pick — avoids forcing unisex into the wrong gender rules.
+ */
+const UNISEX = /\b(unisex|gender[- ]neutral|for (?:everyone|all)|all genders)\b/i;
 
 type TextField = { name: string; text: string | undefined; weight: number; weak?: boolean };
 
