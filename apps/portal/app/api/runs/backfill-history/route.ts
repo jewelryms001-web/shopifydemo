@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { findSheetRowByUrl, sheetsConfigured } from '@/lib/google-sheets';
 import { finalizeJobFromSheetRow, isPortalCancelledJob } from '@/lib/job-sheet-finalize';
 import { listJobsWithoutSnapshot, postgresConfigured } from '@/lib/jobs-pg';
+import { isQaAuthFailure, requireQaSession } from '@/lib/require-qa-session';
 import {
   sheetRowOutcomeForJob,
   sheetRowQaFailureMessage,
@@ -9,8 +10,11 @@ import {
 
 export const runtime = 'nodejs';
 
-/** Dev History repair — create missing Postgres snapshots from live sheet rows. */
+/** History repair — create missing Postgres snapshots from live sheet rows. */
 export async function POST(req: Request) {
+  const auth = await requireQaSession();
+  if (isQaAuthFailure(auth)) return auth;
+
   if (!postgresConfigured()) {
     return NextResponse.json({ error: 'DATABASE_URL not set' }, { status: 503 });
   }

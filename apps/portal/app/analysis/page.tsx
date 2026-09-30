@@ -1,18 +1,11 @@
-import { DevPageShell } from '@/components/DevPageShell';
-import { AnalysisTab } from '@/components/AnalysisTab';
+import { redirect } from 'next/navigation';
 
 export const metadata = {
-  title: 'Run analytics (dev) · ShopifyProductAdd',
+  title: 'Run analytics · ShopifyProductAdd',
   robots: { index: false, follow: false },
 };
 
+/** Legacy path — Analytics lives on the main portal Analytics tab. */
 export default function AnalysisPage() {
-  return (
-    <DevPageShell
-      title="Run analytics"
-      description="Dev-only — project objectives O1–O6, funnel, and snapshot aggregates."
-    >
-      <AnalysisTab />
-    </DevPageShell>
-  );
+  redirect('/?tab=analytics');
 }

@@ -1,21 +1,16 @@
-import { Suspense } from 'react';
-import { DevPageShell } from '@/components/DevPageShell';
-import { HistoryTab } from '@/components/HistoryTab';
+import { redirect } from 'next/navigation';
 
 export const metadata = {
-  title: 'Run history (dev) · ShopifyProductAdd',
+  title: 'Run history · ShopifyProductAdd',
   robots: { index: false, follow: false },
 };
 
-export default function HistoryPage() {
-  return (
-    <DevPageShell
-      title="Run history"
-      description="Dev-only — browse by URL, open competitor sites, full snapshot fields."
-    >
-      <Suspense fallback={<p>Loading history…</p>}>
-        <HistoryTab />
-      </Suspense>
-    </DevPageShell>
-  );
+type Props = { searchParams: Promise<{ url?: string }> };
+
+/** Legacy path — History lives on the main portal History tab. */
+export default async function HistoryPage({ searchParams }: Props) {
+  const sp = await searchParams;
+  const q = new URLSearchParams({ tab: 'history' });
+  if (sp.url?.trim()) q.set('url', sp.url.trim());
+  redirect(`/?${q.toString()}`);
 }

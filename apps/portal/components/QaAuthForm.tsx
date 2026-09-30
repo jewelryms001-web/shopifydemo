@@ -1,12 +1,21 @@
 'use client';
 
-import { useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
 import styles from './portal.module.css';
 
 type Mode = 'login' | 'register';
 
-export function QaAuthForm({ mode }: { mode: Mode }) {
+function safeReturnPath(raw: string | null) {
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return '/';
+  return raw;
+}
+
+function QaAuthFormInner({ mode }: { mode: Mode }) {
+  const searchParams = useSearchParams();
+  const returnTo = safeReturnPath(searchParams.get('next'));
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -33,7 +42,7 @@ export function QaAuthForm({ mode }: { mode: Mode }) {
         setError(data.error || 'Request failed');
         return;
       }
-      window.location.href = '/';
+      window.location.href = returnTo;
     } catch {
       setError('Network error');
     } finally {
@@ -101,8 +110,16 @@ export function QaAuthForm({ mode }: { mode: Mode }) {
         )}
       </p>
       <p className={styles.authSwitch}>
-        <Link href="/">← Back to portal</Link>
+        <Link href={returnTo}>← Back to portal</Link>
       </p>
     </div>
+  );
+}
+
+export function QaAuthForm({ mode }: { mode: Mode }) {
+  return (
+    <Suspense fallback={<p className={styles.statusHintMuted}>Loading…</p>}>
+      <QaAuthFormInner mode={mode} />
+    </Suspense>
   );
 }

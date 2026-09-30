@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getRunSnapshotById, postgresConfigured } from '@/lib/jobs-pg';
+import { isQaAuthFailure, requireQaSession } from '@/lib/require-qa-session';
 import { summarizeRunHistoryRow } from '@/lib/run-history';
 
 export const runtime = 'nodejs';
@@ -7,6 +8,9 @@ export const runtime = 'nodejs';
 type Params = { params: Promise<{ id: string }> };
 
 export async function GET(_req: Request, { params }: Params) {
+  const auth = await requireQaSession();
+  if (isQaAuthFailure(auth)) return auth;
+
   if (!postgresConfigured()) {
     return NextResponse.json({ error: 'DATABASE_URL not configured' }, { status: 503 });
   }

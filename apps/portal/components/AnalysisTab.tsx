@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { BarChart3, RefreshCw, Target } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { RunAnalytics } from '@/lib/run-history';
@@ -170,11 +171,11 @@ export function AnalysisTab() {
 
       {configured && analytics.totalSnapshots === 0 && !loading && (
         <p className={styles.modeBannerMuted}>
-          No snapshot data for analytics yet — same store as{' '}
-          <a href="/history" style={{ color: 'var(--accent)' }}>
-            /history
-          </a>
-          . Finish a Product Run or use <strong>Sync History from Google Sheet</strong> on the History page when the
+          No snapshot data for analytics yet — same store as the{' '}
+          <Link href="/?tab=history" style={{ color: 'var(--accent)' }}>
+            History
+          </Link>{' '}
+          tab. Finish a Product Run or use <strong>Sync History from Google Sheet</strong> on History when the
           sheet already has QA PASS rows
           {diagnostics && diagnostics.jobsWithoutSnapshot > 0
             ? ` (${diagnostics.jobsWithoutSnapshot} job(s) missing snapshots).`
