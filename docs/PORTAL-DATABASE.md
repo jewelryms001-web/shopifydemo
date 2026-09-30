@@ -71,6 +71,8 @@ Useful commands:
 
 QA auth: `/login`, `/register` — session cookie `portal_qa_session`. **Run pipeline requires sign-in** (n8n mode).
 
-Dev-only UI: `/history`, `/analysis`, `/feedback/manage` (same host as portal; not linked from main tabs).
+Main tabs (QA sign-in for data tabs): `/product`, `/batch`, `/lookups`, `/connect`, `/history`, `/analytics`. Dev-only: `/feedback/manage`.
+
+Batch APIs: `GET /api/batches/template` (CSV), `POST /api/batches/validate` (pre-flight report, creates nothing), `POST /api/batches` (re-validates, saves as `ready`), `GET /api/batches`, `GET|DELETE /api/batches/:id`. Plan: `docs/BATCH-UPLOAD-AND-MULTI-TENANT-PLAN.md`.
 
 Public feedback surveys: `/feedback/s/{token}` (shareable 1–10 ratings, no login).
