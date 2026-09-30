@@ -16,7 +16,8 @@ model QaUser {
   password_hash String
   created_at    DateTime @default(now()) @db.Timestamptz(6)
 
-  jobs ProductJob[]
+  jobs    ProductJob[]
+  batches Batch[]
 
   @@map("qa_users")
 }
@@ -28,15 +29,76 @@ model ProductJob {
   error_message     String?
   sheet_baseline_fp String?
   qa_user_id        String?
+  batch_item_id     String?  @unique(map: "product_jobs_batch_item_key")
   created_at        DateTime @default(now()) @db.Timestamptz(6)
   updated_at        DateTime @default(now()) @updatedAt @db.Timestamptz(6)
 
-  qa_user   QaUser?            @relation(fields: [qa_user_id], references: [id], onDelete: SetNull)
-  snapshots RunSheetSnapshot[]
+  qa_user    QaUser?            @relation(fields: [qa_user_id], references: [id], onDelete: SetNull)
+  batch_item BatchItem?         @relation(fields: [batch_item_id], references: [id], onDelete: SetNull)
+  snapshots  RunSheetSnapshot[]
 
   @@index([product_url], map: "product_jobs_url_idx")
   @@index([qa_user_id], map: "product_jobs_qa_user_idx")
   @@map("product_jobs")
+}
+
+/**
+ * Batch of up to 30 competitor URLs uploaded from the Batch tab.
+ * tenant_id defaults to "default" until multi-tenant lands (docs/BATCH-UPLOAD-AND-MULTI-TENANT-PLAN.md).
+ * status: draft | ready | running | paused | complete | failed | cancelled
+ */
+model Batch {
+  id                    String   @id
+  tenant_id             String   @default("default")
+  created_by_qa_user_id String?
+  name                  String
+  status                String   @default("ready")
+  source                String   @default("csv")
+  total_count           Int      @default(0)
+  complete_count        Int      @default(0)
+  failed_count          Int      @default(0)
+  review_count          Int      @default(0)
+  concurrency_limit     Int      @default(1)
+  created_at            DateTime @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+
+  created_by QaUser?     @relation(fields: [created_by_qa_user_id], references: [id], onDelete: SetNull)
+  items      BatchItem[]
+
+  @@index([tenant_id, created_at(sort: Desc)], map: "batches_tenant_created_idx")
+  @@map("batches")
+}
+
+/**
+ * One URL inside a batch.
+ * status: pending | queued | running | review | complete | failed | skipped
+ */
+model BatchItem {
+  id                String    @id
+  batch_id          String
+  tenant_id         String    @default("default")
+  position          Int
+  product_url       String
+  normalized_url    String
+  audience_override String?
+  title_hint        String?
+  rerun_requested   Boolean   @default(false)
+  status            String    @default("pending")
+  skip_reason       String?
+  sheet_row_number  Int?
+  error_message     String?
+  started_at        DateTime? @db.Timestamptz(6)
+  finished_at       DateTime? @db.Timestamptz(6)
+  created_at        DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
+
+  batch Batch       @relation(fields: [batch_id], references: [id], onDelete: Cascade)
+  job   ProductJob?
+
+  @@unique([batch_id, normalized_url], map: "batch_items_batch_url_key")
+  @@index([tenant_id, normalized_url, status], map: "batch_items_tenant_url_status_idx")
+  @@index([batch_id, position], map: "batch_items_batch_position_idx")
+  @@map("batch_items")
 }
 
 model RunSheetSnapshot {
@@ -53,7 +115,9 @@ model RunSheetSnapshot {
   @@map("run_sheet_snapshots")
 }
 
-/** Portal lookup tables (seeded from repo CSVs; editable without redeploy). */
+/**
+ * Portal lookup tables (seeded from repo CSVs; editable without redeploy).
+ */
 model LookupDataset {
   id         String   @id
   rows_json  Json     @db.JsonB
@@ -62,14 +126,16 @@ model LookupDataset {
   @@map("lookup_datasets")
 }
 
-/** Feedback agendas — manage at /feedback/manage; public ratings at /feedback/s/{token}. */
+/**
+ * Feedback agendas — manage at /feedback/manage; public ratings at /feedback/s/{token}.
+ */
 model FeedbackAgenda {
-  id           String   @id
+  id           String    @id
   name         String
-  public_token String   @unique
+  public_token String    @unique
   scheduled_at DateTime? @db.Timestamptz(6)
-  created_at   DateTime @default(now()) @db.Timestamptz(6)
-  updated_at   DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
 
   questions   FeedbackQuestion[]
   submissions FeedbackSubmission[]
@@ -85,7 +151,7 @@ model FeedbackQuestion {
   prompt     String
   created_at DateTime @default(now()) @db.Timestamptz(6)
 
-  agenda FeedbackAgenda @relation(fields: [agenda_id], references: [id], onDelete: Cascade)
+  agenda FeedbackAgenda  @relation(fields: [agenda_id], references: [id], onDelete: Cascade)
   scores FeedbackScore[]
 
   @@index([agenda_id], map: "feedback_questions_agenda_idx")
@@ -93,14 +159,14 @@ model FeedbackQuestion {
 }
 
 model FeedbackSubmission {
-  id                String   @id
-  agenda_id         String
-  respondent_label  String?
-  respondent_email  String?
-  is_anonymous      Boolean  @default(false)
-  created_at        DateTime @default(now()) @db.Timestamptz(6)
+  id               String   @id
+  agenda_id        String
+  respondent_label String?
+  respondent_email String?
+  is_anonymous     Boolean  @default(false)
+  created_at       DateTime @default(now()) @db.Timestamptz(6)
 
-  agenda FeedbackAgenda @relation(fields: [agenda_id], references: [id], onDelete: Cascade)
+  agenda FeedbackAgenda  @relation(fields: [agenda_id], references: [id], onDelete: Cascade)
   scores FeedbackScore[]
 
   @@index([agenda_id], map: "feedback_submissions_agenda_idx")
