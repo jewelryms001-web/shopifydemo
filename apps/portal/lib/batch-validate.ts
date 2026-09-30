@@ -1,4 +1,4 @@
-import { parseAudienceGender, type AudienceGender } from './audience-gender';
+import { detectGenderFromUrl, parseAudienceGender, type AudienceGender } from './audience-gender';
 import type { ProductPeek } from './product-peek-types';
 
 /** Hard cap per upload — reject, never truncate (docs/BATCH-UPLOAD-AND-MULTI-TENANT-PLAN.md §2). */
@@ -372,13 +372,14 @@ export function applyPeeksToReport(
     if (!peek) return r;
     const a = peek.audience;
     const resolved: AudienceGender | null = r.audienceOverride ?? (a.confident ? a.gender : null);
+    const fromUrl = detectGenderFromUrl(r.normalizedUrl || r.url);
     const source: BatchValidatedRow['audienceSource'] = r.audienceOverride
       ? 'manual'
-      : resolved
-        ? a.source === 'url'
+      : !resolved
+        ? 'none'
+        : fromUrl === resolved
           ? 'url'
-          : 'text'
-        : 'none';
+          : 'text';
     if (source === 'text') guessed += 1;
     const next: BatchValidatedRow = { ...r, peek, audienceResolved: resolved, audienceSource: source };
     if (!resolved && (r.status === 'ok' || r.status === 'needs_audience')) {

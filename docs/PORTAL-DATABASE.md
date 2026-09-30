@@ -75,4 +75,6 @@ Main tabs (QA sign-in for data tabs): `/product`, `/batch`, `/lookups`, `/connec
 
 Batch APIs: `GET /api/batches/template` (CSV), `POST /api/batches/validate` (pre-flight report, creates nothing), `POST /api/batches` (re-validates, saves as `ready`), `GET /api/batches`, `GET|DELETE /api/batches/:id`. Plan: `docs/BATCH-UPLOAD-AND-MULTI-TENANT-PLAN.md`.
 
+Portal peek (B1.5): before n8n the portal reads each competitor page once (`lib/product-peek.ts`: Shopify `/products/<handle>.json` → HTML JSON-LD / OpenGraph / embedded product JSON, ~8 s timeout, fail-soft, 10-min in-process cache). It infers Men / Women / Kids from URL + title + product_type + tags + description (`inferAudience`, 0–100 confidence, ≥70 = run without a manual pick) and runs the lookup rules with the real title/description. Used by `POST /api/batches/validate|/api/batches` (6 parallel, 40 s budget; rows still unclear become `needs_audience` and are skipped, not blocking; result cached in `batch_items.peek_json`), `POST /api/jobs/start` and `POST /api/lookups/preview` (genderless URL runs when confident, else 400 with `needsAudience` + the guess). Typed title/description always win over the page read.
+
 Public feedback surveys: `/feedback/s/{token}` (shareable 1–10 ratings, no login).
