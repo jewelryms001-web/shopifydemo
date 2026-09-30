@@ -1,65 +1,116 @@
 'use client';
 
-import { KeyRound, Package, SlidersHorizontal } from 'lucide-react';
-import { useState } from 'react';
+import { BarChart3, Clock, KeyRound, Package, SlidersHorizontal } from 'lucide-react';
+import Link from 'next/link';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { Suspense, type ReactNode } from 'react';
+import { portalTabFromPath, portalTabHref, type PortalTab } from '@/lib/portal-nav';
+import { AnalysisTab } from './AnalysisTab';
 import { CredentialsTab } from './CredentialsTab';
+import { HistoryTab } from './HistoryTab';
 import { LookupsTab } from './LookupsTab';
 import { ProductTab } from './ProductTab';
 import { QaAuthBar } from './QaAuthBar';
+import { QaSignInGate } from './QaSignInGate';
 import styles from './portal.module.css';
 
-type Tab = 'product' | 'lookups' | 'credentials';
+export type { PortalTab };
 
-export function PortalShell() {
-  const [tab, setTab] = useState<Tab>('product');
+type Props = {
+  activeTab: PortalTab;
+};
+
+function historyReturnTo(urlParam: string | null) {
+  return portalTabHref('history', urlParam ? { url: urlParam } : undefined);
+}
+
+function PortalShellInner({ activeTab }: Props) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const tab = portalTabFromPath(pathname) ?? activeTab;
+  const historyUrl = searchParams.get('url');
+
+  const navLink = (id: PortalTab, label: ReactNode, icon: ReactNode) => (
+    <Link
+      href={portalTabHref(id)}
+      className={tab === id ? styles.tabActive : styles.tab}
+      aria-current={tab === id ? 'page' : undefined}
+    >
+      {icon}
+      {label}
+    </Link>
+  );
 
   return (
     <div className={styles.shellWide}>
       <header className={styles.header}>
         <div className={styles.brand}>
-          <span className={styles.brandMark} aria-hidden>
-            <Package size={18} strokeWidth={2.4} />
-          </span>
-          <div>
-            <h1 className={styles.title}>Product Add</h1>
-            <p className={styles.subtitle}>URL → scrape → AI copy → Shopify draft</p>
-          </div>
+          <Link href={portalTabHref('product')} className={styles.brandLink}>
+            <span className={styles.brandMark} aria-hidden>
+              <Package size={18} strokeWidth={2.4} />
+            </span>
+            <div>
+              <h1 className={styles.title}>Product Add</h1>
+              <p className={styles.subtitle}>URL → scrape → AI copy → Shopify draft</p>
+            </div>
+          </Link>
         </div>
         <QaAuthBar />
       </header>
 
       <nav className={styles.tabs} aria-label="Main">
-        <button
-          type="button"
-          className={tab === 'product' ? styles.tabActive : styles.tab}
-          onClick={() => setTab('product')}
-        >
-          <Package size={16} aria-hidden />
-          Product
-        </button>
-        <button
-          type="button"
-          className={tab === 'lookups' ? styles.tabActive : styles.tab}
-          onClick={() => setTab('lookups')}
-        >
-          <SlidersHorizontal size={16} aria-hidden />
-          Lookups
-        </button>
-        <button
-          type="button"
-          className={tab === 'credentials' ? styles.tabActive : styles.tab}
-          onClick={() => setTab('credentials')}
-        >
-          <KeyRound size={16} aria-hidden />
-          Connect
-        </button>
+        {navLink(
+          'product',
+          'Product',
+          <Package size={16} aria-hidden />,
+        )}
+        {navLink(
+          'lookups',
+          'Lookups',
+          <SlidersHorizontal size={16} aria-hidden />,
+        )}
+        {navLink(
+          'credentials',
+          'Connect',
+          <KeyRound size={16} aria-hidden />,
+        )}
+        {navLink(
+          'history',
+          'History',
+          <Clock size={16} aria-hidden />,
+        )}
+        {navLink(
+          'analytics',
+          'Analytics',
+          <BarChart3 size={16} aria-hidden />,
+        )}
       </nav>
 
       <main className={styles.main}>
         {tab === 'product' && <ProductTab />}
         {tab === 'lookups' && <LookupsTab />}
         {tab === 'credentials' && <CredentialsTab />}
+        {tab === 'history' && (
+          <QaSignInGate featureLabel="Run history" returnTo={historyReturnTo(historyUrl)}>
+            <Suspense fallback={<p className={styles.statusHintMuted}>Loading history…</p>}>
+              <HistoryTab />
+            </Suspense>
+          </QaSignInGate>
+        )}
+        {tab === 'analytics' && (
+          <QaSignInGate featureLabel="Run analytics" returnTo={portalTabHref('analytics')}>
+            <AnalysisTab />
+          </QaSignInGate>
+        )}
       </main>
     </div>
+  );
+}
+
+export function PortalShell({ activeTab }: Props) {
+  return (
+    <Suspense fallback={<p className={styles.statusHintMuted}>Loading portal…</p>}>
+      <PortalShellInner activeTab={activeTab} />
+    </Suspense>
   );
 }

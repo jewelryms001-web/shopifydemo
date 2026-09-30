@@ -19,7 +19,7 @@ export function DevPageShell({ title, description, children }: Props) {
             <p className={styles.subtitle}>{description}</p>
           </div>
         </div>
-        <Link href="/" className={styles.devBackLink}>
+        <Link href="/product" className={styles.devBackLink}>
           ← Product portal
         </Link>
       </header>

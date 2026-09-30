@@ -6,12 +6,16 @@ import {
   listRunSnapshots,
   postgresConfigured,
 } from '@/lib/jobs-pg';
+import { isQaAuthFailure, requireQaSession } from '@/lib/require-qa-session';
 import { summarizeRunHistoryRow } from '@/lib/run-history';
 import { applySnapshotFilters, parseSnapshotFilters } from '@/lib/snapshot-filters';
 
 export const runtime = 'nodejs';
 
 export async function GET(req: Request) {
+  const auth = await requireQaSession();
+  if (isQaAuthFailure(auth)) return auth;
+
   if (!postgresConfigured()) {
     return NextResponse.json({
       configured: false,
