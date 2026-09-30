@@ -1,4 +1,5 @@
 import { parseAudienceGender, type AudienceGender } from './audience-gender';
+import type { ProductPeek } from './product-peek-types';
 
 /** Hard cap per upload — reject, never truncate (docs/BATCH-UPLOAD-AND-MULTI-TENANT-PLAN.md §2). */
 export const BATCH_MAX_URLS = 30;
@@ -24,7 +25,9 @@ export type BatchRowStatus =
   | 'duplicate'
   | 'already_running'
   | 'already_done'
-  | 'blocked_host';
+  | 'blocked_host'
+  /** URL has no /men/ /women/ /kids/ and the page peek could not settle it — pick an audience. */
+  | 'needs_audience';
 
 export type BatchValidatedRow = {
   sourceRow: number;
@@ -41,6 +44,11 @@ export type BatchValidatedRow = {
   willRun: boolean;
   /** Last known outcome for `already_done` rows. */
   lastRun?: { qaStatus: string; shopifyProductUrl: string; at: string };
+  /** Portal peek (set by the validate/save routes after the pure pass). */
+  peek?: ProductPeek;
+  /** Audience the run will use: override → URL → confident page guess → null. */
+  audienceResolved?: AudienceGender | null;
+  audienceSource?: 'manual' | 'url' | 'text' | 'none';
 };
 
 export type BatchValidationReport = {
@@ -56,8 +64,11 @@ export type BatchValidationReport = {
     invalid: number;
     alreadyRunning: number;
     alreadyDone: number;
+    needsAudience: number;
   };
   maxUrls: number;
+  /** True when the routes attached page peeks (false = pure validation only). */
+  peeked?: boolean;
 };
 
 export type LiveUrlLookup = {
@@ -334,8 +345,87 @@ export function validateBatchRows(
     blockingErrors,
     warnings,
     rows,
-    counts: { submitted, willRun, duplicates, invalid, alreadyRunning, alreadyDone },
+    counts: { submitted, willRun, duplicates, invalid, alreadyRunning, alreadyDone, needsAudience: 0 },
     maxUrls,
+  };
+}
+
+/** Rows worth peeking: they may run now (`ok`) or after a Re-run tick (`already_done`). */
+export function rowsToPeek(report: BatchValidationReport): BatchValidatedRow[] {
+  return report.rows.filter((r) => r.status === 'ok' || r.status === 'already_done' || r.status === 'needs_audience');
+}
+
+/**
+ * Second pure pass: attach peeks, resolve each row's audience, and demote runnable rows whose
+ * audience is still unknown to `needs_audience` (skipped, not blocking — the rest of the batch runs).
+ */
+export function applyPeeksToReport(
+  report: BatchValidationReport,
+  peeks: Map<number, ProductPeek> | Record<number, ProductPeek>,
+): BatchValidationReport {
+  const get = (row: number) => (peeks instanceof Map ? peeks.get(row) : peeks[row]);
+  let needsAudience = 0;
+  let unclear = 0;
+  let guessed = 0;
+  const rows = report.rows.map((r): BatchValidatedRow => {
+    const peek = get(r.sourceRow);
+    if (!peek) return r;
+    const a = peek.audience;
+    const resolved: AudienceGender | null = r.audienceOverride ?? (a.confident ? a.gender : null);
+    const source: BatchValidatedRow['audienceSource'] = r.audienceOverride
+      ? 'manual'
+      : resolved
+        ? a.source === 'url'
+          ? 'url'
+          : 'text'
+        : 'none';
+    if (source === 'text') guessed += 1;
+    const next: BatchValidatedRow = { ...r, peek, audienceResolved: resolved, audienceSource: source };
+    if (!resolved && (r.status === 'ok' || r.status === 'needs_audience')) {
+      needsAudience += 1;
+      const hint = a.gender ? `best guess ${a.gender} ${a.confidence}%` : peek.ok ? 'no audience words on the page' : `page not readable: ${peek.error ?? 'fetch failed'}`;
+      return {
+        ...next,
+        status: 'needs_audience',
+        willRun: false,
+        reason: `Audience unclear (${hint}) — pick Men / Women / Kids in the Audience column`,
+      };
+    }
+    if (!resolved && r.status === 'already_done' && r.willRun) {
+      unclear += 1;
+      return {
+        ...next,
+        willRun: false,
+        reason: 'Re-run requested but audience unclear — pick Men / Women / Kids first',
+      };
+    }
+    if (r.status === 'needs_audience' && resolved) {
+      return { ...next, status: 'ok', willRun: true, reason: undefined };
+    }
+    return next;
+  });
+
+  const willRun = rows.filter((r) => r.willRun).length;
+  const warnings = report.warnings.filter((w) => !/^\d+ URL.* audience/.test(w) && !/^Audience guessed/.test(w));
+  const blockingErrors = report.blockingErrors.filter((e) => !e.startsWith('Nothing to run'));
+  if (needsAudience + unclear > 0) {
+    const n = needsAudience + unclear;
+    warnings.push(`${n} URL${n === 1 ? '' : 's'} need an audience — skipped until you pick Men / Women / Kids.`);
+  }
+  if (guessed > 0) {
+    warnings.push(`Audience guessed from the page title for ${guessed} URL${guessed === 1 ? '' : 's'} — check the Audience column, override if wrong.`);
+  }
+  if (blockingErrors.length === 0 && willRun === 0) {
+    blockingErrors.push('Nothing to run — every row is invalid, duplicate, already running, already done, or needs an audience.');
+  }
+  return {
+    ...report,
+    ok: blockingErrors.length === 0,
+    blockingErrors,
+    warnings,
+    rows,
+    counts: { ...report.counts, willRun, needsAudience },
+    peeked: true,
   };
 }
 

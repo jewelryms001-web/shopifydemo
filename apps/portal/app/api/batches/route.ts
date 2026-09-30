@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
-import { rerunRowSet, rowsFromUploadBody, type BatchUploadBody } from '@/lib/batch-request';
-import { validateBatchRows } from '@/lib/batch-validate';
-import { createBatchFromReport, listBatches, lookupLiveUrls } from '@/lib/batches-pg';
+import { runBatchPreflight } from '@/lib/batch-preflight';
+import type { BatchUploadBody } from '@/lib/batch-request';
+import { createBatchFromReport, listBatches } from '@/lib/batches-pg';
 import { postgresConfigured } from '@/lib/prisma';
 import { isQaAuthFailure, requireQaSession } from '@/lib/require-qa-session';
 
 export const runtime = 'nodejs';
+export const maxDuration = 60;
 
 export async function GET() {
   const auth = await requireQaSession();
@@ -40,14 +41,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
   }
 
-  const { rows, source, error } = rowsFromUploadBody(body);
-  if (error && rows.length === 0) {
-    return NextResponse.json({ error }, { status: 400 });
-  }
-
   try {
-    const live = await lookupLiveUrls(rows.map((r) => r.url));
-    const report = validateBatchRows(rows, live, { rerunRows: rerunRowSet(body) });
+    // Peeks are cached in-process for 10 min, so a Save right after Check does not re-fetch pages.
+    const { report, source, error } = await runBatchPreflight(body);
+    if (error && report.rows.length === 0) {
+      return NextResponse.json({ error }, { status: 400 });
+    }
     if (!report.ok) {
       return NextResponse.json(
         { error: report.blockingErrors[0] || 'Batch failed validation', report },

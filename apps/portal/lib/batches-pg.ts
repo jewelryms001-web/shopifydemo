@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 import type { BatchValidatedRow, LiveUrlLookup } from './batch-validate';
 import { normalizeBatchUrl } from './batch-validate';
 import { getPrisma } from './prisma';
+import type { ProductPeek } from './product-peek-types';
 import type { ProductRecord } from './product-types';
 
 /** Single-tenant until multi-tenant lands (docs/BATCH-UPLOAD-AND-MULTI-TENANT-PLAN.md §6). */
@@ -136,11 +137,13 @@ export async function createBatchFromReport(input: {
       position,
       product_url: r.url,
       normalized_url: r.normalizedUrl || r.url,
-      audience_override: r.audienceOverride,
-      title_hint: r.titleHint ?? null,
+      // Effective audience for the dispatcher: user/CSV pick, or the confident page guess.
+      audience_override: r.audienceResolved ?? r.audienceOverride,
+      title_hint: r.titleHint ?? (r.peek?.title || null),
       rerun_requested: r.status === 'already_done' && r.willRun,
       status: r.willRun ? 'pending' : 'skipped',
       skip_reason: r.willRun ? null : r.reason ?? r.status,
+      peek_json: r.peek ? (r.peek as unknown as Prisma.InputJsonValue) : undefined,
     });
   }
 
@@ -189,6 +192,7 @@ export type BatchItemRow = {
   errorMessage: string | null;
   startedAt: string | null;
   finishedAt: string | null;
+  peek: ProductPeek | null;
 };
 
 export async function getBatchWithItems(
@@ -220,6 +224,7 @@ export async function getBatchWithItems(
       errorMessage: it.error_message,
       startedAt: it.started_at?.toISOString() ?? null,
       finishedAt: it.finished_at?.toISOString() ?? null,
+      peek: (it.peek_json as unknown as ProductPeek | null) ?? null,
     })),
   };
 }

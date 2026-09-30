@@ -87,6 +87,8 @@ model BatchItem {
   skip_reason       String?
   sheet_row_number  Int?
   error_message     String?
+  /** Portal peek (title, audience guess, lookups) captured at save — see lib/product-peek-types.ts. */
+  peek_json         Json?
   started_at        DateTime? @db.Timestamptz(6)
   finished_at       DateTime? @db.Timestamptz(6)
   created_at        DateTime  @default(now()) @db.Timestamptz(6)

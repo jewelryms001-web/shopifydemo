@@ -14,10 +14,23 @@ export type BatchUploadBody = {
   json?: unknown;
   /** Source rows the user ticked to re-run although they finished earlier. */
   rerunRows?: number[];
+  /** Per-row audience picked in the report UI: `{ "<sourceRow>": "men" | "women" | "kids" | "" }`. */
+  audienceOverrides?: Record<string, string>;
+  /** Skip the page peek (pure validation only). Default: peek. */
+  peek?: boolean;
   name?: string;
 };
 
 export function rowsFromUploadBody(body: BatchUploadBody): {
+  rows: BatchInputRow[];
+  source: 'csv' | 'paste' | 'json';
+  error?: string;
+} {
+  const parsed = parseUploadBody(body);
+  return { ...parsed, rows: applyAudienceOverrides(parsed.rows, body.audienceOverrides) };
+}
+
+function parseUploadBody(body: BatchUploadBody): {
   rows: BatchInputRow[];
   source: 'csv' | 'paste' | 'json';
   error?: string;
@@ -34,6 +47,20 @@ export function rowsFromUploadBody(body: BatchUploadBody): {
     return { rows: parsed.rows, source: 'json', error: parsed.error };
   }
   return { rows: [], source: 'paste', error: 'Send csv text, paste text, or json { urls: [] }' };
+}
+
+/** UI picks win over the file's Audience column; an empty string clears the file value ("infer"). */
+export function applyAudienceOverrides(
+  rows: BatchInputRow[],
+  overrides: Record<string, string> | undefined,
+): BatchInputRow[] {
+  if (!overrides || typeof overrides !== 'object') return rows;
+  return rows.map((r) => {
+    const v = overrides[String(r.sourceRow)];
+    if (v === undefined) return r;
+    const s = String(v ?? '').trim();
+    return { ...r, audience: s || undefined };
+  });
 }
 
 export function rerunRowSet(body: BatchUploadBody): Set<number> {
