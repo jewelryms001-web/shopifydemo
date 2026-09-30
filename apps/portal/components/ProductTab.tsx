@@ -15,7 +15,7 @@ import {
   writeRunSnapshot,
 } from '@/lib/portal-session';
 import type { AudienceChoice } from '@/lib/audience-gender';
-import { AudiencePicker, audienceGenderForApi } from './AudiencePicker';
+import { AudiencePicker, audienceGenderForApi, type PeekSuggestion } from './AudiencePicker';
 import { LookupPreviewResult } from './LookupPreviewResult';
 import { ShopifyPreviewCard } from './ShopifyPreviewCard';
 import styles from './portal.module.css';
@@ -278,6 +278,9 @@ export function ProductTab() {
   const [lookupPreviewLoading, setLookupPreviewLoading] = useState(false);
   const [competitorTitle, setCompetitorTitle] = useState('');
   const [competitorDescription, setCompetitorDescription] = useState('');
+  /** Last portal peek for the current URL (page title + audience guess), from Check lookups or Run. */
+  const [peekSuggestion, setPeekSuggestion] = useState<PeekSuggestion | null>(null);
+  const peekUrlRef = useRef<string>('');
   const runningRef = useRef(false);
   const pollCancelledRef = useRef(false);
   const currentPollingJobIdRef = useRef<string | null>(null);
@@ -287,6 +290,21 @@ export function ProductTab() {
       competitorTitle: competitorTitle.trim() || undefined,
       competitorDescription: competitorDescription.trim() || undefined,
     };
+  }
+
+  /** Keep the page suggestion only while it belongs to the URL it was fetched for. */
+  function rememberPeek(forUrl: string, peek: unknown) {
+    if (!peek || typeof peek !== 'object') return;
+    peekUrlRef.current = forUrl;
+    setPeekSuggestion(peek as PeekSuggestion);
+  }
+
+  function onUrlInput(next: string) {
+    setUrl(next);
+    if (peekUrlRef.current && next.trim() !== peekUrlRef.current) {
+      setPeekSuggestion(null);
+      peekUrlRef.current = '';
+    }
   }
 
   useEffect(() => {
@@ -414,6 +432,8 @@ export function ProductTab() {
     setCompetitorTitle('');
     setCompetitorDescription('');
     setLookupPreview(null);
+    setPeekSuggestion(null);
+    peekUrlRef.current = '';
     setProduct(null);
     setDoneSteps(new Set());
     setActiveStep(-1);
@@ -609,6 +629,8 @@ export function ProductTab() {
   function clearCompetitorUrl() {
     if (!confirmClearUrl(Boolean(product), running, Boolean(url.trim()))) return;
     setUrl('');
+    setPeekSuggestion(null);
+    peekUrlRef.current = '';
     setError(null);
   }
 
@@ -643,15 +665,10 @@ export function ProductTab() {
       setError('Sign in to preview lookups.');
       return;
     }
-    const audience = audienceGenderForApi(target, audienceChoice);
-    if (!audience.ok) {
-      setLookupPreview(null);
-      setError(audience.error);
-      return;
-    }
     setLookupPreviewLoading(true);
     setError(null);
     try {
+      // Genderless URL on Auto is fine: the server peeks the page and decides (or returns a guess).
       const res = await fetch('/api/lookups/preview', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -663,6 +680,7 @@ export function ProductTab() {
         }),
       });
       const data = await readJsonResponse<Record<string, unknown>>(res);
+      rememberPeek(target, data.peek);
       if (!res.ok) {
         setLookupPreview(null);
         setError(String(data.error || 'Lookup preview failed'));
@@ -691,10 +709,6 @@ export function ProductTab() {
       return;
     }
     const audience = audienceGenderForApi(target, audienceChoice);
-    if (!audience.ok) {
-      setError(audience.error);
-      return;
-    }
     if (
       product &&
       !window.confirm(
@@ -710,8 +724,12 @@ export function ProductTab() {
     setDoneSteps(new Set());
     setActiveStep(0);
     setProduct(null);
-    setStatusHint(null);
     setN8nExecUrl(null);
+    setStatusHint(
+      audience.ambiguous && mode === 'n8n'
+        ? 'Reading the competitor page to decide Men / Women / Kids before starting n8n…'
+        : null,
+    );
 
     try {
       const res = await fetch('/api/jobs/start', {
@@ -719,13 +737,16 @@ export function ProductTab() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           url: target,
-          audienceGender: audience.audienceGender,
+          audienceGender: audience.audienceGender ?? undefined,
           ...lookupHintPayload(),
         }),
       });
       const data = await readJsonResponse<Record<string, unknown>>(res);
+      rememberPeek(target, data.peek);
       if (!res.ok) {
         setError(String(data.error || 'Request failed'));
+        setStatusHint(null);
+        setActiveStep(-1);
         setRunning(false);
         return;
       }
@@ -755,10 +776,14 @@ export function ProductTab() {
           ? new Date(String(data.webhookSentAt)).toLocaleTimeString()
           : 'just now';
         const execUrl = data.n8nExecutionsUrl as string | undefined;
+        const audienceNote =
+          data.audienceSource === 'page' && data.audienceGender
+            ? ` · audience ${String(data.audienceGender)} guessed from page title`
+            : '';
         setStatusHint(
           execUrl
-            ? `n8n webhook sent at ${when} — sheet auto-updates every 3s`
-            : `n8n webhook sent at ${when} — polling sheet every 3s`,
+            ? `n8n webhook sent at ${when} — sheet auto-updates every 3s${audienceNote}`
+            : `n8n webhook sent at ${when} — polling sheet every 3s${audienceNote}`,
         );
         if (execUrl) setN8nExecUrl(execUrl);
         const finished = await pollJob(String(data.jobId), execUrl);
@@ -790,7 +815,7 @@ export function ProductTab() {
               className={styles.urlInput}
               type="url"
               value={url}
-              onChange={(e) => setUrl(e.target.value)}
+              onChange={(e) => onUrlInput(e.target.value)}
               placeholder="Paste competitor product URL (https://…)"
               disabled={running}
             />
@@ -824,14 +849,17 @@ export function ProductTab() {
                 setLookupPreview(null);
               }}
               disabled={running}
+              suggestion={peekSuggestion}
             />
           )}
           {mode === 'n8n' && (
             <div className={styles.lookupHintFields}>
               <p className={styles.lookupHint}>
-                Optional: paste the <strong>competitor title</strong> (and a short description) when
-                the URL slug is vague — lookups use this for Type/Collection rules, not taxonomy.
-                n8n still replaces <strong>Title</strong> / <strong>Description</strong> after scrape;
+                On Run the portal first <strong>reads the competitor page</strong> (Shopify .json or
+                HTML) and uses its title/description for the Type / Collection rules and the audience
+                guess. Optional: paste the <strong>competitor title</strong> yourself when the page
+                blocks bots — typed text always wins over the page read. n8n still replaces{' '}
+                <strong>Title</strong> / <strong>Description</strong> after its own scrape;
                 portal-written <strong>Type</strong>, <strong>Collection</strong>, and{' '}
                 <strong>Shopify Category</strong> stay on the row unless you edit the sheet.
               </p>

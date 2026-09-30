@@ -47,7 +47,9 @@ export function LookupPreviewResult({ starterPack, matched, title = 'Would write
             ? ' (from URL)'
             : matched.audienceSource === 'manual'
               ? ' (you selected)'
-              : ''}
+              : matched.audienceSource === 'page'
+                ? ' (guessed from page title)'
+                : ''}
         </p>
         {matched.genderAmbiguous && (
           <p className={styles.audienceWarn}>URL gender ambiguous — manual audience required to Run.</p>

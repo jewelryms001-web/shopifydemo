@@ -11,9 +11,23 @@ import {
 import { detectGenderFromUrl, parseAudienceGender } from '@/lib/audience-gender';
 import { processProductFromUrl } from '@/lib/process-product';
 import { insertProduct } from '@/lib/db';
+import { peekProductUrl, type ProductPeek } from '@/lib/product-peek';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
+
+/** Slice of the peek the Product tab shows next to the audience picker. */
+function peekSummary(peek: ProductPeek | null) {
+  if (!peek) return null;
+  return {
+    ok: peek.ok,
+    method: peek.method,
+    error: peek.error,
+    title: peek.title,
+    productType: peek.productType,
+    audience: peek.audience,
+  };
+}
 
 export async function POST(req: Request) {
   let body: {
@@ -21,6 +35,8 @@ export async function POST(req: Request) {
     audienceGender?: string;
     competitorTitle?: string;
     competitorDescription?: string;
+    /** Set by the Product tab when the user explicitly wants no page read (typed hints only). */
+    skipPeek?: boolean;
   };
   try {
     body = await req.json();
@@ -49,12 +65,42 @@ export async function POST(req: Request) {
     }
     const manualAudience = parseAudienceGender(body.audienceGender);
     const detectedAudience = detectGenderFromUrl(url);
-    const audienceGender = manualAudience ?? detectedAudience;
+    const typedTitle = String(body.competitorTitle || '').trim();
+    const typedDescription = String(body.competitorDescription || '').trim();
+    let audienceGender = manualAudience ?? detectedAudience;
+    let audienceSource: 'manual' | 'url' | 'page' = manualAudience ? 'manual' : 'url';
+
+    // Portal peek: read the page once BEFORE n8n so lookups get the real title/description and a
+    // genderless URL can still run when the page text is clear. Fail-soft — never blocks a run.
+    let peek: ProductPeek | null = null;
+    const needPeek = !audienceGender || !typedTitle;
+    if (needPeek && !body.skipPeek) {
+      peek = await peekProductUrl(url, {
+        timeoutMs: audienceGender ? 6_000 : 10_000,
+        audienceOverride: manualAudience,
+        titleHint: typedTitle || undefined,
+        descriptionHint: typedDescription || undefined,
+        withLookups: false,
+      });
+      if (!audienceGender && peek.audience.confident && peek.audience.gender) {
+        audienceGender = peek.audience.gender;
+        audienceSource = 'page';
+      }
+    }
+
     if (!audienceGender) {
+      const guess = peek?.audience.gender
+        ? ` Best guess from the page: ${peek.audience.gender} (${peek.audience.confidence}%) — confirm it.`
+        : peek && !peek.ok
+          ? ` The page could not be read (${peek.error ?? 'fetch failed'}).`
+          : peek
+            ? ' The page title has no Men / Women / Kids words either.'
+            : '';
       return NextResponse.json(
         {
-          error:
-            'This URL has no /men/, /women/, or /kids/ path. Choose Men, Women, or Kids on the Product tab before Run.',
+          error: `This URL has no /men/, /women/, or /kids/ path.${guess} Choose Men, Women, or Kids on the Product tab before Run.`,
+          needsAudience: true,
+          peek: peekSummary(peek),
         },
         { status: 400 },
       );
@@ -63,8 +109,8 @@ export async function POST(req: Request) {
     const job = await createJob(url, qaUserId);
     await prepareSheetRowForProductUrl(url, {
       audienceGender,
-      competitorTitle: String(body.competitorTitle || '').trim() || undefined,
-      competitorDescription: String(body.competitorDescription || '').trim() || undefined,
+      competitorTitle: typedTitle || (peek?.ok ? peek.title : '') || undefined,
+      competitorDescription: typedDescription || (peek?.ok ? peek.description : '') || undefined,
     });
     const baselineRow = await findSheetRowByUrl(url);
     if (baselineRow) {
@@ -77,6 +123,9 @@ export async function POST(req: Request) {
       jobId: job.id,
       status: 'running',
       productUrl: url,
+      audienceGender,
+      audienceSource,
+      peek: peekSummary(peek),
       webhookSentAt,
       n8nExecutionsUrl: n8nExecutionsDashboardUrl(),
       note: 'Portal cannot stream n8n live — open Executions in n8n. If Google Sheets trigger is active, each Run may start ~2 executions.',
