@@ -1,11 +1,12 @@
 'use client';
 
-import { BarChart3, Clock, KeyRound, Package, SlidersHorizontal } from 'lucide-react';
+import { BarChart3, Clock, KeyRound, Layers, Package, SlidersHorizontal } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Suspense, type ReactNode } from 'react';
 import { portalTabFromPath, portalTabHref, type PortalTab } from '@/lib/portal-nav';
 import { AnalysisTab } from './AnalysisTab';
+import { BatchTab } from './BatchTab';
 import { CredentialsTab } from './CredentialsTab';
 import { HistoryTab } from './HistoryTab';
 import { LookupsTab } from './LookupsTab';
@@ -65,6 +66,11 @@ function PortalShellInner({ activeTab }: Props) {
           <Package size={16} aria-hidden />,
         )}
         {navLink(
+          'batch',
+          'Batch',
+          <Layers size={16} aria-hidden />,
+        )}
+        {navLink(
           'lookups',
           'Lookups',
           <SlidersHorizontal size={16} aria-hidden />,
@@ -88,6 +94,11 @@ function PortalShellInner({ activeTab }: Props) {
 
       <main className={styles.main}>
         {tab === 'product' && <ProductTab />}
+        {tab === 'batch' && (
+          <QaSignInGate featureLabel="Batch upload" returnTo={portalTabHref('batch')}>
+            <BatchTab />
+          </QaSignInGate>
+        )}
         {tab === 'lookups' && <LookupsTab />}
         {tab === 'credentials' && <CredentialsTab />}
         {tab === 'history' && (

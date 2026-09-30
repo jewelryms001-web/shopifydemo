@@ -64,8 +64,10 @@ Useful commands:
 ## Models (current)
 
 - **QaUser** → `qa_users` (QA tester registration)
-- **ProductJob** → `product_jobs` (portal Run lifecycle, optional `qa_user_id`)
+- **ProductJob** → `product_jobs` (portal Run lifecycle, optional `qa_user_id`, optional `batch_item_id`)
 - **RunSheetSnapshot** → `run_sheet_snapshots` (sheet JSON at end of Run)
+- **Batch** → `batches` (Batch tab upload, ≤ 30 URLs, `tenant_id` = `default` until multi-tenant)
+- **BatchItem** → `batch_items` (one URL per row; unique per batch; partial unique index keeps one live run per URL per tenant — SQL only, not in Prisma schema)
 
 QA auth: `/login`, `/register` — session cookie `portal_qa_session`. **Run pipeline requires sign-in** (n8n mode).
 
