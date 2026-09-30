@@ -1,4 +1,6 @@
 # Render Blueprint — Shopify Product Add portal (Next.js)
+# NOT Python — there is no requirements.txt. If deploy runs pip, fix Dashboard:
+# Runtime = Node, Root Directory = apps/portal (see docs/RENDER-PORTAL-DEPLOY.md)
 # Docs: https://render.com/docs/yaml-spec
 services:
   - type: web
