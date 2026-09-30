@@ -263,14 +263,16 @@ Suggested start: **B0 + B1 together** (pure portal, no n8n risk), then **B2** (a
 
 ---
 
-## 8. Decisions to confirm before B1
+## 8. Decisions (recommended defaults)
 
-1. **Max URLs = 30** hard cap, no truncation, per upload — confirmed?
-2. Duplicates inside an upload: **auto-collapse to first** (warning) rather than reject the whole file — confirmed?
-3. URL already running for the tenant: **skip that row**, run the rest — or block the whole batch?
-4. Re-run of an already-finished URL in a batch: **allowed with warning** (RETRY semantics) — or require explicit tick?
-5. Default concurrency **1 for pilot, 3 after** — agree?
-6. Tenant sheet isolation: **one spreadsheet per tenant** (Option A) — agree, or start with tab-per-tenant?
+| # | Decision | Default | Rationale |
+|---|----------|---------|-----------|
+| 1 | Max URLs per upload | **30 hard cap — reject, never truncate** | Silent truncation hides user mistakes |
+| 2 | Duplicates inside the upload | **Collapse to first occurrence, warn** | Rejecting the whole file for a paste slip is hostile |
+| 3 | URL already `queued`/`running` for the tenant | **Skip that row, run the rest** | Batch keeps making progress; report shows the skipped row + reason |
+| 4 | URL already finished (has Shopify URL / QA PASS) | **Skipped by default; explicit tick to re-run** | Re-runs cost OpenAI + Photoroom + ImgBB and can touch a live Shopify product |
+| 5 | Concurrency | **1 for the pilot batch, then 3** | Check n8n Cloud plan concurrent-execution limit and ImgBB behaviour first |
+| 6 | Sheet per tenant | **Do not build per-tenant sheet provisioning** — keep one sheet for the current tenant and migrate n8n to portal APIs before onboarding tenant #2 (Section 10). One spreadsheet per tenant is the temporary stopgap if a second tenant must start earlier. | Per-tenant sheet copies are throwaway work once the sheet stops being the system of record |
 
 ---
 
@@ -279,4 +281,54 @@ Suggested start: **B0 + B1 together** (pure portal, no n8n risk), then **B2** (a
 - `.xlsx` parsing, drag-and-drop editors, scheduled/recurring batches.
 - Mid-run kill of an n8n execution (we only stop dispatching).
 - Cross-tenant analytics / agency roll-up dashboard.
-- Replacing the Google Sheet as the human-facing contract (stays until O1 is deliberately retired).
+- Replacing the Google Sheet as the human-facing contract (stays until O1 is deliberately retired — see Section 10 for the path).
+
+---
+
+## 10. Sheet → database: replacing the sheet as system of record
+
+**Inventory (PortalShopiProAddV5.10.7):** 69 nodes; **11 Google Sheets nodes** (1 trigger, 8 `Update sheet …`, 3 reads: `Read Master sheet rows`, `Re-read sheet row`, `Re-read sheet after scrape`); Shopify is done with **6 plain HTTP Request nodes** (no Shopify credential node) — `Create a product API`, `Set Shopify variant stock`, `Upload image to Shopify`, `Get collection by handle`, `Add to Shopify collection`, `Shopify GraphQL enrich`.
+
+### 10.1 Why the sheet must stop being the source of truth for multi-tenant
+
+| Sheet as system of record | Cost in multi-tenant |
+|---|---|
+| One spreadsheet / tab per tenant | Provisioning via Drive copy, service-account sharing, per-tenant `documentId` in 11 nodes |
+| Sheets API quota (60 writes/min/user, 300 reads/min/project) | Shared across all tenants' executions → 429s under any real load |
+| "Next free row" / URL-match row selection | Races between parallel executions and tenants |
+| Formulas pulling LookupTables / PromptLibrary / VariantLibrary / DisclosureLibrary | Unversioned logic duplicated per tenant sheet |
+| Portal polls the sheet every 3 s | Latency + quota; already caused 502/poll bugs |
+
+What the sheet provides today: (a) inputs to n8n, (b) outputs from n8n, (c) a grid humans can read and override. Postgres + portal already cover jobs, snapshots, lookups, History, Analytics. Gaps: libraries still on sheet tabs; no row-override editor.
+
+### 10.2 Migration path (n8n keeps working at every step)
+
+| Step | n8n change | Portal change |
+|---|---|---|
+| **S0 — Hybrid (now)** | none | DB owns jobs, batches, progress, history; sheet still written by n8n |
+| **S1 — n8n reads from portal** | Replace the 3 read nodes with one HTTP Request → `GET /api/n8n/jobs/:id/context` (secret header) | Endpoint returns URL, audience, lookups, prompt text, variant preset, disclosures from Postgres. Move PromptLibrary / VariantLibrary / DisclosureLibrary CSVs into `lookup_datasets` (tenant-scoped) |
+| **S2 — n8n writes to portal** | Replace the 8 `Update sheet …` nodes with `POST /api/n8n/jobs/:id/progress` / `.../result` (same payload shape as Section 5.2) | Store stage + field patches on `product_jobs`; finalize → History snapshot without a sheet read |
+| **S3 — Sheet becomes export** | Delete Sheets nodes + Sheets trigger; keep Schedule/GO only if the manual-sheet mode is still wanted | Job / batch-item **Row editor** for overrides (Audience manual, Product category, Collection, Prompt ID, Variant preset); "Download CSV"; optional per-tenant "Export to Google Sheet" |
+
+Why portal API rather than n8n → Postgres directly: one auth model (existing `X-Portal-Secret` / `PORTAL_WEBHOOK_SECRET`), Render DB not exposed to n8n Cloud IPs, schema changes without touching n8n, tenant scoping enforced server-side.
+
+Sheet row pre-claim (Section 4.2) is only a **bridge** while Sheets nodes exist; after S1/S2 it is not needed.
+
+### 10.3 Multiple Shopify stores per tenant — all from the portal
+
+```text
+shopify_stores
+  id, tenant_id, shop_domain, api_version, location_id
+  access_token_enc (AES-GCM, key = PORTAL_ENCRYPTION_KEY env), token_last4
+  default_product_status (draft | active), label, is_default
+  connected_at, last_verified_at, verify_error
+```
+
+- **Connect tab (per tenant):** owner pastes `shop_domain` + Admin API access token from a Shopify **custom app** (scopes `write_products`, `write_inventory`, `read_locations`, `write_publications`). Portal verifies with `GET /admin/api/{ver}/shop.json`, stores the token encrypted, shows shop name + last4. Later: Shopify OAuth for one-click connect.
+- **Batch / run picks a target store** (`batch.shopify_store_id`, default store per tenant).
+- **n8n never sees tokens — portal proxy:** the 6 Shopify HTTP Request nodes change only their base URL to `{PORTAL_URL}/api/n8n/jobs/{job_id}/shopify/<admin path>` with the portal secret. The proxy resolves job → tenant → store, forwards to `https://{shop_domain}/admin/api/{ver}/<path>` with the decrypted token, returns the Shopify response unchanged (REST and GraphQL). Tokens stay in Postgres; nothing tenant-specific in the workflow; no per-tenant workflow copies needed.
+- **n8n credential switching is not required** because Shopify is HTTP, not the Shopify node. Same trick applies to ImgBB/Photoroom keys if they ever become per-tenant.
+
+### 10.4 Revised build order
+
+B0 schema → B1 template + validator → **B2 progress callbacks (= S2 start)** → B3 dispatcher (with sheet pre-claim as bridge) → B4 batch page → **S1 context endpoint + Shopify proxy** → B6 tenants + `shopify_stores` + Connect tab → **S3 remove Sheets nodes** → B7 becomes unnecessary (single tenant-aware workflow by construction).
