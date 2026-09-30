@@ -35,6 +35,11 @@ export function applySnapshotFilters(
     if (filters.qaUserId) {
       if ((row.qa_user_id || '') !== filters.qaUserId) return false;
     }
+    const needsPayload =
+      Boolean(filters.productCategory) ||
+      Boolean(filters.collection) ||
+      Boolean(filters.shopifyCategory);
+    if (!needsPayload) return true;
     const p = productFromPayload(row.payload_json);
     if (!p) return false;
     if (filters.productCategory && (p.productCategory || '').trim() !== filters.productCategory) {
