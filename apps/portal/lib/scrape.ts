@@ -124,6 +124,137 @@ function extractSchemaOrg(html: string, baseUrl: string): ScrapeLayer | null {
   return null;
 }
 
+function extractBreadcrumbs(html: string): string[] {
+  for (const item of flattenJsonLd(extractJsonLd(html))) {
+    const t = String(item['@type'] || '').toLowerCase();
+    if (t !== 'breadcrumblist') continue;
+    const list = Array.isArray(item.itemListElement) ? (item.itemListElement as Record<string, unknown>[]) : [];
+    const names = list
+      .map((el) => {
+        const it = el?.item;
+        const name = el?.name ?? (it && typeof it === 'object' ? (it as { name?: unknown }).name : undefined);
+        return cleanText(String(name ?? ''));
+      })
+      .filter(Boolean);
+    if (names.length) return names;
+  }
+  return [];
+}
+
+/* ───────────── Shopify product JSON (same tier n8n uses: scripts/n8n-scrape-extractors.js) ───────────── */
+
+/** `https://shop.com/products/handle?x=1` → `https://shop.com/products/handle.json`; '' when not a product URL. */
+export function shopifyJsonUrl(productUrl: string): string {
+  const u = String(productUrl || '').trim();
+  if (!u) return '';
+  try {
+    const parsed = new URL(u);
+    if (/\.js(?:on)?$/i.test(parsed.pathname)) return `${parsed.origin}${parsed.pathname.replace(/\.js$/i, '.json')}`;
+    const m = parsed.pathname.match(/^(.*\/products\/[^/]+?)\/?$/);
+    if (!m) return '';
+    return `${parsed.origin}${m[1]}.json`;
+  } catch {
+    return '';
+  }
+}
+
+type ShopifyProductJson = {
+  product?: {
+    title?: string;
+    body_html?: string;
+    vendor?: string;
+    product_type?: string;
+    handle?: string;
+    tags?: string | string[];
+    images?: { src?: string }[];
+    image?: { src?: string };
+    variants?: { price?: string | number; sku?: string; title?: string; option1?: string; option2?: string }[];
+    options?: { name?: string; values?: string[] }[];
+  };
+};
+
+/** Shopify `product.json` → ScrapeLayer. Returns null unless the payload looks like a product. */
+export function normalizeShopifyProductJson(json: unknown, baseUrl: string): ScrapeLayer | null {
+  const p = (json as ShopifyProductJson | null)?.product;
+  if (!p || typeof p !== 'object' || !(p.title || p.handle)) return null;
+  const tags = Array.isArray(p.tags)
+    ? p.tags.map((t) => String(t).trim()).filter(Boolean)
+    : String(p.tags || '')
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean);
+  const v0 = p.variants?.[0] ?? {};
+  const img = p.images?.[0]?.src || p.image?.src || '';
+  const options = p.options ?? [];
+  const optionValues = (name: RegExp) =>
+    options.find((o) => name.test(String(o.name || '')))?.values?.map(String).filter(Boolean) ?? [];
+  return {
+    title: cleanText(String(p.title || '')),
+    description: cleanText(String(p.body_html || '')),
+    image_url: absolutize(img, baseUrl),
+    competitor_price: v0.price !== undefined && v0.price !== null && v0.price !== '' ? String(v0.price) : '',
+    competitor_currency: '',
+    vendor: cleanText(String(p.vendor || '')),
+    product_category: cleanText(String(p.product_type || '')),
+    sku: String(v0.sku || '').trim(),
+    sizes: optionValues(/size/i),
+    colors: optionValues(/colou?r/i),
+    tags,
+  };
+}
+
+/** Themes often embed the product JSON when `.json` is blocked (Fashion Nova & co). */
+export function extractShopifyProductFromHtml(html: string, baseUrl: string): ScrapeLayer | null {
+  const body = String(html || '');
+  if (!body) return null;
+  const tryParse = (text: string): ScrapeLayer | null => {
+    const t = text.trim();
+    if (!t.startsWith('{')) return null;
+    try {
+      const data = JSON.parse(t) as { product?: unknown; variants?: unknown; title?: unknown; handle?: unknown };
+      if (data?.product) return normalizeShopifyProductJson(data, baseUrl);
+      if (Array.isArray(data?.variants) && (data.title || data.handle)) {
+        return normalizeShopifyProductJson({ product: data }, baseUrl);
+      }
+    } catch {
+      /* next script */
+    }
+    return null;
+  };
+  for (const m of body.matchAll(/<script[^>]*type\s*=\s*["']application\/json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    const layer = tryParse(m[1]);
+    if (layer?.title) return layer;
+  }
+  for (const m of body.matchAll(/<script[^>]*id\s*=\s*["'][^"']*Product[^"']*["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    const layer = tryParse(m[1]);
+    if (layer?.title) return layer;
+  }
+  return null;
+}
+
+export async function fetchShopifyProductJson(
+  productUrl: string,
+  opts?: { timeoutMs?: number },
+): Promise<{ layer: ScrapeLayer | null; status: number | null; error?: string }> {
+  const jsonUrl = shopifyJsonUrl(productUrl);
+  if (!jsonUrl) return { layer: null, status: null, error: 'Not a /products/<handle> URL' };
+  try {
+    const res = await fetch(jsonUrl, {
+      headers: { 'User-Agent': UA, Accept: 'application/json' },
+      redirect: 'follow',
+      signal: AbortSignal.timeout(opts?.timeoutMs ?? 8_000),
+    });
+    if (!res.ok) return { layer: null, status: res.status, error: `HTTP ${res.status}` };
+    const ct = res.headers.get('content-type') || '';
+    if (!ct.includes('json')) return { layer: null, status: res.status, error: 'Not JSON' };
+    const data = (await res.json()) as unknown;
+    const layer = normalizeShopifyProductJson(data, productUrl);
+    return layer ? { layer, status: res.status } : { layer: null, status: res.status, error: 'No product in JSON' };
+  } catch (e) {
+    return { layer: null, status: null, error: e instanceof Error ? e.message : 'Fetch failed' };
+  }
+}
+
 function extractOpenGraph(html: string, baseUrl: string): ScrapeLayer {
   return {
     title: cleanText(meta(html, 'og:title') || meta(html, 'twitter:title')),
@@ -172,11 +303,18 @@ function inferCollection(category: string) {
 }
 
 /** HTTP scrape — Tier 1–2 extractors (no browser). */
-export async function scrapeProductUrl(productUrl: string): Promise<{
+export async function scrapeProductUrl(
+  productUrl: string,
+  opts?: { timeoutMs?: number },
+): Promise<{
   layer: ScrapeLayer;
   method: string;
   ok: boolean;
   error?: string;
+  /** Where the fetch ended up after redirects (differs from input when the product moved/was removed). */
+  finalUrl?: string;
+  /** True when `product_category` came from the page (JSON-LD / Shopify JSON), not the URL heuristic. */
+  categoryFromPage?: boolean;
 }> {
   const url = String(productUrl || '').trim();
   if (!url.startsWith('http')) {
@@ -187,30 +325,46 @@ export async function scrapeProductUrl(productUrl: string): Promise<{
     const res = await fetch(url, {
       headers: { 'User-Agent': UA, Accept: 'text/html,application/xhtml+xml' },
       redirect: 'follow',
-      signal: AbortSignal.timeout(18_000),
+      signal: AbortSignal.timeout(opts?.timeoutMs ?? 18_000),
     });
+    const finalUrl = res.url || url;
     if (!res.ok) {
       return {
         layer: { title: extractTitle('') },
         method: 'http',
         ok: false,
         error: `HTTP ${res.status}`,
+        finalUrl,
       };
     }
     const html = await res.text();
+    const embedded = extractShopifyProductFromHtml(html, url);
     const schema = extractSchemaOrg(html, url);
     const og = extractOpenGraph(html, url);
+    const breadcrumbs = extractBreadcrumbs(html);
+    const pageCategory = embedded?.product_category || schema?.product_category || '';
     const layer: ScrapeLayer = {
-      title: schema?.title || og.title || extractTitle(html),
-      description: schema?.description || og.description || '',
-      image_url: schema?.image_url || og.image_url || '',
-      competitor_price: schema?.competitor_price || og.competitor_price || '',
+      title: embedded?.title || schema?.title || og.title || extractTitle(html),
+      description: embedded?.description || schema?.description || og.description || '',
+      image_url: embedded?.image_url || schema?.image_url || og.image_url || '',
+      competitor_price: embedded?.competitor_price || schema?.competitor_price || og.competitor_price || '',
       competitor_currency: schema?.competitor_currency || og.competitor_currency || 'USD',
-      vendor: schema?.vendor || vendorFromHost(url),
-      product_category: schema?.product_category || inferCategory(url, schema?.title || og.title || ''),
-      sku: schema?.sku || '',
+      vendor: embedded?.vendor || schema?.vendor || vendorFromHost(url),
+      product_category: pageCategory || inferCategory(url, schema?.title || og.title || ''),
+      sku: embedded?.sku || schema?.sku || '',
+      sizes: embedded?.sizes,
+      colors: embedded?.colors,
+      tags: embedded?.tags,
+      breadcrumbs: breadcrumbs.length ? breadcrumbs : undefined,
     };
-    return { layer, method: schema ? 'json_ld' : og.title ? 'open_graph' : 'html_title', ok: true };
+    const method = embedded?.title
+      ? 'shopify_embedded'
+      : schema
+        ? 'json_ld'
+        : og.title
+          ? 'open_graph'
+          : 'html_title';
+    return { layer, method, ok: true, finalUrl, categoryFromPage: Boolean(pageCategory) };
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Fetch failed';
     return { layer: {}, method: 'http_error', ok: false, error: msg };

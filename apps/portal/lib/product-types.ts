@@ -89,6 +89,10 @@ export type ScrapeLayer = {
   sku?: string;
   sizes?: string[];
   colors?: string[];
+  /** Shopify `product.tags` (peek only — used for audience inference). */
+  tags?: string[];
+  /** JSON-LD BreadcrumbList names, e.g. ["Home", "Women", "Dresses"]. */
+  breadcrumbs?: string[];
 };
 
 export const EMPTY_PRODUCT: ProductRecord = {
