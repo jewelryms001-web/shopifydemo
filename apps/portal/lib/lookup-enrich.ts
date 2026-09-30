@@ -692,6 +692,9 @@ export async function computeProductEnrichment(
       ? 'url'
       : 'unset';
   const searchText = buildSearchText(url, opts);
+  // The fuzzy taxonomy index scores by matched-term count, so a long scraped description inflates
+  // scores and lets an odd leaf override the keyword match. Feed it URL + title only.
+  const taxonomySearchText = buildSearchText(url, { title: opts?.title });
 
   const typeRow = pickBestMapRow(productTypes, url, lookupGender, searchText);
   const hinted = applyUrlCategoryHints(url, lookupGender, typeRow);
@@ -727,7 +730,7 @@ export async function computeProductEnrichment(
     typeRow,
     productCategory,
     url,
-    searchText,
+    taxonomySearchText,
     lookupGender,
   );
   const shopifyCategoryGid = taxonomy.gid;

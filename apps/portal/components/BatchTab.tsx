@@ -63,9 +63,11 @@ function rowPill(row: BatchValidatedRow) {
 function lookupsLine(row: BatchValidatedRow) {
   const l = row.peek?.lookups;
   if (!l || !row.audienceResolved) return '';
-  return [l.productCategory, l.collection && `→ ${l.collection}`, l.promptId && `· ${l.promptId}`]
-    .filter(Boolean)
-    .join(' ');
+  const parts: string[] = [];
+  if (l.productCategory) parts.push(l.productCategory);
+  if (l.collection) parts.push(parts.length ? `→ ${l.collection}` : l.collection);
+  if (l.promptId) parts.push(parts.length ? `· ${l.promptId}` : l.promptId);
+  return parts.join(' ');
 }
 
 export function BatchTab() {
@@ -237,9 +239,11 @@ export function BatchTab() {
       <div className={styles.historyToolbar}>
         <p className={styles.analysisIntro}>
           <ListChecks size={16} aria-hidden />
-          Up to <strong>{BATCH_MAX_URLS} competitor URLs</strong> per batch. Download the template, paste URLs
-          in the <strong>Product URL</strong> column, upload, check, save. <strong>Check URLs</strong> also
-          reads each page title to guess Men / Women / Kids — override any guess in the Audience column.
+          <span>
+            Up to <strong>{BATCH_MAX_URLS} competitor URLs</strong> per batch. Download the template, paste URLs
+            in the <strong>Product URL</strong> column, upload, check, save. <strong>Check URLs</strong> also
+            reads each page title to guess Men / Women / Kids — override any guess in the Audience column.
+          </span>
         </p>
         <a className={styles.textToolBtn} href="/api/batches/template" download>
           <Download size={14} aria-hidden />
@@ -350,15 +354,17 @@ export function BatchTab() {
             </p>
           ))}
           <p className={styles.analysisIntro}>
-            {report.counts.submitted} submitted · <strong>{report.counts.willRun} will run</strong> ·{' '}
-            {report.counts.duplicates} duplicate · {report.counts.invalid} invalid · {report.counts.alreadyRunning}{' '}
-            running · {report.counts.alreadyDone} done before
-            {report.counts.needsAudience > 0 && (
-              <>
-                {' · '}
-                <strong>{report.counts.needsAudience} need audience</strong>
-              </>
-            )}
+            <span>
+              {report.counts.submitted} submitted · <strong>{report.counts.willRun} will run</strong> ·{' '}
+              {report.counts.duplicates} duplicate · {report.counts.invalid} invalid · {report.counts.alreadyRunning}{' '}
+              running · {report.counts.alreadyDone} done before
+              {report.counts.needsAudience > 0 && (
+                <>
+                  {' · '}
+                  <strong>{report.counts.needsAudience} need audience</strong>
+                </>
+              )}
+            </span>
           </p>
 
           <div className={styles.historyTableWrap}>
