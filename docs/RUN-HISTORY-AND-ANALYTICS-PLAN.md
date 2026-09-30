@@ -13,4 +13,6 @@ Runs **before** deploy do not backfill. **Restore last run** in the browser is s
 
 Requires `DATABASE_URL` on Render. Without it, tabs show an empty state message.
 
+If Postgres is set but History is empty while Product runs look successful: snapshots are written at **job finalize** (not on every poll). Use **Sync History from Google Sheet** on `/history`, or Product → **Refresh sheet** (reconcile). API: `POST /api/runs/backfill-history`.
+
 **Migrations:** Prisma — see `docs/PORTAL-DATABASE.md`.

@@ -11,6 +11,18 @@ import styles from './portal.module.css';
 
 type HistoryListItem = Omit<RunHistoryRow, 'payload'> & { hasPayload?: boolean };
 
+type HistoryDiagnostics = {
+  snapshotCount: number;
+  jobsWithoutSnapshot: number;
+  jobCounts: {
+    total: number;
+    complete: number;
+    failed: number;
+    running: number;
+    queued: number;
+  };
+};
+
 function shortUrl(url: string) {
   try {
     const u = new URL(url);
@@ -39,6 +51,9 @@ export function HistoryTab() {
   const [detail, setDetail] = useState<ProductRecord | null>(null);
   const [detailMeta, setDetailMeta] = useState<HistoryListItem | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [diagnostics, setDiagnostics] = useState<HistoryDiagnostics | null>(null);
+  const [backfillBusy, setBackfillBusy] = useState(false);
+  const [backfillNote, setBackfillNote] = useState<string | null>(null);
 
   useEffect(() => {
     if (urlParam.trim()) setSelectedUrl(urlParam.trim());
@@ -58,8 +73,31 @@ export function HistoryTab() {
     setConfigured(data.configured !== false);
     setMessage(data.message || null);
     setRuns(data.runs || []);
+    setDiagnostics(data.diagnostics || null);
     setLoading(false);
   }, []);
+
+  async function syncHistoryFromSheet() {
+    setBackfillBusy(true);
+    setBackfillNote(null);
+    try {
+      const res = await fetch('/api/runs/backfill-history', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ limit: 30 }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Sync failed');
+      setBackfillNote(
+        `Synced ${data.backfilled} run(s) from sheet (${data.skipped} skipped, ${data.scanned} scanned).`,
+      );
+      await load();
+    } catch (e) {
+      setBackfillNote(e instanceof Error ? e.message : 'Sync failed');
+    } finally {
+      setBackfillBusy(false);
+    }
+  }
 
   useEffect(() => {
     load();
@@ -158,7 +196,43 @@ export function HistoryTab() {
       {loading && runs.length === 0 && <p className={styles.statusHintMuted}>Loading run history…</p>}
 
       {!loading && configured && runs.length === 0 && (
-        <p className={styles.modeBannerMuted}>No snapshots yet — finish a Run on the Product tab.</p>
+        <div className={styles.modeBannerMuted}>
+          <p style={{ margin: '0 0 0.5rem' }}>
+            No snapshots in Postgres yet — History only shows runs saved when a job <strong>finishes</strong>{' '}
+            (not live sheet data).
+          </p>
+          {diagnostics && diagnostics.jobCounts.total > 0 && (
+            <p style={{ margin: '0 0 0.5rem', fontSize: '0.78rem' }}>
+              Jobs in DB: {diagnostics.jobCounts.total} total · {diagnostics.jobCounts.complete} complete ·{' '}
+              {diagnostics.jobCounts.running} running · {diagnostics.snapshotCount} snapshot
+              {diagnostics.snapshotCount === 1 ? '' : 's'}.
+            </p>
+          )}
+          {diagnostics && diagnostics.jobsWithoutSnapshot > 0 ? (
+            <>
+              <p style={{ margin: '0 0 0.65rem', fontSize: '0.78rem' }}>
+                {diagnostics.jobsWithoutSnapshot} job(s) have no History row — common after Stop waiting, a 502 on
+                the last poll, or runs before async finalize shipped. If the sheet already shows QA PASS + Shopify
+                URL, sync from sheet:
+              </p>
+              <button
+                type="button"
+                className={styles.textToolBtn}
+                disabled={backfillBusy}
+                onClick={() => void syncHistoryFromSheet()}
+              >
+                <RefreshCw size={14} className={backfillBusy ? styles.spinIcon : ''} aria-hidden />
+                Sync History from Google Sheet
+              </button>
+            </>
+          ) : (
+            <p style={{ margin: 0, fontSize: '0.78rem' }}>
+              Finish a Run on the <strong>Product</strong> tab (portal Run → wait for complete), or open Product →{' '}
+              <strong>Refresh sheet</strong> after n8n finishes, then try Sync above.
+            </p>
+          )}
+          {backfillNote && <p style={{ margin: '0.65rem 0 0', fontSize: '0.78rem' }}>{backfillNote}</p>}
+        </div>
       )}
 
       {runs.length > 0 && (

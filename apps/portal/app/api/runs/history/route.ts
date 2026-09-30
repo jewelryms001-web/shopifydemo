@@ -1,5 +1,11 @@
 import { NextResponse } from 'next/server';
-import { listRunSnapshots, postgresConfigured } from '@/lib/jobs-pg';
+import {
+  countJobsByStatus,
+  countJobsWithoutSnapshot,
+  countRunSnapshots,
+  listRunSnapshots,
+  postgresConfigured,
+} from '@/lib/jobs-pg';
 import { summarizeRunHistoryRow } from '@/lib/run-history';
 import { applySnapshotFilters, parseSnapshotFilters } from '@/lib/snapshot-filters';
 
@@ -38,7 +44,20 @@ export async function GET(req: Request) {
       .filter((r): r is NonNullable<typeof r> => Boolean(r))
       .map(({ payload: _payload, ...rest }) => ({ ...rest, hasPayload: true }));
 
-    return NextResponse.json({ configured: true, runs, count: runs.length });
+    const jobCounts = await countJobsByStatus();
+    const snapshotCount = await countRunSnapshots();
+    const jobsWithoutSnapshot = await countJobsWithoutSnapshot();
+
+    return NextResponse.json({
+      configured: true,
+      runs,
+      count: runs.length,
+      diagnostics: {
+        snapshotCount,
+        jobCounts,
+        jobsWithoutSnapshot,
+      },
+    });
   } catch (e) {
     const message = e instanceof Error ? e.message : 'Failed to load run history';
     return NextResponse.json({ error: message }, { status: 500 });
