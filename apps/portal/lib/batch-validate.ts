@@ -376,8 +376,11 @@ export function applyPeeksToReport(
     const peek = get(r.sourceRow);
     if (!peek) return r;
     const a = peek.audience;
-    const resolved: AudienceGender | null = r.audienceOverride ?? (a.confident ? a.gender : null);
-    const fromUrl = detectGenderFromUrl(r.normalizedUrl || r.url);
+    const rowUrl = r.normalizedUrl || r.url;
+    const fromUrl = detectGenderFromUrl(rowUrl);
+    // URL path (e.g. /kids-infant/, /women-dresses/) wins over a low-confidence page guess (60% < 70).
+    const resolved: AudienceGender | null =
+      r.audienceOverride ?? fromUrl ?? (a.confident ? a.gender : null);
     const source: BatchValidatedRow['audienceSource'] = r.audienceOverride
       ? 'manual'
       : !resolved
@@ -389,7 +392,6 @@ export function applyPeeksToReport(
     const next: BatchValidatedRow = { ...r, peek, audienceResolved: resolved, audienceSource: source };
     if (!resolved && (r.status === 'ok' || r.status === 'needs_audience')) {
       needsAudience += 1;
-      const rowUrl = r.normalizedUrl || r.url;
       const hint = detectUnisexFromUrl(rowUrl)
         ? 'unisex URL — pick Men or Women (store tags often list both)'
         : a.gender
@@ -429,7 +431,18 @@ export function applyPeeksToReport(
     warnings.push(`Audience guessed from the page title for ${guessed} URL${guessed === 1 ? '' : 's'} — check the Audience column, override if wrong.`);
   }
   if (blockingErrors.length === 0 && willRun === 0) {
-    blockingErrors.push('Nothing to run — every row is invalid, duplicate, already running, already done, or needs an audience.');
+    const { invalid, alreadyRunning, submitted, duplicates } = report.counts;
+    const actionable = submitted - duplicates;
+    const onlyNeedsAudiencePick =
+      needsAudience > 0 &&
+      invalid === 0 &&
+      alreadyRunning === 0 &&
+      needsAudience + unclear === actionable;
+    blockingErrors.push(
+      onlyNeedsAudiencePick
+        ? `Nothing to run yet — ${needsAudience} row${needsAudience === 1 ? '' : 's'} need an audience pick. Choose Men / Women / Kids in the Audience column, then click Check URLs again.`
+        : 'Nothing to run — every row is invalid, duplicate, already running, already done, or needs an audience.',
+    );
   }
   return {
     ...report,
