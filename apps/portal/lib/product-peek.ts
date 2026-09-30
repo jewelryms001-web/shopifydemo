@@ -1,5 +1,6 @@
 import {
   AUDIENCE_CONFIDENT_THRESHOLD,
+  detectUnisexFromUrl,
   inferAudience,
   type AudienceGender,
 } from './audience-gender';
@@ -164,8 +165,9 @@ export async function peekProductUrl(productUrl: string, opts: PeekOptions = {})
   }
 
   const audience = resolvePeekAudience(url, layer, opts.audienceOverride, hints);
+  const urlUnisex = detectUnisexFromUrl(url) && !opts.audienceOverride;
   const lookups =
-    opts.withLookups === false
+    opts.withLookups === false || urlUnisex
       ? null
       : await lookupsFor(url, layer, audience.confident ? audience.gender : null, hints);
 

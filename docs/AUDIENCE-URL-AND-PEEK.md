@@ -50,7 +50,18 @@ One HTTP pass per URL (~8 s budget), **fail-soft**:
 
 **Sheet on Run:** peeked **title/description** can fill **Source Title / Source Description** when the user did not type hints (typed hints always win).
 
-## Unisex (today — not a first-class audience)
+## Unisex URLs (e.g. LA Apparel `/collections/unisex-t-shirts/…`)
+
+**Function:** `detectUnisexFromUrl()` in `audience-gender.ts` (path contains `/unisex-` or `/unisex/`).
+
+- **Auto never picks** men or women from the page when the URL is unisex — even if Shopify **tags** list both `Men` and `Women` (common on blank tees).
+- **Batch:** row → **Pick audience** with reason `unisex URL — pick Men or Women`.
+- **Product:** yellow **Unisex URL — pick Men or Women**; Run / Check lookups return **400** until you choose.
+- After you pick **Men** or **Women**, peek runs **lookups** with that audience (Type, Collection, prompt).
+
+There is still no fourth sheet audience **`unisex`** — you choose which gendered pipeline to run.
+
+## Unisex wording on the page (title/tags)
 
 - Portal audience is still **`men` | `women` | `kids`** only (sheet **Target audience**, lookup CSV gender columns, n8n pipeline).
 - If **unisex / gender-neutral / for everyone** appears in title, tags, or description, **`inferAudience()`**:

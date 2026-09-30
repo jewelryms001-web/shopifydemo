@@ -8,7 +8,7 @@ import {
   n8nExecutionsDashboardUrl,
   triggerN8nProductUrl,
 } from '@/lib/n8n-webhook';
-import { detectGenderFromUrl, parseAudienceGender } from '@/lib/audience-gender';
+import { detectGenderFromUrl, detectUnisexFromUrl, parseAudienceGender } from '@/lib/audience-gender';
 import { processProductFromUrl } from '@/lib/process-product';
 import { insertProduct } from '@/lib/db';
 import { peekProductUrl, type ProductPeek } from '@/lib/product-peek';
@@ -90,6 +90,18 @@ export async function POST(req: Request) {
     }
 
     if (!audienceGender) {
+      if (detectUnisexFromUrl(url) && !manualAudience) {
+        return NextResponse.json(
+          {
+            error:
+              'Unisex URL (/collections/unisex-… or similar). Pick Men or Women on the Product tab before Run — blank tees are tagged for both and we will not auto-guess.',
+            needsAudience: true,
+            unisexUrl: true,
+            peek: peekSummary(peek),
+          },
+          { status: 400 },
+        );
+      }
       const guess = peek?.audience.gender
         ? ` Best guess from the page: ${peek.audience.gender} (${peek.audience.confidence}%) — confirm it.`
         : peek && !peek.ok

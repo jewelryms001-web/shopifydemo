@@ -49,6 +49,19 @@ export function detectGenderFromUrl(url: string): AudienceGender | null {
   return null;
 }
 
+/** Collection or product path is explicitly unisex (portal still runs as Men or Women after manual pick). */
+export function detectUnisexFromUrl(url: string): boolean {
+  const raw = String(url || '').trim().toLowerCase();
+  let path = raw;
+  try {
+    path = new URL(raw).pathname.toLowerCase();
+  } catch {
+    /* use full string */
+  }
+  const u = `${path} ${raw}`;
+  return /\/unisex(?:\/|[-_])|(?:^|[/?#])unisex[-_]/.test(u);
+}
+
 export function isGenderAmbiguous(url: string): boolean {
   return detectGenderFromUrl(url) === null;
 }
@@ -128,6 +141,17 @@ export function inferAudience(input: {
 }): AudienceInference {
   const scores: Record<AudienceGender, number> = { men: 0, women: 0, kids: 0 };
   const evidence: string[] = [];
+  if (input.url && detectUnisexFromUrl(input.url)) {
+    return {
+      gender: null,
+      confidence: 0,
+      source: 'none',
+      evidence: [
+        'url: unisex path — blank fits both; pick Men or Women (tags often list both and are ignored here)',
+      ],
+      scores,
+    };
+  }
   const urlGender = input.url ? detectGenderFromUrl(input.url) : null;
   if (urlGender) {
     scores[urlGender] += 3;
@@ -223,6 +247,17 @@ export function resolveLookupGender(
       ambiguous: false,
       canRun: true,
       audienceSource: 'manual',
+    };
+  }
+  if (detectUnisexFromUrl(url)) {
+    return {
+      lookupGender: null,
+      detectedFromUrl: null,
+      ambiguous: true,
+      canRun: false,
+      audienceSource: 'unset',
+      message:
+        'Unisex URL (e.g. /collections/unisex-…). Pick Men or Women for this run — we do not auto-guess on unisex paths.',
     };
   }
   if (detectedFromUrl) {

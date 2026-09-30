@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { parseAudienceGender, resolveLookupGender } from '@/lib/audience-gender';
+import { detectUnisexFromUrl, parseAudienceGender, resolveLookupGender } from '@/lib/audience-gender';
 import { computeProductEnrichment } from '@/lib/lookup-enrich';
 import { getSessionUserId } from '@/lib/qa-auth';
 import { peekProductUrl, type ProductPeek } from '@/lib/product-peek';
@@ -74,6 +74,20 @@ export async function POST(req: Request) {
   }
 
   if (!lookupGender) {
+    if (detectUnisexFromUrl(url) && choice === 'auto') {
+      return NextResponse.json(
+        {
+          error:
+            'Unisex URL — pick Men or Women first, then check lookups again (blank products are often tagged Men and Women).',
+          genderAmbiguous: true,
+          needsAudience: true,
+          unisexUrl: true,
+          detectedFromUrl: resolved.detectedFromUrl,
+          peek: peekSummary(peek),
+        },
+        { status: 400 },
+      );
+    }
     const guess = peek?.audience.gender
       ? ` Best guess from the page: ${peek.audience.gender} (${peek.audience.confidence}%) — confirm it.`
       : peek && !peek.ok

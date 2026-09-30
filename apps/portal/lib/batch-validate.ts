@@ -1,4 +1,9 @@
-import { detectGenderFromUrl, parseAudienceGender, type AudienceGender } from './audience-gender';
+import {
+  detectGenderFromUrl,
+  detectUnisexFromUrl,
+  parseAudienceGender,
+  type AudienceGender,
+} from './audience-gender';
 import type { ProductPeek } from './product-peek-types';
 
 /** Hard cap per upload — reject, never truncate (docs/BATCH-UPLOAD-AND-MULTI-TENANT-PLAN.md §2). */
@@ -384,7 +389,14 @@ export function applyPeeksToReport(
     const next: BatchValidatedRow = { ...r, peek, audienceResolved: resolved, audienceSource: source };
     if (!resolved && (r.status === 'ok' || r.status === 'needs_audience')) {
       needsAudience += 1;
-      const hint = a.gender ? `best guess ${a.gender} ${a.confidence}%` : peek.ok ? 'no audience words on the page' : `page not readable: ${peek.error ?? 'fetch failed'}`;
+      const rowUrl = r.normalizedUrl || r.url;
+      const hint = detectUnisexFromUrl(rowUrl)
+        ? 'unisex URL — pick Men or Women (store tags often list both)'
+        : a.gender
+          ? `best guess ${a.gender} ${a.confidence}%`
+          : peek.ok
+            ? 'no audience words on the page'
+            : `page not readable: ${peek.error ?? 'fetch failed'}`;
       return {
         ...next,
         status: 'needs_audience',

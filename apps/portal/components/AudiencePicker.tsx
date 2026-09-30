@@ -2,6 +2,7 @@
 
 import {
   detectGenderFromUrl,
+  detectUnisexFromUrl,
   resolveLookupGender,
   type AudienceChoice,
   type AudienceGender,
@@ -43,6 +44,7 @@ export function AudiencePicker({ url, choice, onChange, disabled, suggestion }: 
     ? resolveLookupGender(trimmed, choice)
     : null;
   const detected = trimmed.startsWith('http') ? detectGenderFromUrl(trimmed) : null;
+  const unisexUrl = trimmed.startsWith('http') ? detectUnisexFromUrl(trimmed) : false;
   const ambiguous = Boolean(resolved?.ambiguous && choice === 'auto');
   const guess = suggestion?.audience ?? null;
 
@@ -50,6 +52,9 @@ export function AudiencePicker({ url, choice, onChange, disabled, suggestion }: 
     <div className={styles.audienceBlock}>
       <div className={styles.audienceHead}>
         <span className={styles.audienceLabel}>Target audience</span>
+        {unisexUrl && choice === 'auto' && (
+          <span className={styles.audienceWarn}>Unisex URL — pick Men or Women (no auto-guess)</span>
+        )}
         {detected && (
           <span className={styles.audienceDetected}>URL → {cap(detected)}</span>
         )}
