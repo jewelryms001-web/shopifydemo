@@ -5,9 +5,29 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { BatchValidatedRow, BatchValidationReport } from '@/lib/batch-validate';
 import { BATCH_MAX_URLS } from '@/lib/batch-validate';
 import type { BatchSummary } from '@/lib/batches-pg';
+import { peekAudienceLabel } from '@/lib/product-peek-types';
 import styles from './portal.module.css';
 
 type Mode = 'csv' | 'paste';
+type AudiencePick = '' | 'men' | 'women' | 'kids';
+
+const AUDIENCE_PICKS: { value: AudiencePick; label: string }[] = [
+  { value: '', label: 'Infer' },
+  { value: 'men', label: 'Men' },
+  { value: 'women', label: 'Women' },
+  { value: 'kids', label: 'Kids' },
+];
+
+/** One-line explanation under the Audience select. */
+function audienceCell(row: BatchValidatedRow) {
+  const a = row.peek?.audience;
+  if (!row.peek || !a) return null;
+  if (row.audienceSource === 'manual') return 'Your pick';
+  if (row.audienceResolved && row.audienceSource === 'url') return 'From URL path';
+  if (row.audienceResolved) return `Page → ${peekAudienceLabel(a)}`;
+  if (a.gender) return `Guess ${peekAudienceLabel(a)} — too low, pick one`;
+  return row.peek.ok ? 'No audience words on page' : 'Page not readable';
+}
 
 function shortUrl(url: string) {
   try {
@@ -33,9 +53,19 @@ function rowPill(row: BatchValidatedRow) {
       return { cls: styles.historyPillFail, label: 'Running now' };
     case 'blocked_host':
       return { cls: styles.historyPillFail, label: 'Blocked' };
+    case 'needs_audience':
+      return { cls: styles.historyPillWarn, label: 'Pick audience' };
     default:
       return { cls: styles.historyPillFail, label: 'Invalid' };
   }
+}
+
+function lookupsLine(row: BatchValidatedRow) {
+  const l = row.peek?.lookups;
+  if (!l || !row.audienceResolved) return '';
+  return [l.productCategory, l.collection && `→ ${l.collection}`, l.promptId && `· ${l.promptId}`]
+    .filter(Boolean)
+    .join(' ');
 }
 
 export function BatchTab() {
@@ -45,6 +75,7 @@ export function BatchTab() {
   const [pasteText, setPasteText] = useState('');
   const [batchName, setBatchName] = useState('');
   const [rerunRows, setRerunRows] = useState<Set<number>>(new Set());
+  const [audienceOverrides, setAudienceOverrides] = useState<Record<string, AudiencePick>>({});
   const [report, setReport] = useState<BatchValidationReport | null>(null);
   const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -74,19 +105,24 @@ export function BatchTab() {
   }, [loadBatches]);
 
   const inputBody = useMemo(() => {
-    const base: Record<string, unknown> = { rerunRows: [...rerunRows] };
+    const base: Record<string, unknown> = { rerunRows: [...rerunRows], audienceOverrides };
     if (mode === 'csv') base.csv = csvText;
     else base.paste = pasteText;
     if (batchName.trim()) base.name = batchName.trim();
     return base;
-  }, [mode, csvText, pasteText, rerunRows, batchName]);
+  }, [mode, csvText, pasteText, rerunRows, audienceOverrides, batchName]);
 
   const hasInput = mode === 'csv' ? csvText.trim().length > 0 : pasteText.trim().length > 0;
 
-  async function onFile(file: File | null) {
-    setError(null);
+  function resetReport() {
     setReport(null);
     setRerunRows(new Set());
+    setAudienceOverrides({});
+  }
+
+  async function onFile(file: File | null) {
+    setError(null);
+    resetReport();
     if (!file) {
       setCsvText('');
       setCsvName(null);
@@ -101,12 +137,16 @@ export function BatchTab() {
     setCsvName(file.name);
   }
 
-  async function check(nextRerun?: Set<number>) {
+  async function check(nextRerun?: Set<number>, nextOverrides?: Record<string, AudiencePick>) {
     setChecking(true);
     setError(null);
     setNotice(null);
     try {
-      const body = { ...inputBody, rerunRows: [...(nextRerun ?? rerunRows)] };
+      const body = {
+        ...inputBody,
+        rerunRows: [...(nextRerun ?? rerunRows)],
+        audienceOverrides: nextOverrides ?? audienceOverrides,
+      };
       const res = await fetch('/api/batches/validate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -134,6 +174,19 @@ export function BatchTab() {
     void check(next);
   }
 
+  /** Re-validates; peeks are cached server-side so this is quick. */
+  function pickAudience(sourceRow: number, value: AudiencePick) {
+    const next = { ...audienceOverrides, [String(sourceRow)]: value };
+    setAudienceOverrides(next);
+    void check(undefined, next);
+  }
+
+  function currentPick(row: BatchValidatedRow): AudiencePick {
+    const ui = audienceOverrides[String(row.sourceRow)];
+    if (ui !== undefined) return ui;
+    return row.audienceOverride ?? '';
+  }
+
   async function saveBatch() {
     if (!report?.ok) return;
     setSaving(true);
@@ -154,12 +207,11 @@ export function BatchTab() {
       setNotice(
         `Saved "${data.batch.name}" with ${data.batch.totalCount} URL${data.batch.totalCount === 1 ? '' : 's'} as ready. Running batches from the portal arrives in the next release — nothing was sent to n8n yet.`,
       );
-      setReport(null);
+      resetReport();
       setCsvText('');
       setCsvName(null);
       setPasteText('');
       setBatchName('');
-      setRerunRows(new Set());
       if (fileRef.current) fileRef.current.value = '';
       await loadBatches();
     } catch (e) {
@@ -186,7 +238,8 @@ export function BatchTab() {
         <p className={styles.analysisIntro}>
           <ListChecks size={16} aria-hidden />
           Up to <strong>{BATCH_MAX_URLS} competitor URLs</strong> per batch. Download the template, paste URLs
-          in the <strong>Product URL</strong> column, upload, check, save.
+          in the <strong>Product URL</strong> column, upload, check, save. <strong>Check URLs</strong> also
+          reads each page title to guess Men / Women / Kids — override any guess in the Audience column.
         </p>
         <a className={styles.textToolBtn} href="/api/batches/template" download>
           <Download size={14} aria-hidden />
@@ -208,7 +261,7 @@ export function BatchTab() {
             value={mode}
             onChange={(e) => {
               setMode(e.target.value as Mode);
-              setReport(null);
+              resetReport();
               setError(null);
             }}
           >
@@ -249,7 +302,7 @@ export function BatchTab() {
               value={pasteText}
               onChange={(e) => {
                 setPasteText(e.target.value);
-                setReport(null);
+                resetReport();
               }}
               placeholder={'https://www.fashionnova.com/products/…\nhttps://www.everlane.com/products/…, women'}
               spellCheck={false}
@@ -265,7 +318,7 @@ export function BatchTab() {
           >
             <span className={styles.runBtnInner}>
               {checking ? <RefreshCw size={16} className={styles.spinIcon} aria-hidden /> : <FileUp size={16} aria-hidden />}
-              {checking ? 'Checking…' : 'Check URLs'}
+              {checking ? 'Checking & reading pages…' : 'Check URLs'}
             </span>
           </button>
           <button
@@ -300,6 +353,12 @@ export function BatchTab() {
             {report.counts.submitted} submitted · <strong>{report.counts.willRun} will run</strong> ·{' '}
             {report.counts.duplicates} duplicate · {report.counts.invalid} invalid · {report.counts.alreadyRunning}{' '}
             running · {report.counts.alreadyDone} done before
+            {report.counts.needsAudience > 0 && (
+              <>
+                {' · '}
+                <strong>{report.counts.needsAudience} need audience</strong>
+              </>
+            )}
           </p>
 
           <div className={styles.historyTableWrap}>
@@ -307,7 +366,7 @@ export function BatchTab() {
               <thead>
                 <tr>
                   <th>Row</th>
-                  <th>URL</th>
+                  <th>URL · page title</th>
                   <th>Audience</th>
                   <th>Status</th>
                   <th>Detail</th>
@@ -317,6 +376,10 @@ export function BatchTab() {
               <tbody>
                 {report.rows.map((row) => {
                   const pill = rowPill(row);
+                  const canPick =
+                    row.status === 'ok' || row.status === 'needs_audience' || row.status === 'already_done';
+                  const guess = audienceCell(row);
+                  const lookups = lookupsLine(row);
                   return (
                     <tr key={`${row.sourceRow}-${row.url}`}>
                       <td className={styles.historyTime}>{row.sourceRow}</td>
@@ -330,13 +393,52 @@ export function BatchTab() {
                         >
                           {shortUrl(row.url)}
                         </a>
+                        {row.peek?.title && (
+                          <span className={styles.batchPeekTitle} title={row.peek.title}>
+                            {row.peek.title}
+                          </span>
+                        )}
+                        {row.peek && !row.peek.ok && (
+                          <span className={styles.batchPeekMeta}>
+                            Page read failed: {row.peek.error ?? 'unknown'} — n8n will still try its own scrape
+                          </span>
+                        )}
+                        {row.peek?.ok && row.peek.productType && (
+                          <span className={styles.batchPeekMeta}>
+                            Store type: {row.peek.productType}
+                            {row.peek.vendor ? ` · ${row.peek.vendor}` : ''}
+                          </span>
+                        )}
                       </td>
-                      <td>{row.audienceOverride ?? (row.audienceRaw ? `? ${row.audienceRaw}` : 'infer')}</td>
+                      <td>
+                        {canPick ? (
+                          <select
+                            className={styles.batchAudienceSelect}
+                            value={currentPick(row)}
+                            onChange={(e) => pickAudience(row.sourceRow, e.target.value as AudiencePick)}
+                            disabled={checking}
+                            aria-label={`Audience for row ${row.sourceRow}`}
+                          >
+                            {AUDIENCE_PICKS.map((o) => (
+                              <option key={o.value || 'infer'} value={o.value}>
+                                {o.label}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <span>{row.audienceOverride ?? (row.audienceRaw ? `? ${row.audienceRaw}` : '—')}</span>
+                        )}
+                        {row.audienceRaw && !row.audienceOverride && currentPick(row) === '' && (
+                          <span className={styles.batchAudienceGuess}>File said “{row.audienceRaw}” — not recognised</span>
+                        )}
+                        {guess && <span className={styles.batchAudienceGuess}>{guess}</span>}
+                      </td>
                       <td>
                         <span className={`${styles.historyPill} ${pill.cls}`}>{pill.label}</span>
                       </td>
                       <td className={styles.statusHintMuted}>
                         {row.reason ?? (row.titleHint ? `Hint: ${row.titleHint}` : '')}
+                        {!row.reason && lookups && <span title="Type → collection · prompt">{lookups}</span>}
                         {row.lastRun && (
                           <>
                             {' '}
