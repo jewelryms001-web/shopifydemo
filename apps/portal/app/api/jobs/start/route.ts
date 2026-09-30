@@ -55,6 +55,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ mode: 'demo', product, id });
   }
 
+  let startedJobId: string | null = null;
   try {
     const qaUserId = await getSessionUserId();
     if (!qaUserId) {
@@ -107,6 +108,7 @@ export async function POST(req: Request) {
     }
 
     const job = await createJob(url, qaUserId);
+    startedJobId = job.id;
     await prepareSheetRowForProductUrl(url, {
       audienceGender,
       competitorTitle: typedTitle || (peek?.ok ? peek.title : '') || undefined,
@@ -132,6 +134,11 @@ export async function POST(req: Request) {
     });
   } catch (e) {
     const message = e instanceof Error ? e.message : 'Failed to start job';
+    // A job row created before the sheet write / webhook failed must not linger as `queued`
+    // (the batch validator would otherwise report the URL as "already running" forever).
+    if (startedJobId) {
+      await updateJobStatus(startedJobId, 'failed', message).catch(() => undefined);
+    }
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
