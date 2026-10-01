@@ -71,6 +71,37 @@ function normUrl(u) {
   }
 }
 
+function gapPid(u) {
+  try {
+    const x = new URL(String(u || '').trim());
+    if (!/gap\\.com|oldnavy\\.com|bananarepublic\\.com|athleta\\.com/i.test(x.hostname)) return '';
+    return new URLSearchParams(x.search).get('pid') || '';
+  } catch {
+    return '';
+  }
+}
+
+/** Same rules as portal findSheetRowByUrl / productUrlsMatch. */
+function urlsMatch(a, b) {
+  const na = normUrl(a);
+  const nb = normUrl(b);
+  if (na && nb && na === nb) return true;
+  const pa = gapPid(a);
+  const pb = gapPid(b);
+  if (pa && pb && pa === pb) return true;
+  try {
+    const ua = new URL(na || String(a || '').trim());
+    const ub = new URL(nb || String(b || '').trim());
+    ua.hash = '';
+    ub.hash = '';
+    ua.search = '';
+    ub.search = '';
+    return ua.href.replace(/\\/$/, '') === ub.href.replace(/\\/$/, '');
+  } catch {
+    return false;
+  }
+}
+
 if (portalUrl) {
   const want = normUrl(portalUrl);
   const rows = $input.all().map((i) => i.json).filter((r) => r && typeof r === 'object');
@@ -78,19 +109,30 @@ if (portalUrl) {
   for (const r of rows) {
     const u = String(r['Product URL'] || '').trim();
     if (!u || u === 'Product URL') continue;
-    if (normUrl(u) === want) {
+    if (urlsMatch(u, portalUrl)) {
       match = r;
       break;
     }
   }
   const jobId = $('Portal webhook intake').first().json.job_id || '';
-  const row = match || {
-    'Product URL': portalUrl,
-    'Batch run': 'GO',
-  };
+  if (!match) {
+    return [{
+      json: {
+        _workflow_status: 'portal_row_not_found',
+        _message:
+          `Portal job could not find a sheet row for this URL (normalized: ${want}). ` +
+          'Confirm n8n reads the same spreadsheet/tab as the portal and Product URL column matches. ' +
+          'Re-run from the Product tab after the sheet row exists.',
+        source_product_url: portalUrl,
+        'Product URL': portalUrl,
+        _portal_job_id: jobId,
+        _portal_source: true,
+      },
+    }];
+  }
   return [{
     json: {
-      ...row,
+      ...match,
       _portal_job_id: jobId,
       _portal_source: true,
       _batch_go_only: false,
