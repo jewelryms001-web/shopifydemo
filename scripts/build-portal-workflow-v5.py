@@ -59,29 +59,43 @@ try {
   portalUrl = '';
 }
 
+function stripSlash(href) {
+  const s = String(href || '');
+  return s.endsWith('/') ? s.slice(0, -1) : s;
+}
+
+function stripWww(host) {
+  const h = String(host || '').toLowerCase();
+  return h.startsWith('www.') ? h.slice(4) : h;
+}
+
 function normUrl(u) {
   const s = String(u || '').trim();
   if (!s) return '';
   try {
     const x = new URL(s);
     x.hash = '';
-    return x.href.replace(/\/$/, '');
+    return stripSlash(x.href);
   } catch {
-    return s.replace(/\/$/, '');
+    return stripSlash(s);
   }
 }
+
+const GAP_HOSTS = ['gap.com', 'oldnavy.com', 'bananarepublic.com', 'athleta.com'];
 
 function gapPid(u) {
   try {
     const x = new URL(String(u || '').trim());
-    if (!/gap\\.com|oldnavy\\.com|bananarepublic\\.com|athleta\\.com/i.test(x.hostname)) return '';
+    const host = stripWww(x.hostname);
+    const ok = GAP_HOSTS.some((d) => host === d || host.endsWith('.' + d));
+    if (!ok) return '';
     return new URLSearchParams(x.search).get('pid') || '';
   } catch {
     return '';
   }
 }
 
-/** Same rules as portal findSheetRowByUrl / productUrlsMatch. */
+/** Same rules as portal findSheetRowByUrl / productUrlsMatch. No regex — n8n breaks on `$` inside /.../. */
 function urlsMatch(a, b) {
   const na = normUrl(a);
   const nb = normUrl(b);
@@ -96,7 +110,7 @@ function urlsMatch(a, b) {
     ub.hash = '';
     ua.search = '';
     ub.search = '';
-    return ua.href.replace(/\\/$/, '') === ub.href.replace(/\\/$/, '');
+    return stripSlash(ua.href) === stripSlash(ub.href);
   } catch {
     return false;
   }

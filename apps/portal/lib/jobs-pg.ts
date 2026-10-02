@@ -45,7 +45,11 @@ function mapJob(row: {
   };
 }
 
-export async function createJob(productUrl: string, qaUserId?: string | null): Promise<ProductJob> {
+export async function createJob(
+  productUrl: string,
+  qaUserId?: string | null,
+  batchItemId?: string | null,
+): Promise<ProductJob> {
   const prisma = getPrisma();
   if (!prisma) throw new Error('DATABASE_URL not set');
   const id = crypto.randomUUID();
@@ -55,6 +59,7 @@ export async function createJob(productUrl: string, qaUserId?: string | null): P
       product_url: productUrl,
       status: 'queued',
       qa_user_id: qaUserId || null,
+      batch_item_id: batchItemId || null,
     },
   });
   return mapJob(row);

@@ -1,12 +1,14 @@
 import { NextResponse } from 'next/server';
+import { dispatchBatchToN8n } from '@/lib/batch-dispatch';
 import { runBatchPreflight } from '@/lib/batch-preflight';
 import type { BatchUploadBody } from '@/lib/batch-request';
 import { createBatchFromReport, listBatches } from '@/lib/batches-pg';
+import { getIntegrationMode } from '@/lib/integration';
 import { postgresConfigured } from '@/lib/prisma';
 import { isQaAuthFailure, requireQaSession } from '@/lib/require-qa-session';
 
 export const runtime = 'nodejs';
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 export async function GET() {
   const auth = await requireQaSession();
@@ -24,8 +26,8 @@ export async function GET() {
 }
 
 /**
- * Re-validates server-side (the report from /validate is never trusted), then saves the batch as
- * `ready`. Running it is the dispatcher's job (B3) — nothing is sent to n8n or the sheet here.
+ * Re-validates server-side (the report from /validate is never trusted), saves the batch, then
+ * sends each Will-run URL to n8n (sheet prep + webhook), one after another.
  */
 export async function POST(req: Request) {
   const auth = await requireQaSession();
@@ -62,7 +64,11 @@ export async function POST(req: Request) {
       rows: report.rows,
       createdByQaUserId: auth,
     });
-    return NextResponse.json({ batch, report }, { status: 201 });
+    const dispatch =
+      getIntegrationMode() === 'n8n' && report.counts.willRun > 0
+        ? await dispatchBatchToN8n(batch.id, auth)
+        : { started: [], failed: [], skippedReason: 'n8n not connected' as const };
+    return NextResponse.json({ batch, report, dispatch }, { status: 201 });
   } catch (e) {
     const message = e instanceof Error ? e.message : 'Failed to save batch';
     return NextResponse.json({ error: message }, { status: 500 });

@@ -206,9 +206,26 @@ export function BatchTab() {
         if (data.report) setReport(data.report as BatchValidationReport);
         return;
       }
-      setNotice(
-        `Saved "${data.batch.name}" with ${data.batch.totalCount} URL${data.batch.totalCount === 1 ? '' : 's'} as ready. Running batches from the portal arrives in the next release — nothing was sent to n8n yet.`,
-      );
+      const started = Array.isArray(data.dispatch?.started) ? data.dispatch.started.length : 0;
+      const failed = Array.isArray(data.dispatch?.failed) ? data.dispatch.failed.length : 0;
+      const doneBefore = data.report?.counts?.alreadyDone ?? 0;
+      if (started > 0) {
+        setNotice(
+          `Started ${started} URL${started === 1 ? '' : 's'} in n8n (one execution each). Open n8n Executions.${
+            doneBefore
+              ? ` ${doneBefore} already finished — tick Re-run if you want those again.`
+              : ''
+          }${failed ? ` ${failed} could not start.` : ''}`,
+        );
+      } else if (failed > 0) {
+        setError(data.dispatch.failed.map((f: { error?: string }) => f.error).filter(Boolean).join(' · ') || 'Could not start n8n');
+      } else {
+        setNotice(
+          `Saved "${data.batch.name}". Nothing was sent to n8n${
+            doneBefore ? ` — ${doneBefore} URL${doneBefore === 1 ? '' : 's'} already finished (tick Re-run)` : ''
+          }.`,
+        );
+      }
       resetReport();
       setCsvText('');
       setCsvName(null);
@@ -333,7 +350,7 @@ export function BatchTab() {
             title={!report?.ok ? 'Run Check URLs first — saving needs a clean report' : undefined}
           >
             <Save size={14} aria-hidden />
-            {saving ? 'Saving…' : `Save batch${report?.ok ? ` (${report.counts.willRun} URLs)` : ''}`}
+            {saving ? 'Starting…' : `Run batch${report?.ok ? ` (${report.counts.willRun} URLs)` : ''}`}
           </button>
         </div>
       </section>
