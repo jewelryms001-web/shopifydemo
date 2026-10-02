@@ -1,7 +1,7 @@
 'use client';
 
-import { Download, FileUp, ListChecks, RefreshCw, Save, Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, ChevronRight, Download, FileUp, ListChecks, RefreshCw, Save, Trash2 } from 'lucide-react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { BatchValidatedRow, BatchValidationReport } from '@/lib/batch-validate';
 import { BATCH_MAX_URLS } from '@/lib/batch-validate';
 import type { BatchSummary } from '@/lib/batches-pg';
@@ -9,14 +9,41 @@ import { peekAudienceLabel } from '@/lib/product-peek-types';
 import styles from './portal.module.css';
 
 type Mode = 'csv' | 'paste';
-type AudiencePick = '' | 'men' | 'women' | 'kids';
+type AudiencePick = '' | 'men' | 'women' | 'kids' | 'unisex';
 
 const AUDIENCE_PICKS: { value: AudiencePick; label: string }[] = [
   { value: '', label: 'Infer' },
   { value: 'men', label: 'Men' },
   { value: 'women', label: 'Women' },
   { value: 'kids', label: 'Kids' },
+  { value: 'unisex', label: 'Unisex' },
 ];
+
+type BatchLive = {
+  title: string;
+  scrapeStatus: string;
+  qaStatus: string;
+  aiScore: string;
+  shopifyProductUrl: string;
+  imageUrl: string;
+};
+
+type OpenBatchItem = {
+  id: string;
+  position: number;
+  productUrl: string;
+  status: string;
+  audienceOverride: string | null;
+  titleHint: string | null;
+  errorMessage: string | null;
+  peek: { title?: string } | null;
+  live: BatchLive | null;
+};
+
+type OpenBatch = {
+  batch: BatchSummary;
+  items: OpenBatchItem[];
+};
 
 /** One-line explanation under the Audience select. */
 function audienceCell(row: BatchValidatedRow) {
@@ -86,7 +113,10 @@ export function BatchTab() {
   const [batches, setBatches] = useState<BatchSummary[]>([]);
   const [batchesLoading, setBatchesLoading] = useState(true);
   const [dbConfigured, setDbConfigured] = useState(true);
+  const [openBatchId, setOpenBatchId] = useState<string | null>(null);
+  const [openBatch, setOpenBatch] = useState<OpenBatch | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const autoOpened = useRef(false);
 
   const loadBatches = useCallback(async () => {
     setBatchesLoading(true);
@@ -105,6 +135,42 @@ export function BatchTab() {
   useEffect(() => {
     loadBatches();
   }, [loadBatches]);
+
+  useEffect(() => {
+    if (autoOpened.current) return;
+    const running = batches.find((b) => b.status === 'running');
+    if (!running) return;
+    autoOpened.current = true;
+    setOpenBatchId(running.id);
+  }, [batches]);
+
+  useEffect(() => {
+    if (!openBatchId) {
+      setOpenBatch(null);
+      return;
+    }
+    let cancelled = false;
+    let timer = 0;
+    async function tick() {
+      try {
+        const res = await fetch(`/api/batches/${openBatchId}`);
+        const data = await res.json();
+        if (cancelled || !res.ok) return;
+        setOpenBatch(data as OpenBatch);
+        setBatches((prev) => prev.map((b) => (b.id === data.batch?.id ? data.batch : b)));
+        const items = (data.items || []) as OpenBatchItem[];
+        const still = items.some((i) => i.status === 'pending' || i.status === 'queued' || i.status === 'running');
+        if (still) timer = window.setTimeout(tick, 4000);
+      } catch {
+        /* next manual refresh */
+      }
+    }
+    void tick();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [openBatchId]);
 
   const inputBody = useMemo(() => {
     const base: Record<string, unknown> = { rerunRows: [...rerunRows], audienceOverrides };
@@ -186,7 +252,11 @@ export function BatchTab() {
   function currentPick(row: BatchValidatedRow): AudiencePick {
     const ui = audienceOverrides[String(row.sourceRow)];
     if (ui !== undefined) return ui;
-    return row.audienceOverride ?? '';
+    const resolved = row.audienceResolved;
+    if (resolved === 'men' || resolved === 'women' || resolved === 'kids' || resolved === 'unisex') {
+      return resolved;
+    }
+    return '';
   }
 
   async function saveBatch() {
@@ -526,30 +596,127 @@ export function BatchTab() {
                 </tr>
               </thead>
               <tbody>
-                {batches.map((b) => (
-                  <tr key={b.id}>
-                    <td className={styles.historyTime}>{new Date(b.createdAt).toLocaleString()}</td>
-                    <td>{b.name}</td>
-                    <td>{b.createdBy || '—'}</td>
-                    <td>{b.totalCount}</td>
-                    <td>
-                      <span className={`${styles.historyPill} ${b.status === 'ready' ? styles.historyPillMuted : styles.historyPillPass}`}>
-                        {b.status}
-                      </span>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className={styles.textToolBtn}
-                        onClick={() => removeBatch(b)}
-                        disabled={b.status === 'running'}
-                      >
-                        <Trash2 size={14} aria-hidden />
-                        Delete
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {batches.map((b) => {
+                  const open = openBatchId === b.id;
+                  const pill =
+                    b.status === 'running'
+                      ? styles.historyPillWarn
+                      : b.status === 'failed'
+                        ? styles.historyPillFail
+                        : b.status === 'complete'
+                          ? styles.historyPillPass
+                          : styles.historyPillMuted;
+                  return (
+                    <Fragment key={b.id}>
+                      <tr>
+                        <td className={styles.historyTime}>{new Date(b.createdAt).toLocaleString()}</td>
+                        <td>
+                          <button
+                            type="button"
+                            className={styles.textToolBtn}
+                            onClick={() => setOpenBatchId(open ? null : b.id)}
+                            aria-expanded={open}
+                          >
+                            {open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
+                            {b.name}
+                          </button>
+                        </td>
+                        <td>{b.createdBy || '—'}</td>
+                        <td>
+                          {b.completeCount}/{b.totalCount}
+                          {b.failedCount > 0 ? ` · ${b.failedCount} failed` : ''}
+                        </td>
+                        <td>
+                          <span className={`${styles.historyPill} ${pill}`}>{b.status}</span>
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className={styles.textToolBtn}
+                            onClick={() => removeBatch(b)}
+                            disabled={b.status === 'running'}
+                          >
+                            <Trash2 size={14} aria-hidden />
+                            Delete
+                          </button>
+                        </td>
+                      </tr>
+                      {open && (
+                        <tr className={styles.historyDetailRow}>
+                          <td colSpan={6}>
+                            {!openBatch && <p className={styles.statusHintMuted}>Loading live sheet…</p>}
+                            {openBatch && openBatch.batch.id === b.id && (
+                              <>
+                                <p className={styles.batchPeekMeta}>
+                                  Live sheet for each URL — refreshes every 4s while something is still running.
+                                  Finished rows are saved to History.
+                                </p>
+                                <table className={styles.historyTable}>
+                                  <thead>
+                                    <tr>
+                                      <th>#</th>
+                                      <th>URL</th>
+                                      <th>Audience</th>
+                                      <th>Status</th>
+                                      <th>Sheet now</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {openBatch.items.map((item) => (
+                                      <tr key={item.id}>
+                                        <td className={styles.historyTime}>{item.position}</td>
+                                        <td>
+                                          <a className={styles.historyMono} href={item.productUrl} target="_blank" rel="noreferrer">
+                                            {shortUrl(item.productUrl)}
+                                          </a>
+                                          {(item.live?.title || item.peek?.title || item.titleHint) && (
+                                            <span className={styles.batchPeekTitle}>
+                                              {item.live?.title || item.peek?.title || item.titleHint}
+                                            </span>
+                                          )}
+                                        </td>
+                                        <td>{item.audienceOverride || '—'}</td>
+                                        <td>
+                                          <span
+                                            className={`${styles.historyPill} ${
+                                              item.status === 'complete'
+                                                ? styles.historyPillPass
+                                                : item.status === 'failed'
+                                                  ? styles.historyPillFail
+                                                  : item.status === 'running'
+                                                    ? styles.historyPillWarn
+                                                    : styles.historyPillMuted
+                                            }`}
+                                          >
+                                            {item.status}
+                                          </span>
+                                        </td>
+                                        <td className={styles.statusHintMuted}>
+                                          {item.live?.scrapeStatus ? `Scrape ${item.live.scrapeStatus}` : 'Waiting for n8n to write the sheet'}
+                                          {item.live?.qaStatus ? ` · QA ${item.live.qaStatus}` : ''}
+                                          {item.live?.aiScore ? ` · ${item.live.aiScore}` : ''}
+                                          {item.live?.shopifyProductUrl?.startsWith('http') && (
+                                            <>
+                                              {' · '}
+                                              <a href={item.live.shopifyProductUrl} target="_blank" rel="noreferrer">
+                                                Shopify
+                                              </a>
+                                            </>
+                                          )}
+                                          {item.errorMessage ? ` · ${item.errorMessage}` : ''}
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </>
+                            )}
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>

@@ -45,7 +45,10 @@ export async function runBatchPreflight(
         targets.map((r) => ({
           key: String(r.sourceRow),
           url: r.normalizedUrl || r.url,
-          opts: { audienceOverride: r.audienceOverride, titleHint: r.titleHint },
+          opts: {
+            audienceOverride: r.audienceOverride === 'unisex' ? null : r.audienceOverride,
+            titleHint: r.titleHint,
+          },
         })),
         { concurrency: opts.concurrency ?? 6, deadlineMs: opts.deadlineMs ?? 40_000 },
       );

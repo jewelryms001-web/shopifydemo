@@ -1,8 +1,8 @@
 import {
   detectGenderFromUrl,
   detectUnisexFromUrl,
-  parseAudienceGender,
-  type AudienceGender,
+  parseRunAudience,
+  type RunAudience,
 } from './audience-gender';
 import type { ProductPeek } from './product-peek-types';
 
@@ -42,7 +42,7 @@ export type BatchValidatedRow = {
   /** Present when status is `duplicate` — source row of the first occurrence. */
   duplicateOfRow?: number;
   reason?: string;
-  audienceOverride: AudienceGender | null;
+  audienceOverride: RunAudience | null;
   audienceRaw?: string;
   titleHint?: string;
   /** Run this row when the batch starts (false for skipped/invalid; `already_done` defaults to false). */
@@ -52,7 +52,7 @@ export type BatchValidatedRow = {
   /** Portal peek (set by the validate/save routes after the pure pass). */
   peek?: ProductPeek;
   /** Audience the run will use: override → URL → confident page guess → null. */
-  audienceResolved?: AudienceGender | null;
+  audienceResolved?: RunAudience | null;
   audienceSource?: 'manual' | 'url' | 'text' | 'none';
 };
 
@@ -274,7 +274,7 @@ export function validateBatchRows(
 
   for (const r of input) {
     const { normalized, error } = normalizeBatchUrl(r.url);
-    const audienceOverride = r.audience ? parseAudienceGender(r.audience) : null;
+    const audienceOverride = r.audience ? parseRunAudience(r.audience) : null;
     const base = {
       sourceRow: r.sourceRow,
       url: r.url.trim(),
@@ -284,7 +284,7 @@ export function validateBatchRows(
       titleHint: r.titleHint,
     };
     if (r.audience && !audienceOverride) {
-      warnings.push(`Row ${r.sourceRow}: audience "${r.audience}" not recognised (use men / women / kids) — will infer instead.`);
+      warnings.push(`Row ${r.sourceRow}: audience "${r.audience}" not recognised (use men / women / kids / unisex) — will infer instead.`);
     }
 
     if (error) {
@@ -379,7 +379,7 @@ export function applyPeeksToReport(
     const rowUrl = r.normalizedUrl || r.url;
     const fromUrl = detectGenderFromUrl(rowUrl);
     // URL path (e.g. /kids-infant/, /women-dresses/) wins over a low-confidence page guess (60% < 70).
-    const resolved: AudienceGender | null =
+    const resolved: RunAudience | null =
       r.audienceOverride ?? fromUrl ?? (a.confident ? a.gender : null);
     const source: BatchValidatedRow['audienceSource'] = r.audienceOverride
       ? 'manual'
@@ -393,7 +393,7 @@ export function applyPeeksToReport(
     if (!resolved && (r.status === 'ok' || r.status === 'needs_audience')) {
       needsAudience += 1;
       const hint = detectUnisexFromUrl(rowUrl)
-        ? 'unisex URL — pick Men or Women (store tags often list both)'
+        ? 'unisex URL — pick Men, Women, or Unisex (store tags often list both)'
         : a.gender
           ? `best guess ${a.gender} ${a.confidence}%`
           : peek.ok
@@ -403,7 +403,7 @@ export function applyPeeksToReport(
         ...next,
         status: 'needs_audience',
         willRun: false,
-        reason: `Audience unclear (${hint}) — pick Men / Women / Kids in the Audience column`,
+        reason: `Audience unclear (${hint}) — pick Men / Women / Kids / Unisex in the Audience column`,
       };
     }
     if (!resolved && r.status === 'already_done' && r.willRun) {
@@ -411,7 +411,7 @@ export function applyPeeksToReport(
       return {
         ...next,
         willRun: false,
-        reason: 'Re-run requested but audience unclear — pick Men / Women / Kids first',
+        reason: 'Re-run requested but audience unclear — pick Men / Women / Kids / Unisex first',
       };
     }
     if (r.status === 'needs_audience' && resolved) {
@@ -425,7 +425,7 @@ export function applyPeeksToReport(
   const blockingErrors = report.blockingErrors.filter((e) => !e.startsWith('Nothing to run'));
   if (needsAudience + unclear > 0) {
     const n = needsAudience + unclear;
-    warnings.push(`${n} URL${n === 1 ? '' : 's'} need an audience — skipped until you pick Men / Women / Kids.`);
+    warnings.push(`${n} URL${n === 1 ? '' : 's'} need an audience — skipped until you pick Men / Women / Kids / Unisex.`);
   }
   if (guessed > 0) {
     warnings.push(`Audience guessed from the page title for ${guessed} URL${guessed === 1 ? '' : 's'} — check the Audience column, override if wrong.`);
@@ -440,7 +440,7 @@ export function applyPeeksToReport(
       needsAudience + unclear === actionable;
     blockingErrors.push(
       onlyNeedsAudiencePick
-        ? `Nothing to run yet — ${needsAudience} row${needsAudience === 1 ? '' : 's'} need an audience pick. Choose Men / Women / Kids in the Audience column, then click Check URLs again.`
+        ? `Nothing to run yet — ${needsAudience} row${needsAudience === 1 ? '' : 's'} need an audience pick. Choose Men / Women / Kids / Unisex in the Audience column, then click Check URLs again.`
         : 'Nothing to run — every row is invalid, duplicate, already running, already done, or needs an audience.',
     );
   }

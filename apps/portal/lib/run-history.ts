@@ -20,6 +20,9 @@ export type RunHistoryRow = {
   scrapeStatus: string;
   qaTesterName: string | null;
   qaUserId: string | null;
+  /** Set when this run was started from the Batch tab. */
+  batchId: string | null;
+  batchName: string | null;
   payload: ProductRecord;
 };
 
@@ -48,6 +51,8 @@ export function summarizeRunHistoryRow(
   errorMessage: string | null,
   qaUserId: string | null = null,
   qaTesterName: string | null = null,
+  batchId: string | null = null,
+  batchName: string | null = null,
 ): RunHistoryRow | null {
   const p = productFromPayload(payload);
   if (!p) return null;
@@ -69,6 +74,8 @@ export function summarizeRunHistoryRow(
     scrapeStatus: p.scrapeStatus || '',
     qaUserId,
     qaTesterName,
+    batchId,
+    batchName,
     payload: p,
   };
 }

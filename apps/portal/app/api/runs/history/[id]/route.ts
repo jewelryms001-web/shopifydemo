@@ -29,6 +29,8 @@ export async function GET(_req: Request, { params }: Params) {
     row.error_message,
     row.qa_user_id,
     row.qa_tester_name,
+    row.batch_id,
+    row.batch_name,
   );
   if (!run) {
     return NextResponse.json({ error: 'Invalid snapshot payload' }, { status: 500 });

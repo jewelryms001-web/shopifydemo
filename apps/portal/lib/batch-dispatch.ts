@@ -1,4 +1,4 @@
-import { parseAudienceGender } from './audience-gender';
+import { parseRunAudience } from './audience-gender';
 import { findSheetRowByUrl, prepareSheetRowForProductUrl } from './google-sheets';
 import { createJob, updateJobSheetBaseline, updateJobStatus } from './jobs-pg';
 import { triggerN8nProductUrl } from './n8n-webhook';
@@ -33,15 +33,16 @@ export async function dispatchBatchToN8n(
   for (const item of items) {
     let jobId: string | null = null;
     try {
-      const audience = parseAudienceGender(item.audience_override);
+      const audience = parseRunAudience(item.audience_override);
       if (!audience) {
-        throw new Error('Audience missing — pick Men / Women / Kids, click Check URLs, then Save batch again');
+        throw new Error('Audience missing — pick Men / Women / Kids / Unisex, click Check URLs, then Run batch again');
       }
       const peek = (item.peek_json as ProductPeek | null) ?? null;
       const job = await createJob(item.product_url, qaUserId, item.id);
       jobId = job.id;
       await prepareSheetRowForProductUrl(item.product_url, {
-        audienceGender: audience,
+        audienceGender: audience === 'unisex' ? undefined : audience,
+        audienceLabel: audience === 'unisex' ? 'Unisex' : undefined,
         competitorTitle: item.title_hint?.trim() || peek?.title || undefined,
         competitorDescription: peek?.description || undefined,
       });

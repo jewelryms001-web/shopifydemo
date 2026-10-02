@@ -43,6 +43,8 @@ export async function GET(req: Request) {
           r.error_message,
           r.qa_user_id,
           r.qa_tester_name,
+          r.batch_id,
+          r.batch_name,
         ),
       )
       .filter((r): r is NonNullable<typeof r> => Boolean(r))

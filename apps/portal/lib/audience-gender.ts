@@ -72,6 +72,15 @@ export function parseAudienceGender(value: unknown): AudienceGender | null {
   return null;
 }
 
+/** Men / Women / Kids, or an explicit Unisex pick (batch dropdown). Not inferred from the page. */
+export type RunAudience = AudienceGender | 'unisex';
+
+export function parseRunAudience(value: unknown): RunAudience | null {
+  const v = String(value || '').trim().toLowerCase();
+  if (v === 'unisex') return 'unisex';
+  return parseAudienceGender(v);
+}
+
 /* ───────────── Text-based inference (page title / product type / tags / description) ───────────── */
 
 export type AudienceInferenceSource = 'url' | 'text' | 'manual' | 'none';

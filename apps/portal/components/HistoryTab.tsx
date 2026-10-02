@@ -339,7 +339,12 @@ export function HistoryTab() {
                               {new Date(run.createdAt).toLocaleString()}
                             </td>
                             <td>{run.qaTesterName || '—'}</td>
-                            <td>{run.title.slice(0, 48)}</td>
+                            <td>
+                              {run.title.slice(0, 48)}
+                              {run.batchName && (
+                                <span className={styles.batchPeekMeta}>Batch · {run.batchName}</span>
+                              )}
+                            </td>
                             <td>
                               <span
                                 className={`${styles.historyPill} ${statusPill(run.jobStatus, run.qaStatus)}`}
@@ -381,6 +386,7 @@ export function HistoryTab() {
                         {new Date(detailMeta.createdAt).toLocaleString()} · Job {detailMeta.jobId} ·{' '}
                         {detailMeta.jobStatus}
                         {detailMeta.qaTesterName ? ` · ${detailMeta.qaTesterName}` : ''}
+                        {detailMeta.batchName ? ` · Batch ${detailMeta.batchName}` : ''}
                       </p>
                     </div>
                     <a

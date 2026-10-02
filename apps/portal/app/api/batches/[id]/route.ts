@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { syncBatchProgress } from '@/lib/batch-sync';
 import { deleteBatch, getBatchWithItems } from '@/lib/batches-pg';
 import { postgresConfigured } from '@/lib/prisma';
 import { isQaAuthFailure, requireQaSession } from '@/lib/require-qa-session';
@@ -15,7 +16,7 @@ export async function GET(_req: Request, { params }: Params) {
   }
   const { id } = await params;
   try {
-    const data = await getBatchWithItems(id);
+    const data = (await syncBatchProgress(id)) ?? (await getBatchWithItems(id));
     if (!data) return NextResponse.json({ error: 'Batch not found' }, { status: 404 });
     return NextResponse.json(data);
   } catch (e) {
