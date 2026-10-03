@@ -5,10 +5,12 @@ import {
   MODEL_FACE_AUDIENCES,
   parseModelFaceAudience,
 } from '@/lib/model-face-audience';
+import { httpErrorFromUnknown } from '@/lib/api-error';
 import { createModelFace, listModelFaces, modelFacesDbConfigured } from '@/lib/model-faces-pg';
 import { getSessionUserId } from '@/lib/qa-auth';
 
 export const runtime = 'nodejs';
+export const maxDuration = 60;
 
 export async function GET() {
   if (!modelFacesDbConfigured()) {
@@ -17,20 +19,26 @@ export async function GET() {
       { status: 503 },
     );
   }
-  const faces = await listModelFaces();
-  const byAudience = Object.fromEntries(
-    MODEL_FACE_AUDIENCES.map((a) => [a, faces.filter((f) => f.audience === a)]),
-  );
-  return NextResponse.json({
-    configured: true,
-    imgbbConfigured: imgbbConfigured(),
-    audiences: MODEL_FACE_AUDIENCES.map((a) => ({
-      id: a,
-      label: MODEL_FACE_AUDIENCE_LABELS[a],
-      faces: byAudience[a],
-    })),
-    faces,
-  });
+  try {
+    const faces = await listModelFaces();
+    const byAudience = Object.fromEntries(
+      MODEL_FACE_AUDIENCES.map((a) => [a, faces.filter((f) => f.audience === a)]),
+    );
+    return NextResponse.json({
+      configured: true,
+      imgbbConfigured: imgbbConfigured(),
+      audiences: MODEL_FACE_AUDIENCES.map((a) => ({
+        id: a,
+        label: MODEL_FACE_AUDIENCE_LABELS[a],
+        faces: byAudience[a],
+      })),
+      faces,
+    });
+  } catch (e) {
+    console.error('GET /api/model-faces', e);
+    const err = httpErrorFromUnknown(e);
+    return NextResponse.json({ error: err.error, code: err.code }, { status: err.status });
+  }
 }
 
 export async function POST(req: Request) {
@@ -59,7 +67,7 @@ export async function POST(req: Request) {
   const name = String(form.get('name') || '').trim();
   const rightsConfirmed = String(form.get('rightsConfirmed') || '').toLowerCase() === 'true';
   const isDefault = String(form.get('isDefault') || '').toLowerCase() === 'true';
-  const file = form.get('file');
+  const fileEntry = form.get('file');
 
   if (!audience) {
     return NextResponse.json(
@@ -80,18 +88,25 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'file is required (jpeg/png/webp)' }, { status: 400 });
   }
 
-  const buf = Buffer.from(await file.arrayBuffer());
-  const uploaded = await uploadToImgbb(buf, { name: `${audience}-${name}` });
+  try {
+    const buf = Buffer.from(await file.arrayBuffer());
+    const safeName = `${audience}-${name}`.replace(/[^\w.-]+/g, '_').slice(0, 80);
+    const uploaded = await uploadToImgbb(buf, { name: safeName });
 
-  const face = await createModelFace({
-    audience,
-    name,
-    imgbbUrl: uploaded.url,
-    imgbbDisplayUrl: uploaded.displayUrl,
-    imgbbDeleteUrl: uploaded.deleteUrl,
-    rightsConfirmed: true,
-    isDefault,
-  });
+    const face = await createModelFace({
+      audience,
+      name,
+      imgbbUrl: uploaded.url,
+      imgbbDisplayUrl: uploaded.displayUrl,
+      imgbbDeleteUrl: uploaded.deleteUrl,
+      rightsConfirmed: true,
+      isDefault,
+    });
 
-  return NextResponse.json({ face }, { status: 201 });
+    return NextResponse.json({ face }, { status: 201 });
+  } catch (e) {
+    console.error('POST /api/model-faces', e);
+    const err = httpErrorFromUnknown(e);
+    return NextResponse.json({ error: err.error, code: err.code }, { status: err.status });
+  }
 }

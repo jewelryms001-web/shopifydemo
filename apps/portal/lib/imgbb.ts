@@ -1,7 +1,18 @@
 /** Portal-side ImgBB uploads (model face library). Product-run Photoroom still uses n8n ImgBB today. */
 
+export function imgbbApiKey(): string {
+  let key = process.env.IMGBB_API_KEY?.trim() || '';
+  if (
+    (key.startsWith('"') && key.endsWith('"')) ||
+    (key.startsWith("'") && key.endsWith("'"))
+  ) {
+    key = key.slice(1, -1).trim();
+  }
+  return key;
+}
+
 export function imgbbConfigured(): boolean {
-  return Boolean(process.env.IMGBB_API_KEY?.trim());
+  return Boolean(imgbbApiKey());
 }
 
 export type ImgbbUploadResult = {
@@ -26,7 +37,7 @@ export async function uploadToImgbb(
   imageBytes: Buffer,
   opts?: { name?: string },
 ): Promise<ImgbbUploadResult> {
-  const key = process.env.IMGBB_API_KEY?.trim();
+  const key = imgbbApiKey();
   if (!key) {
     throw new Error('IMGBB_API_KEY is not set on the portal (Render env)');
   }

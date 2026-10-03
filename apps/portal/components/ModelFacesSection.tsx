@@ -44,12 +44,23 @@ export function ModelFacesSection() {
     setError('');
     const fd = new FormData(form);
     fd.set('audience', audience);
-    fd.set('rightsConfirmed', 'true');
+    fd.set(
+      'rightsConfirmed',
+      form.querySelector<HTMLInputElement>('input[name="rightsConfirm"]')?.checked
+        ? 'true'
+        : 'false',
+    );
     const res = await fetch('/api/model-faces', { method: 'POST', body: fd });
-    const data = await res.json();
+    let data: { error?: string; code?: string } = {};
+    try {
+      data = await res.json();
+    } catch {
+      data = { error: `Upload failed (HTTP ${res.status})` };
+    }
     setUploading(null);
     if (!res.ok) {
-      setError(data.error || 'Upload failed');
+      const hint = data.code ? ` [${data.code}]` : '';
+      setError((data.error || 'Upload failed') + hint);
       return;
     }
     form.reset();
@@ -153,6 +164,10 @@ export function ModelFacesSection() {
               required
               disabled={!imgbbOk || uploading === block.id}
             />
+            <label className={styles.lookupHint}>
+              <input type="checkbox" name="rightsConfirm" required defaultChecked /> I have
+              rights to use this face in generated product images
+            </label>
             <label className={styles.lookupHint}>
               <input type="checkbox" name="isDefault" value="true" /> Default for{' '}
               {MODEL_FACE_AUDIENCE_LABELS[block.id]}
