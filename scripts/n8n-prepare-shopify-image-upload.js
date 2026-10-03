@@ -1,17 +1,16 @@
 // Injected into n8n "Prepare Shopify image upload" code node.
 // n8n UI: Mode MUST be "Run once for each item" (one attachment per front/back/material).
 
-const row = $input.first()?.json || {};
+const row = typeof $json === 'object' && $json !== null ? $json : {};
 const productId = row.product_id || $('Create a product').first().json.id;
-const imageSrc =
-  row.image_src || row.image_url || row.image_src || '';
+const imageSrc = String(row.image_src || row.image_url || '').trim();
 
-const sourceItems = $input.all();
-if (!sourceItems[0]?.binary?.data) {
+const item = $input.item;
+if (!item?.binary?.data) {
   throw new Error(`No image binary from Download. URL: ${imageSrc}`);
 }
 
-const buffer = await this.helpers.getBinaryDataBuffer(0, 'data', sourceItems);
+const buffer = await this.helpers.getBinaryDataBuffer(0, 'data', [item]);
 
 function detectImageExt(buf) {
   if (!buf?.length) return null;
@@ -28,7 +27,7 @@ if (!ext) {
 }
 
 const role = String(row.image_role || 'front').replace(/[^\w-]+/g, '-');
-const binaryMeta = sourceItems[0].binary.data;
+const binaryMeta = item.binary.data;
 const filename =
   binaryMeta.fileName ||
   (binaryMeta.fileExtension ? `product-${role}.${binaryMeta.fileExtension}` : `product-${role}.${ext}`);

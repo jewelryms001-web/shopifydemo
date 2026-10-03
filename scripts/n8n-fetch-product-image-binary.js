@@ -1,7 +1,8 @@
 // Injected into n8n "Download ImgBB for Shopify" code node (replaces HTTP GET).
 // n8n UI: Mode MUST be "Run once for each item" (after List product images outputs 3 items).
 
-const row = $input.first()?.json || {};
+// Per-item mode: use $json (not $input.first() — that is "run once for all items" only).
+const row = typeof $json === 'object' && $json !== null ? $json : {};
 const resolve = $('Resolve product image').first().json || {};
 const imageSrc = String(
   row.image_url
