@@ -181,9 +181,14 @@ export async function testAiProvider(
       if (includeImage) {
         tests.push(
           await runStep('image_img2img', async () => {
+            const refRes = await fetch('https://placehold.co/512x512/png', {
+              signal: AbortSignal.timeout(20_000),
+            });
+            if (!refRes.ok) throw new Error(`reference fetch HTTP ${refRes.status}`);
+            const refBuf = Buffer.from(await refRes.arrayBuffer());
             const buf = await cloudflareGenerateImage({
               prompt: 'Studio product photo test, neutral grey background',
-              referenceImage: TINY_PNG,
+              referenceImage: refBuf,
             });
             return `img2img bytes=${buf.length}`;
           }),
