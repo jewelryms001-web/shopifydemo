@@ -1,5 +1,6 @@
 import { imgbbConfigured } from '../imgbb';
-import { aiViewsProviderStatus } from '../ai-views-provider';
+import { aiViewsProvider, aiViewsProviderStatus } from '../ai-views-provider';
+import { leonardoConfigured, leonardoGenerateImage } from './leonardo-ai';
 import {
   geminiApiKey,
   geminiConfigured,
@@ -59,20 +60,31 @@ export async function runAiViewsHealthCheck(opts?: {
     GEMINI_IMAGE_MODEL: process.env.GEMINI_IMAGE_MODEL?.trim() || 'imagen-3.0-generate-002',
     GEMINI_NATIVE_IMAGE_MODEL: geminiConfiguredNativeImageModel(),
     geminiApiKey: keyHint(),
+    leonardoApiKey: leonardoConfigured() ? 'set' : 'missing',
+    leonardoImageModel: process.env.LEONARDO_IMAGE_MODEL?.trim() || 'krea-2-turbo',
     imgbbConfigured: String(imgbbConfigured()),
   };
 
   const steps: HealthStep[] = [];
+  const provider = aiViewsProvider();
 
   if (!geminiConfigured()) {
-    steps.push({
-      name: 'gemini_api_key',
-      ok: false,
-      error: 'GEMINI_API_KEY not set on Render',
-    });
-    return { ok: false, ai: aiViewsProviderStatus(), env, steps };
-  }
-
+    if (provider === 'leonardo' && leonardoConfigured()) {
+      steps.push({
+        name: 'vision',
+        ok: true,
+        detail:
+          'Leonardo for images — add GEMINI_API_KEY for face/product vision (recommended)',
+      });
+    } else {
+      steps.push({
+        name: 'gemini_api_key',
+        ok: false,
+        error: 'GEMINI_API_KEY not set on Render',
+      });
+      return { ok: false, ai: aiViewsProviderStatus(), env, steps };
+    }
+  } else {
   steps.push(
     await step('gemini_text_ping', async () => {
       const key = geminiApiKey();
@@ -106,6 +118,7 @@ export async function runAiViewsHealthCheck(opts?: {
       return `garment_summary=${String(out.garment_summary || '').slice(0, 40)}`;
     }),
   );
+  }
 
   steps.push({
     name: 'imgbb_for_uploads',
@@ -114,14 +127,25 @@ export async function runAiViewsHealthCheck(opts?: {
   });
 
   if (testImage) {
-    steps.push(
-      await step('gemini_image_one', async () => {
-        const buf = await geminiGenerateImage(
-          'Plain grey square product photo test, no text, no logos, 512px studio.',
-        );
-        return `bytes=${buf.length}`;
-      }),
-    );
+    if (provider === 'leonardo' && leonardoConfigured()) {
+      steps.push(
+        await step('leonardo_image_one', async () => {
+          const buf = await leonardoGenerateImage(
+            'Plain grey studio product photo test, no text, no logos.',
+          );
+          return `bytes=${buf.length}`;
+        }),
+      );
+    } else if (provider === 'gemini' || provider === 'openai') {
+      steps.push(
+        await step('gemini_image_one', async () => {
+          const buf = await geminiGenerateImage(
+            'Plain grey square product photo test, no text, no logos, 512px studio.',
+          );
+          return `bytes=${buf.length}`;
+        }),
+      );
+    }
   }
 
   const ok = steps.every((s) => s.ok);

@@ -124,7 +124,7 @@ So the workflow **does not** call the vision node without an image; it **blocks 
 | Product **flat / mannequin** | Sheet **Product reference URL** (else scrape **Product image URL**) |
 | Scenes | Sheet **Image scene preset** or env `PORTAL_AI_SCENES` — `studio_catalog`, `outdoor_lifestyle`, `casual_streetwear`, `premium_fashion` |
 | Outputs | Primary **Generated Front/Back/Material URL** (studio first); extra scenes in **Generated scene URLs** JSON |
-| Provider | Gemini **Flash Lite** vision + **gemini-2.5-flash-image** (Nano Banana) image; Leonardo later |
+| Provider | Gemini vision + **Leonardo** (`krea-2-turbo` fast credits) or Gemini Nano Banana image |
 | Upscale | `PORTAL_IMAGE_UPSCALE=replicate` + `REPLICATE_API_TOKEN` before ImgBB |
 
 Consistency prompt: same face, garment design, colours, patterns; no competitor logos.
@@ -132,6 +132,6 @@ Consistency prompt: same face, garment design, colours, patterns; no competitor 
 ## Out of scope
 
 - Using the competitor model’s face.
-- Leonardo API in v1 (use Replicate/Gemini until added).
+- Leonardo image reference / ControlNet upload (text prompts only in v1).
 - Video.
 - Replacing Photoroom for background cleanup of a real photo the client shot themselves. This plan is generated views. Photoroom can stay as a fallback path only if we explicitly turn generation off for a row.

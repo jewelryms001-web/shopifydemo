@@ -4,6 +4,7 @@ import { imgbbConfigured, uploadToImgbb } from './imgbb';
 import { falGenerateImage } from './providers/fal-ai';
 import { geminiGenerateImage } from './providers/gemini-ai';
 import { replicateGenerateImage } from './providers/replicate-ai';
+import { leonardoGenerateImage } from './providers/leonardo-ai';
 import { stabilityGenerateImage } from './providers/stability-ai';
 import { maybeUpscaleImage } from './image-upscale';
 
@@ -35,6 +36,8 @@ async function generateImageBytes(provider: ReturnType<typeof aiViewsProvider>, 
       return falGenerateImage(prompt);
     case 'stability':
       return stabilityGenerateImage(prompt);
+    case 'leonardo':
+      return leonardoGenerateImage(prompt);
     default:
       throw new Error(`Image generation not supported for provider ${provider}`);
   }

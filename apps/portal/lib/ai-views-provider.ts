@@ -3,15 +3,24 @@
 import { falConfigured } from './providers/fal-ai';
 import { geminiConfigured } from './providers/gemini-ai';
 import { replicateConfigured } from './providers/replicate-ai';
+import { leonardoConfigured } from './providers/leonardo-ai';
 import { stabilityConfigured } from './providers/stability-ai';
 import { openAiConfigured } from './openai-images';
 import { imgbbConfigured } from './imgbb';
 
-export type AiViewsProvider = 'openai' | 'mock' | 'gemini' | 'replicate' | 'fal' | 'stability';
+export type AiViewsProvider =
+  | 'openai'
+  | 'mock'
+  | 'gemini'
+  | 'leonardo'
+  | 'replicate'
+  | 'fal'
+  | 'stability';
 
 export const AI_VIEWS_PROVIDERS: AiViewsProvider[] = [
   'openai',
   'gemini',
+  'leonardo',
   'replicate',
   'fal',
   'stability',
@@ -33,6 +42,8 @@ const PROVIDER_ALIASES: Record<string, AiViewsProvider> = {
   'fal-ai': 'fal',
   stability: 'stability',
   'stability-ai': 'stability',
+  leonardo: 'leonardo',
+  'leonardo-ai': 'leonardo',
 };
 
 export function parseAiViewsProvider(raw: string | undefined): AiViewsProvider | null {
@@ -55,6 +66,8 @@ export function providerHasCredentials(provider: AiViewsProvider): boolean {
       return falConfigured();
     case 'stability':
       return stabilityConfigured();
+    case 'leonardo':
+      return leonardoConfigured();
     default:
       return false;
   }
@@ -62,7 +75,7 @@ export function providerHasCredentials(provider: AiViewsProvider): boolean {
 
 /** First provider with credentials (OpenAI → Gemini → Replicate → Fal → Stability). */
 export function detectAiViewsProvider(): AiViewsProvider | null {
-  for (const p of ['openai', 'gemini', 'replicate', 'fal', 'stability'] as AiViewsProvider[]) {
+  for (const p of ['openai', 'gemini', 'leonardo', 'replicate', 'fal', 'stability'] as AiViewsProvider[]) {
     if (providerHasCredentials(p)) return p;
   }
   return null;
