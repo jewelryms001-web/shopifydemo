@@ -24,7 +24,7 @@ export async function POST(req: Request) {
       skipped: true,
       reason: 'AI views not configured',
       hint:
-        'On Render set OPENAI_API_KEY and IMGBB_API_KEY (keep PORTAL_AI_VIEWS_ENABLED unset or true). Until then the workflow uses Photoroom for the front image.',
+        'Set OPENAI_API_KEY + IMGBB_API_KEY for real AI, or PORTAL_AI_VIEWS_PROVIDER=mock on Render for free pipeline tests (no OpenAI). Otherwise n8n uses Photoroom.',
     });
   }
 
@@ -55,7 +55,8 @@ export async function POST(req: Request) {
     const skipPhotoroom = Boolean(
       views.frontUrl &&
         (views.status === IMAGE_VIEWS_STATUS.READY ||
-          views.status === IMAGE_VIEWS_STATUS.PARTIAL),
+          views.status === IMAGE_VIEWS_STATUS.PARTIAL ||
+          views.status === IMAGE_VIEWS_STATUS.MOCK),
     );
 
     return NextResponse.json({

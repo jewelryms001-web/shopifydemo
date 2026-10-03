@@ -15,6 +15,8 @@ export const IMAGE_VIEWS_STATUS = {
   FAILED: 'FAILED',
   /** Current Photoroom path: one front image only (A1 sync from n8n). */
   PHOTOROOM_FRONT: 'PHOTOROOM_FRONT',
+  /** Reference re-upload / URL stand-in — not real OpenAI views (pipeline testing). */
+  MOCK: 'MOCK',
 } as const;
 
 export type ImageViewsStatus = (typeof IMAGE_VIEWS_STATUS)[keyof typeof IMAGE_VIEWS_STATUS];

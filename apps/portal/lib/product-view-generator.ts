@@ -9,11 +9,12 @@ import {
   SHEET_COL_MODEL_FACE_ID,
   sheetCell,
 } from './image-views';
-import { uploadToImgbb, imgbbConfigured } from './imgbb';
+import { generateViewImage, isStoredViewUrl } from './ai-image-gen';
+import { describeGarmentAndFace } from './ai-vision';
+import { aiProductViewsConfigured, aiViewsProvider } from './ai-views-provider';
 import type { ModelFaceAudience } from './model-face-audience';
 import { parseModelFaceAudience } from './model-face-audience';
 import { getModelFaceById, resolveModelFaceForRun } from './model-faces-pg';
-import { openAiGenerateImage, openAiVisionJson, openAiConfigured } from './openai-images';
 
 export type ProductViewKind = 'front' | 'back' | 'material';
 
@@ -28,13 +29,11 @@ export type GeneratedViewUrls = {
 };
 
 export function aiProductViewsEnabled(): boolean {
-  if (process.env.PORTAL_AI_VIEWS_ENABLED === 'false') return false;
-  return openAiConfigured() && imgbbConfigured();
+  return aiProductViewsConfigured();
 }
 
-function isReusableImgbb(url: string) {
-  const u = url.trim();
-  return /^https?:\/\//i.test(u) && (/\bibb\.co\b/i.test(u) || /\bimgbb\.com\b/i.test(u));
+function isReusableView(url: string) {
+  return isStoredViewUrl(url);
 }
 
 function buildPrompts(ctx: {
@@ -51,19 +50,16 @@ function buildPrompts(ctx: {
   };
 }
 
-async function generateOneView(prompt: string, label: string): Promise<string> {
-  const png = await openAiGenerateImage(prompt);
-  const uploaded = await uploadToImgbb(png, { name: `ai-view-${label}` });
-  return uploaded.url;
-}
-
 export async function generateProductViewsForSheetRow(
   row: Record<string, string>,
   opts?: { force?: boolean },
 ): Promise<GeneratedViewUrls> {
   if (!aiProductViewsEnabled()) {
-    throw new Error('AI views disabled — set OPENAI_API_KEY, IMGBB_API_KEY, PORTAL_AI_VIEWS_ENABLED');
+    throw new Error(
+      'AI views disabled — set OPENAI_API_KEY + IMGBB_API_KEY, or PORTAL_AI_VIEWS_PROVIDER=mock for free tests',
+    );
   }
+  const mockMode = aiViewsProvider() === 'mock';
 
   const productUrl = sheetCell(row, 'Product URL');
   const referenceUrl = sheetCell(row, 'Product image URL');
@@ -112,9 +108,9 @@ export async function generateProductViewsForSheetRow(
   out.modelFaceId = face.id;
 
   const reuse = !opts?.force;
-  if (reuse && isReusableImgbb(existingFront)) out.skipped.push('front');
-  if (reuse && isReusableImgbb(existingBack)) out.skipped.push('back');
-  if (reuse && isReusableImgbb(existingMaterial)) out.skipped.push('material');
+  if (reuse && isReusableView(existingFront)) out.skipped.push('front');
+  if (reuse && isReusableView(existingBack)) out.skipped.push('back');
+  if (reuse && isReusableView(existingMaterial)) out.skipped.push('material');
   if (out.skipped.length === 3) {
     out.status = sheetCell(row, SHEET_COL_IMAGE_VIEWS_STATUS) || IMAGE_VIEWS_STATUS.READY;
     return out;
@@ -123,15 +119,17 @@ export async function generateProductViewsForSheetRow(
   const { buffer: refBuf } = await downloadImageBuffer(referenceUrl);
   const { buffer: faceBuf } = await downloadImageBuffer(face.imgbbDisplayUrl);
 
-  const vision = await openAiVisionJson({
-    instruction:
-      'Return JSON: {"garment_summary":"","dominant_color":"","face_description":""}. Describe garment silhouette/material from image 1. Describe model face traits from image 2 for prompt use only.',
-    images: [refBuf, faceBuf],
+  const vision = await describeGarmentAndFace({
+    title: title || productUrl,
+    productUrl,
+    referenceImage: refBuf,
+    faceImage: faceBuf,
+    faceName: face.name,
   });
 
-  const garmentSummary = String(vision.garment_summary || title || 'fashion garment').trim();
-  const color = String(vision.dominant_color || '').trim();
-  const faceNote = `Model face identity: ${String(vision.face_description || face.name).trim()}. Use this face on front view only.`;
+  const garmentSummary = vision.garmentSummary;
+  const color = vision.dominantColor;
+  const faceNote = `Model face identity: ${vision.faceDescription}. Use this face on front view only.`;
 
   const prompts = buildPrompts({
     garmentSummary,
@@ -148,7 +146,12 @@ export async function generateProductViewsForSheetRow(
   await Promise.all(
     tasks.map(async ({ kind, prompt }) => {
       try {
-        const url = await generateOneView(prompt, kind);
+        const url = await generateViewImage({
+          prompt,
+          label: kind,
+          mockSourceBytes: mockMode ? refBuf : undefined,
+          mockFallbackUrl: mockMode ? referenceUrl : undefined,
+        });
         if (kind === 'front') out.frontUrl = url;
         if (kind === 'back') out.backUrl = url;
         if (kind === 'material') out.materialUrl = url;
@@ -158,14 +161,14 @@ export async function generateProductViewsForSheetRow(
     }),
   );
 
-  const haveFront = isReusableImgbb(out.frontUrl);
-  const haveBack = isReusableImgbb(out.backUrl);
-  const haveMat = isReusableImgbb(out.materialUrl);
+  const haveFront = isReusableView(out.frontUrl);
+  const haveBack = isReusableView(out.backUrl);
+  const haveMat = isReusableView(out.materialUrl);
 
   if (haveFront && haveBack && haveMat) {
-    out.status = IMAGE_VIEWS_STATUS.READY;
+    out.status = mockMode ? IMAGE_VIEWS_STATUS.MOCK : IMAGE_VIEWS_STATUS.READY;
   } else if (haveFront || haveBack || haveMat) {
-    out.status = IMAGE_VIEWS_STATUS.PARTIAL;
+    out.status = mockMode ? IMAGE_VIEWS_STATUS.MOCK : IMAGE_VIEWS_STATUS.PARTIAL;
   } else {
     out.status = `${IMAGE_VIEWS_STATUS.FAILED}:${out.errors[0]?.slice(0, 80) || 'GENERATION'}`;
   }
