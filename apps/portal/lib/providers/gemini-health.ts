@@ -62,7 +62,7 @@ export async function runAiViewsHealthCheck(opts?: {
     geminiApiKey: keyHint(),
     leonardoApiKey: leonardoConfigured() ? 'set' : 'missing',
     leonardoImageModel: process.env.LEONARDO_IMAGE_MODEL?.trim() || 'krea-2-turbo',
-    imgbbConfigured: String(imgbbConfigured()),
+    imageStorage: imageHostConfigured() ? imageHostLabel() : 'missing',
   };
 
   const steps: HealthStep[] = [];
@@ -121,9 +121,11 @@ export async function runAiViewsHealthCheck(opts?: {
   }
 
   steps.push({
-    name: 'imgbb_for_uploads',
-    ok: imgbbConfigured(),
-    error: imgbbConfigured() ? undefined : 'IMGBB_API_KEY missing — generated views cannot be stored',
+    name: 'image_storage',
+    ok: imageHostConfigured(),
+    error: imageHostConfigured()
+      ? undefined
+      : 'CLOUDINARY_URL or IMGBB_API_KEY missing — generated views cannot be stored',
   });
 
   if (testImage) {
