@@ -675,7 +675,7 @@ export const SHEET_COLUMNS_TO_CLEAR = [
 ] as const;
 
 /** Kept on portal RETRY so n8n can skip Photoroom + ImgBB re-upload. */
-export { SHEET_IMAGE_VIEW_PRESERVE_ON_RETRY as SHEET_COLUMNS_PRESERVE_ON_RETRY } from '@/lib/image-views';
+export { SHEET_IMAGE_VIEW_PRESERVE_ON_RETRY as SHEET_COLUMNS_PRESERVE_ON_RETRY } from './image-views';
 
 /**
  * Compute sheet starter pack + which lookup rules matched (for admin preview).

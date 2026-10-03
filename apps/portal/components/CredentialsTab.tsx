@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { credentialIcon } from '@/lib/credential-icons';
 import { ModelFacesSection } from './ModelFacesSection';
+import { QaSignInGate } from './QaSignInGate';
 import styles from './portal.module.css';
 
 type Cred = { id: string; label: string; connected: boolean };
@@ -77,7 +78,15 @@ export function CredentialsTab() {
         )}
       </ul>
 
-      <ModelFacesSection />
+      <p className={styles.lookupHelpText} style={{ marginTop: '1.25rem' }}>
+        Scroll down for <strong>Model faces (AI views)</strong> — upload Men / Women / Kids / Unisex
+        reference photos (requires QA sign-in + <code className={styles.lookupCode}>IMGBB_API_KEY</code>{' '}
+        on Render).
+      </p>
+
+      <QaSignInGate featureLabel="Model face library" returnTo="/?tab=credentials">
+        <ModelFacesSection />
+      </QaSignInGate>
     </div>
   );
 }
