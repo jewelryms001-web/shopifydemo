@@ -1,4 +1,4 @@
-import { imgbbConfigured } from '../imgbb';
+import { imageHostConfigured, imageHostLabel } from '../image-host';
 import { aiViewsProvider, aiViewsProviderStatus } from '../ai-views-provider';
 import { leonardoConfigured, leonardoGenerateImage } from './leonardo-ai';
 import {

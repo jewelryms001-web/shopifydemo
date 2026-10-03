@@ -5,7 +5,8 @@ import {
   providerHasCredentials,
   type AiViewsProvider,
 } from './ai-views-provider';
-import { imgbbConfigured } from './imgbb';
+import { imageHostBackend, imageHostConfigured, imageHostLabel } from './image-host';
+import { uploadHostedImage } from './image-host';
 import { openAiConfigured, openAiGenerateImage, openAiVisionJson } from './openai-images';
 import { geminiConfiguredVisionModel, geminiGenerateImage, geminiVisionJson } from './providers/gemini-ai';
 import { replicateGenerateImage, replicateToken } from './providers/replicate-ai';
@@ -98,14 +99,24 @@ export async function testAiProvider(
     };
   }
 
+  const host = imageHostBackend();
   tests.push({
-    id: 'imgbb',
-    ok: imgbbConfigured(),
-    code: imgbbConfigured() ? 'SUCCESS' : 'NOT_CONFIGURED',
-    message: imgbbConfigured()
-      ? 'IMGBB_API_KEY set (needed to store generated URLs)'
-      : 'IMGBB_API_KEY missing on Render',
+    id: 'storage',
+    ok: imageHostConfigured(),
+    code: imageHostConfigured() ? 'SUCCESS' : 'NOT_CONFIGURED',
+    message: imageHostConfigured()
+      ? `${imageHostLabel()} configured (${host === 'cloudinary' ? 'CLOUDINARY_*' : 'IMGBB_API_KEY'})`
+      : 'Set CLOUDINARY_URL on Render (recommended) or IMGBB_API_KEY',
   });
+  if (imageHostConfigured() && includeImage) {
+    tests.push(
+      await runStep('storage_upload', async () => {
+        const buf = TINY_PNG;
+        const url = await uploadHostedImage(buf, 'connect-storage-test');
+        return `upload ok ${url.slice(0, 60)}…`;
+      }),
+    );
+  }
 
   switch (provider) {
     case 'gemini':

@@ -1,6 +1,7 @@
 import { aiViewsProvider } from './ai-views-provider';
 import { openAiGenerateImage } from './openai-images';
-import { imgbbConfigured, uploadToImgbb } from './imgbb';
+import { imageHostConfigured, uploadHostedImage } from './image-host';
+import { imgbbConfigured } from './imgbb';
 import { falGenerateImage } from './providers/fal-ai';
 import { geminiGenerateImage } from './providers/gemini-ai';
 import { replicateGenerateImage } from './providers/replicate-ai';
@@ -14,15 +15,17 @@ export function isStoredViewUrl(url: string): boolean {
   const u = url.trim();
   if (!/^https?:\/\//i.test(u)) return false;
   if (/\bibb\.co\b/i.test(u) || /\bimgbb\.com\b/i.test(u)) return true;
+  if (/\bcloudinary\.com\b/i.test(u) || /\bres\.cloudinary\.com\b/i.test(u)) return true;
   return aiViewsProvider() === 'mock';
 }
 
-async function hostOnImgbb(bytes: Buffer, label: string): Promise<string> {
-  if (!imgbbConfigured()) {
-    throw new Error('IMGBB_API_KEY not set — generated views need a public URL on the sheet');
+async function hostGeneratedImage(bytes: Buffer, label: string): Promise<string> {
+  if (!imageHostConfigured()) {
+    throw new Error(
+      'Image host not configured — set CLOUDINARY_URL (recommended on Render) or IMGBB_API_KEY',
+    );
   }
-  const uploaded = await uploadToImgbb(bytes, { name: label });
-  return uploaded.url;
+  return uploadHostedImage(bytes, label);
 }
 
 async function generateImageBytes(
@@ -64,9 +67,9 @@ export async function generateViewImage(opts: {
 
   if (provider === 'mock') {
     const bytes = opts.mockSourceBytes;
-    if (bytes?.length && imgbbConfigured()) {
+    if (bytes?.length && imageHostConfigured()) {
       try {
-        return await hostOnImgbb(bytes, `mock-${opts.label}`);
+        return await hostGeneratedImage(bytes, `mock-${opts.label}`);
       } catch {
         /* fall through */
       }
@@ -76,11 +79,11 @@ export async function generateViewImage(opts: {
       return fallback;
     }
     throw new Error(
-      'Mock AI views: need Product image URL on the row (ImgBB upload from Render may be blocked — URL fallback still works)',
+      'Mock AI views: need Product image URL on the row, or configure Cloudinary/ImgBB for uploads',
     );
   }
 
   let png = await generateImageBytes(provider, opts.prompt, opts.referenceImageBytes);
   png = await maybeUpscaleImage(png);
-  return hostOnImgbb(png, `ai-view-${provider}-${opts.label}`);
+  return hostGeneratedImage(png, `ai-view-${provider}-${opts.label}`);
 }

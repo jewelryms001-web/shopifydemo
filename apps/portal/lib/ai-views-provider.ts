@@ -7,6 +7,7 @@ import { cloudflareConfigured } from './providers/cloudflare-ai';
 import { leonardoConfigured } from './providers/leonardo-ai';
 import { stabilityConfigured } from './providers/stability-ai';
 import { openAiConfigured } from './openai-images';
+import { imageHostConfigured } from './image-host';
 import { imgbbConfigured } from './imgbb';
 
 export type AiViewsProvider =
@@ -96,10 +97,10 @@ export function aiViewsProvider(): AiViewsProvider {
   return detectAiViewsProvider() ?? 'openai';
 }
 
-/** Generated PNG/JPEG must land on ImgBB (or mock URL fallback) for sheet + Shopify. */
+/** Generated PNG/JPEG must land on Cloudinary or ImgBB (or mock URL fallback) for sheet + Shopify. */
 export function aiViewsStorageConfigured(): boolean {
   if (aiViewsProvider() === 'mock') return true;
-  return imgbbConfigured();
+  return imageHostConfigured();
 }
 
 export function aiProductViewsConfigured(): boolean {

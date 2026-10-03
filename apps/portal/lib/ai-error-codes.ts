@@ -24,7 +24,7 @@ export function classifyAiError(message: string): AiTestResultCode {
   if (/no longer available|not found|does not exist|deprecated|invalid model/i.test(m)) {
     return 'MODEL_UNAVAILABLE';
   }
-  if (/imgbb|forbidden to use this website/i.test(m)) return 'IMGBB_ERROR';
+  if (/imgbb|forbidden to use this website|cloudinary/i.test(m)) return 'IMGBB_ERROR';
   if (/timed out|timeout/i.test(m)) return 'TIMEOUT';
   return 'UNKNOWN';
 }

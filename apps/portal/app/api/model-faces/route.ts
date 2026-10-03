@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { imgbbConfigured, uploadToImgbb } from '@/lib/imgbb';
+import { imageHostConfigured, uploadHostedImage } from '@/lib/image-host';
+import { imgbbConfigured } from '@/lib/imgbb';
 import {
   MODEL_FACE_AUDIENCE_LABELS,
   MODEL_FACE_AUDIENCES,
@@ -28,7 +29,8 @@ export async function GET() {
     );
     return NextResponse.json({
       configured: true,
-      imgbbConfigured: imgbbConfigured(),
+      imgbbConfigured: imageHostConfigured(),
+      imageStorageBackend: imageHostConfigured() ? 'ok' : 'missing',
       aiViews: aiViewsProviderStatus(),
       modelFaceSelection:
         'Per run: sheet column Model face ID if set; else default face for Target audience (Men/Women/Kids/Unisex) from Connect; else FAILED:NO_MODEL_FACE.',
@@ -120,12 +122,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ face }, { status: 201 });
     }
 
-    if (!imgbbConfigured()) {
+    if (!imageHostConfigured()) {
       return NextResponse.json(
         {
           error:
-            'Set IMGBB_API_KEY on the portal for file uploads, or paste an image URL instead (ImgBB often blocks Render — upload at imgbb.com in your browser and paste the link).',
-          code: 'IMGBB_NOT_CONFIGURED',
+            'Set CLOUDINARY_URL on Render for file uploads, or paste a public image URL (ImgBB direct link from your browser).',
+          code: 'STORAGE_NOT_CONFIGURED',
         },
         { status: 503 },
       );
@@ -138,14 +140,14 @@ export async function POST(req: Request) {
 
     const buf = Buffer.from(await fileBlob.arrayBuffer());
     const safeName = `${audience}-${name}`.replace(/[^\w.-]+/g, '_').slice(0, 80);
-    const uploaded = await uploadToImgbb(buf, { name: safeName });
+    const hostedUrl = await uploadHostedImage(buf, `face-${safeName}`);
 
     const face = await createModelFace({
       audience,
       name,
-      imgbbUrl: uploaded.url,
-      imgbbDisplayUrl: uploaded.displayUrl,
-      imgbbDeleteUrl: uploaded.deleteUrl,
+      imgbbUrl: hostedUrl,
+      imgbbDisplayUrl: hostedUrl,
+      imgbbDeleteUrl: null,
       refThreeQuarterUrl,
       refSideUrl,
       refMaterialUrl,

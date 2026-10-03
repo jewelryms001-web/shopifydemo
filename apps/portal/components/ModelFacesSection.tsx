@@ -117,8 +117,9 @@ export function ModelFacesSection() {
       </p>
       {!imgbbOk && (
         <p className={styles.lookupWarn}>
-          File upload needs <code className={styles.lookupCode}>IMGBB_API_KEY</code> on Render. You
-          can still add faces via <strong>paste image URL</strong> without that key.
+          File upload needs <code className={styles.lookupCode}>CLOUDINARY_URL</code> on Render
+          (recommended) or <code className={styles.lookupCode}>IMGBB_API_KEY</code>. You can always
+          add faces via <strong>paste image URL</strong>.
         </p>
       )}
       {error && <p className={styles.lookupWarn}>{error}</p>}
