@@ -84,7 +84,7 @@ export function CredentialsTab() {
         on Render).
       </p>
 
-      <QaSignInGate featureLabel="Model face library" returnTo="/?tab=credentials">
+      <QaSignInGate featureLabel="Model face library" returnTo="/connect">
         <ModelFacesSection />
       </QaSignInGate>
     </div>
