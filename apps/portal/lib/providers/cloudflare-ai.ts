@@ -38,10 +38,17 @@ function isImg2ImgModel(model: string): boolean {
   return /img2img|inpaint/i.test(model);
 }
 
+/** Cloudflare routes model ids as path segments — do not encode `/` in the model slug. */
 function runUrl(model: string): string {
-  const accountId = cloudflareAccountId();
-  const encoded = encodeURIComponent(model);
-  return `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${encoded}`;
+  const accountId = cloudflareAccountId().trim();
+  const modelPath = model.trim();
+  if (!accountId || !modelPath) {
+    throw new Error('CLOUDFLARE_ACCOUNT_ID and model id required');
+  }
+  if (modelPath.includes('..') || modelPath.includes('?')) {
+    throw new Error('Invalid Cloudflare model id');
+  }
+  return `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/${modelPath}`;
 }
 
 export async function cloudflareGenerateImage(opts: {
