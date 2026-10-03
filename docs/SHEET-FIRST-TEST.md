@@ -37,7 +37,9 @@ When you paste a URL in the **Product** tab and run, the portal **before n8n**:
 2. **Clears** scrape/AI/Shopify output columns (QA, Shopify Product URL, Title, etc.).
 3. **Fills lookups** from repo CSVs (bundled in `apps/portal/data/`): **Vendor**, **Product category** (e.g. Men > Shirts > Linen, Men > Pants > Casual), **Variant preset** + options, **Collection**, **Prompt ID** + prompt library text.
 
-You only need headers on the master tab; optional seed row in **[`sheet-first-test-row.csv`](../sheet-first-test-row.csv)**.
+You only need headers on the master tab; optional seed row in **[`sheet-first-test-row.csv`](../sheet-first-test-row.csv)** (regenerate after column changes: `python3 scripts/generate-sheet-first-test-row.py`).
+
+Row 1 must include the AI view columns before legacy **Generated Image URL**: `Generated Front URL`, `Generated Back URL`, `Generated Material URL`, `Image views status`, `Model face ID`.
 
 Example after auto-prep (Mango linen URL):
 
