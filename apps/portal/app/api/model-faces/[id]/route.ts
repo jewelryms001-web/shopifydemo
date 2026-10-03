@@ -31,7 +31,14 @@ export async function PATCH(req: Request, { params }: Params) {
     return NextResponse.json({ error: 'DATABASE_URL not set' }, { status: 503 });
   }
 
-  let body: { name?: string; rightsConfirmed?: boolean; isDefault?: boolean };
+  let body: {
+    name?: string;
+    rightsConfirmed?: boolean;
+    isDefault?: boolean;
+    refThreeQuarterUrl?: string | null;
+    refSideUrl?: string | null;
+    refMaterialUrl?: string | null;
+  };
   try {
     body = await req.json();
   } catch {
@@ -42,6 +49,9 @@ export async function PATCH(req: Request, { params }: Params) {
     name: body.name !== undefined ? String(body.name) : undefined,
     rightsConfirmed: body.rightsConfirmed,
     isDefault: body.isDefault,
+    refThreeQuarterUrl: body.refThreeQuarterUrl,
+    refSideUrl: body.refSideUrl,
+    refMaterialUrl: body.refMaterialUrl,
   });
   if (!face) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   return NextResponse.json({ face });

@@ -16,7 +16,8 @@ export async function describeGarmentAndFace(opts: {
   title: string;
   productUrl: string;
   referenceImage: Buffer;
-  faceImage: Buffer;
+  /** Model face refs: front, ¾, side, material (deduped). */
+  faceImages: Buffer[];
   faceName: string;
 }): Promise<VisionContext> {
   if (aiViewsProvider() === 'mock') {
@@ -38,10 +39,14 @@ export async function describeGarmentAndFace(opts: {
     };
   }
 
+  const visionInstruction =
+    'Image 1 is the clothing product (flat lay or mannequin). Following images are the same model face from front, ¾, side, and optional skin/material reference. ' +
+    VISION_INSTRUCTION;
+
   if (backend === 'gemini') {
     const vision = await geminiVisionJson({
-      instruction: VISION_INSTRUCTION,
-      images: [opts.referenceImage, opts.faceImage],
+      instruction: visionInstruction,
+      images: [opts.referenceImage, ...opts.faceImages],
     });
     return {
       garmentSummary: String(vision.garment_summary || opts.title || 'fashion garment').trim(),
@@ -57,8 +62,8 @@ export async function describeGarmentAndFace(opts: {
   }
 
   const vision = await openAiVisionJson({
-    instruction: VISION_INSTRUCTION,
-    images: [opts.referenceImage, opts.faceImage],
+    instruction: visionInstruction,
+    images: [opts.referenceImage, ...opts.faceImages],
   });
 
   return {

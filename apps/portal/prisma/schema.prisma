@@ -200,6 +200,9 @@ model ModelFace {
   imgbb_url          String
   imgbb_display_url  String
   imgbb_delete_url   String?
+  ref_three_quarter_url String?
+  ref_side_url          String?
+  ref_material_url      String?
   rights_confirmed   Boolean  @default(false)
   is_default         Boolean  @default(false)
   created_at         DateTime @default(now()) @db.Timestamptz(6)

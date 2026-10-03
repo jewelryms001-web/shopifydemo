@@ -5,28 +5,43 @@ import {
   SHEET_COL_GENERATED_BACK,
   SHEET_COL_GENERATED_IMAGE,
   SHEET_COL_GENERATED_MATERIAL,
+  SHEET_COL_GENERATED_SCENE_PACK,
+  SHEET_COL_IMAGE_SCENE_PRESET,
   SHEET_COL_IMAGE_VIEWS_STATUS,
   SHEET_COL_MODEL_FACE_ID,
+  SHEET_COL_PRODUCT_REFERENCE,
   sheetCell,
 } from './image-views';
 import { generateViewImage, isStoredViewUrl } from './ai-image-gen';
 import { describeGarmentAndFace } from './ai-vision';
 import { aiProductViewsConfigured, aiViewsProvider } from './ai-views-provider';
+import { modelFaceReferenceUrls } from './model-face-refs';
 import type { ModelFaceAudience } from './model-face-audience';
 import { parseModelFaceAudience } from './model-face-audience';
 import { getModelFaceById, resolveModelFaceForRun } from './model-faces-pg';
+import {
+  consistencyPromptBlock,
+  defaultScenesForRun,
+  parseViewSceneList,
+  sceneBackgroundPrompt,
+  type ViewSceneId,
+} from './view-scenes';
 
 export type ProductViewKind = 'front' | 'back' | 'material';
+
+export type SceneViewUrls = { front: string; back: string };
 
 export type GeneratedViewUrls = {
   frontUrl: string;
   backUrl: string;
   materialUrl: string;
+  scenePack: Partial<Record<ViewSceneId, SceneViewUrls>>;
   status: string;
   errors: string[];
-  skipped: ProductViewKind[];
+  skipped: string[];
   modelFaceId: string;
   modelFaceName: string;
+  scenesUsed: ViewSceneId[];
 };
 
 export function aiProductViewsEnabled(): boolean {
@@ -37,18 +52,32 @@ function isReusableView(url: string) {
   return isStoredViewUrl(url);
 }
 
-function buildPrompts(ctx: {
+function buildViewPrompts(ctx: {
   garmentSummary: string;
   color: string;
   title: string;
   faceNote: string;
+  scene: ViewSceneId;
+  consistency: string;
 }) {
-  const base = `New studio photograph for a UK fashion e-commerce listing. Garment: ${ctx.garmentSummary}. Colour: ${ctx.color || 'match reference'}. Product title hint: ${ctx.title}. Do NOT copy competitor logos, watermarks, or brand text. Plain light grey studio background. Photorealistic.`;
+  const setting = sceneBackgroundPrompt(ctx.scene);
+  const base = `${ctx.consistency} Garment: ${ctx.garmentSummary}. Colour: ${ctx.color || 'match reference'}. Title hint: ${ctx.title}. ${setting}`;
   return {
-    front: `${base} Front view — full torso, model wearing the garment. ${ctx.faceNote} Neutral pose, arms relaxed. No duplicate of reference pixels — new photo inspired by cut and colour only.`,
-    back: `${base} Back view — same model and garment, turned away from camera, show back neckline, sleeves, and hem. Face not visible.`,
-    material: `${base} Tight macro crop of fabric texture only — no face, no full garment, show weave/knit/denim detail.`,
+    front: `${base} Front view — full torso, model wearing the garment. ${ctx.faceNote} Neutral catalog pose.`,
+    back: `${base} Back view — same model and garment, turned away, show back neckline, sleeves, hem. Face not visible.`,
+    material: `${base} Tight macro crop of fabric texture only — no face, match weave/knit/denim from product reference.`,
   };
+}
+
+function resolveScenesForRow(row: Record<string, string>): ViewSceneId[] {
+  const fromSheet = parseViewSceneList(sheetCell(row, SHEET_COL_IMAGE_SCENE_PRESET));
+  if (fromSheet.length) return fromSheet;
+  return defaultScenesForRun();
+}
+
+function primaryScene(scenes: ViewSceneId[]): ViewSceneId {
+  if (scenes.includes('studio_catalog')) return 'studio_catalog';
+  return scenes[0];
 }
 
 export async function generateProductViewsForSheetRow(
@@ -57,13 +86,16 @@ export async function generateProductViewsForSheetRow(
 ): Promise<GeneratedViewUrls> {
   if (!aiProductViewsEnabled()) {
     throw new Error(
-      'AI views disabled — set PORTAL_AI_VIEWS_PROVIDER (gemini|replicate|fal|stability|openai|mock) and that provider API key + IMGBB_API_KEY',
+      'AI views disabled — set PORTAL_AI_VIEWS_PROVIDER and provider API key + IMGBB_API_KEY',
     );
   }
   const mockMode = aiViewsProvider() === 'mock';
+  const scenes = resolveScenesForRow(row);
+  const primary = primaryScene(scenes);
 
   const productUrl = sheetCell(row, 'Product URL');
-  const referenceUrl = sheetCell(row, 'Product image URL');
+  const referenceUrl =
+    sheetCell(row, SHEET_COL_PRODUCT_REFERENCE) || sheetCell(row, 'Product image URL');
   const title = sheetCell(row, 'Title') || sheetCell(row, 'Source Title');
   const modelFaceId = sheetCell(row, SHEET_COL_MODEL_FACE_ID);
 
@@ -76,16 +108,18 @@ export async function generateProductViewsForSheetRow(
     frontUrl: existingFront,
     backUrl: existingBack,
     materialUrl: existingMaterial,
+    scenePack: {},
     status: IMAGE_VIEWS_STATUS.PENDING,
     errors: [],
     skipped: [],
     modelFaceId: modelFaceId,
     modelFaceName: '',
+    scenesUsed: scenes,
   };
 
   if (!referenceUrl) {
     out.status = `${IMAGE_VIEWS_STATUS.FAILED}:NO_REFERENCE_IMAGE`;
-    out.errors.push('No Product image URL on sheet row');
+    out.errors.push('Add Product reference URL (flat/mannequin) or Product image URL on sheet');
     return out;
   }
 
@@ -104,62 +138,120 @@ export async function generateProductViewsForSheetRow(
     : await resolveModelFaceForRun({ modelFaceId: null, audience: audienceHint });
   if (!face) {
     out.status = `${IMAGE_VIEWS_STATUS.FAILED}:NO_MODEL_FACE`;
-    out.errors.push('No Model face ID and no default face in Connect tab');
+    out.errors.push('Upload model face (front + optional ¾/side/material URLs) on Connect');
     return out;
   }
   out.modelFaceId = face.id;
   out.modelFaceName = face.name;
 
   const reuse = !opts?.force;
-  if (reuse && isReusableView(existingFront)) out.skipped.push('front');
-  if (reuse && isReusableView(existingBack)) out.skipped.push('back');
-  if (reuse && isReusableView(existingMaterial)) out.skipped.push('material');
-  if (out.skipped.length === 3) {
+  const skipPrimaryFront = reuse && isReusableView(existingFront);
+  const skipPrimaryBack = reuse && isReusableView(existingBack);
+  const skipMaterial = reuse && isReusableView(existingMaterial);
+
+  if (skipPrimaryFront && skipPrimaryBack && skipMaterial && scenes.length === 1) {
     out.status = sheetCell(row, SHEET_COL_IMAGE_VIEWS_STATUS) || IMAGE_VIEWS_STATUS.READY;
     return out;
   }
 
   const { buffer: refBuf } = await downloadImageBuffer(referenceUrl);
-  const { buffer: faceBuf } = await downloadImageBuffer(face.imgbbDisplayUrl);
+  const faceUrls = modelFaceReferenceUrls(face);
+  const faceBuffers: Buffer[] = [];
+  for (const u of faceUrls) {
+    try {
+      const { buffer } = await downloadImageBuffer(u);
+      faceBuffers.push(buffer);
+    } catch (e) {
+      out.errors.push(`face-ref: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  if (faceBuffers.length === 0) {
+    out.status = `${IMAGE_VIEWS_STATUS.FAILED}:NO_FACE_IMAGE`;
+    out.errors.push('Could not download any model face reference URLs');
+    return out;
+  }
 
   const vision = await describeGarmentAndFace({
     title: title || productUrl,
     productUrl,
     referenceImage: refBuf,
-    faceImage: faceBuf,
+    faceImages: faceBuffers,
     faceName: face.name,
   });
 
-  const garmentSummary = vision.garmentSummary;
-  const color = vision.dominantColor;
-  const faceNote = `Model face identity: ${vision.faceDescription}. Use this face on front view only.`;
-
-  const prompts = buildPrompts({
-    garmentSummary,
-    color,
-    title: title || productUrl,
-    faceNote,
+  const consistency = consistencyPromptBlock({
+    faceName: face.name,
+    garmentSummary: vision.garmentSummary,
+    color: vision.dominantColor,
   });
+  const faceNote = `Use uploaded model identity (${vision.faceDescription}). Match face from front/¾/side references on front views only.`;
 
-  const tasks: { kind: ProductViewKind; prompt: string }[] = [];
-  if (!out.skipped.includes('front')) tasks.push({ kind: 'front', prompt: prompts.front });
-  if (!out.skipped.includes('back')) tasks.push({ kind: 'back', prompt: prompts.back });
-  if (!out.skipped.includes('material')) tasks.push({ kind: 'material', prompt: prompts.material });
+  let materialDone = skipMaterial;
 
-  // Sequential — 3 image API calls; parallel often burns Gemini quota faster.
-  for (const { kind, prompt } of tasks) {
-    try {
-      const url = await generateViewImage({
-        prompt,
-        label: kind,
-        mockSourceBytes: mockMode ? refBuf : undefined,
-        mockFallbackUrl: mockMode ? referenceUrl : undefined,
-      });
-      if (kind === 'front') out.frontUrl = url;
-      if (kind === 'back') out.backUrl = url;
-      if (kind === 'material') out.materialUrl = url;
-    } catch (e) {
-      out.errors.push(`${kind}: ${e instanceof Error ? e.message : String(e)}`);
+  for (const scene of scenes) {
+    const prompts = buildViewPrompts({
+      garmentSummary: vision.garmentSummary,
+      color: vision.dominantColor,
+      title: title || productUrl,
+      faceNote,
+      scene,
+      consistency,
+    });
+
+    const isPrimary = scene === primary;
+    const sceneUrls: SceneViewUrls = { front: '', back: '' };
+
+    if (!(isPrimary && skipPrimaryFront)) {
+      try {
+        const url = await generateViewImage({
+          prompt: prompts.front,
+          label: `${scene}-front`,
+          mockSourceBytes: mockMode ? refBuf : undefined,
+          mockFallbackUrl: mockMode ? referenceUrl : undefined,
+        });
+        sceneUrls.front = url;
+        if (isPrimary) out.frontUrl = url;
+      } catch (e) {
+        out.errors.push(`${scene}/front: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    } else if (isPrimary) {
+      sceneUrls.front = out.frontUrl;
+    }
+
+    if (!(isPrimary && skipPrimaryBack)) {
+      try {
+        const url = await generateViewImage({
+          prompt: prompts.back,
+          label: `${scene}-back`,
+          mockSourceBytes: mockMode ? refBuf : undefined,
+          mockFallbackUrl: mockMode ? referenceUrl : undefined,
+        });
+        sceneUrls.back = url;
+        if (isPrimary) out.backUrl = url;
+      } catch (e) {
+        out.errors.push(`${scene}/back: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    } else if (isPrimary) {
+      sceneUrls.back = out.backUrl;
+    }
+
+    if (sceneUrls.front || sceneUrls.back) {
+      out.scenePack[scene] = sceneUrls;
+    }
+
+    if (!materialDone) {
+      try {
+        const url = await generateViewImage({
+          prompt: prompts.material,
+          label: 'material',
+          mockSourceBytes: mockMode ? refBuf : undefined,
+          mockFallbackUrl: mockMode ? referenceUrl : undefined,
+        });
+        out.materialUrl = url;
+        materialDone = true;
+      } catch (e) {
+        out.errors.push(`material: ${e instanceof Error ? e.message : String(e)}`);
+      }
     }
   }
 
@@ -192,5 +284,11 @@ export function sheetPatchFromGeneratedViews(
   }
   if (views.backUrl) patch[SHEET_COL_GENERATED_BACK] = views.backUrl;
   if (views.materialUrl) patch[SHEET_COL_GENERATED_MATERIAL] = views.materialUrl;
+  if (Object.keys(views.scenePack).length > 0) {
+    patch[SHEET_COL_GENERATED_SCENE_PACK] = JSON.stringify(views.scenePack);
+  }
+  if (views.scenesUsed.length) {
+    patch[SHEET_COL_IMAGE_SCENE_PRESET] = views.scenesUsed.join(', ');
+  }
   return patch;
 }

@@ -90,9 +90,11 @@ export function ModelFacesSection() {
     <section className={styles.lookupHelp} style={{ marginTop: '1.5rem' }}>
       <h2 className={styles.lookupHeading}>Model faces (AI views)</h2>
       <p className={styles.lookupHelpText}>
-        Add reference faces by section — Men, Women, Kids, Unisex. We store a <strong>public image
-        URL</strong> in Postgres (runs write <strong>Model face ID</strong> on the sheet). You can
-        upload a file (portal → ImgBB) or paste a link you already hosted (recommended on Render).
+        Add your model reference set — <strong>front</strong> (file/URL below) plus optional{' '}
+        <strong>¾ angle, side, material/skin</strong> URLs. AI views send all refs to Gemini (vision)
+        and Nano Banana / image API for studio, lifestyle, streetwear, and premium scenes. Sheet:{' '}
+        <strong>Product reference URL</strong> (flat/mannequin), <strong>Image scene preset</strong>{' '}
+        (comma-separated scene ids).
       </p>
       <p className={styles.lookupHint}>
         If file upload shows <strong>“You have been forbidden to use this website”</strong>, that is
@@ -186,7 +188,25 @@ export function ModelFacesSection() {
               accept="image/jpeg,image/png,image/webp"
               disabled={uploading === block.id}
             />
-            <p className={styles.lookupHint}>Use URL <em>or</em> file — not both required.</p>
+            <p className={styles.lookupHint}>Front: URL <em>or</em> file. Optional angle refs (https):</p>
+            <input
+              className={styles.lookupInput}
+              name="refThreeQuarterUrl"
+              placeholder="¾ angle face URL"
+              disabled={uploading === block.id}
+            />
+            <input
+              className={styles.lookupInput}
+              name="refSideUrl"
+              placeholder="Side profile face URL"
+              disabled={uploading === block.id}
+            />
+            <input
+              className={styles.lookupInput}
+              name="refMaterialUrl"
+              placeholder="Skin / material reference URL (optional)"
+              disabled={uploading === block.id}
+            />
             <label className={styles.lookupHint}>
               <input type="checkbox" name="rightsConfirm" required defaultChecked /> I have
               rights to use this face in generated product images

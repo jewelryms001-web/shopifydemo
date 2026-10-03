@@ -100,6 +100,10 @@ export async function POST(req: Request) {
   }
 
   try {
+    const refThreeQuarterUrl = parsePublicImageUrl(form.get('refThreeQuarterUrl'));
+    const refSideUrl = parsePublicImageUrl(form.get('refSideUrl'));
+    const refMaterialUrl = parsePublicImageUrl(form.get('refMaterialUrl'));
+
     if (imageUrl) {
       const face = await createModelFace({
         audience,
@@ -107,6 +111,9 @@ export async function POST(req: Request) {
         imgbbUrl: imageUrl,
         imgbbDisplayUrl: imageUrl,
         imgbbDeleteUrl: null,
+        refThreeQuarterUrl,
+        refSideUrl,
+        refMaterialUrl,
         rightsConfirmed: true,
         isDefault,
       });
@@ -139,6 +146,9 @@ export async function POST(req: Request) {
       imgbbUrl: uploaded.url,
       imgbbDisplayUrl: uploaded.displayUrl,
       imgbbDeleteUrl: uploaded.deleteUrl,
+      refThreeQuarterUrl,
+      refSideUrl,
+      refMaterialUrl,
       rightsConfirmed: true,
       isDefault,
     });

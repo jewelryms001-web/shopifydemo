@@ -5,6 +5,12 @@ export const SHEET_COL_GENERATED_BACK = 'Generated Back URL';
 export const SHEET_COL_GENERATED_MATERIAL = 'Generated Material URL';
 export const SHEET_COL_IMAGE_VIEWS_STATUS = 'Image views status';
 export const SHEET_COL_MODEL_FACE_ID = 'Model face ID';
+/** Flat / mannequin product shot; falls back to Product image URL from scrape. */
+export const SHEET_COL_PRODUCT_REFERENCE = 'Product reference URL';
+/** One scene or comma list: studio_catalog, outdoor_lifestyle, casual_streetwear, premium_fashion */
+export const SHEET_COL_IMAGE_SCENE_PRESET = 'Image scene preset';
+/** JSON map of extra scene front/back URLs (non-primary scenes). */
+export const SHEET_COL_GENERATED_SCENE_PACK = 'Generated scene URLs';
 /** Legacy single-image column — alias of front URL for Photoroom + Shopify upload. */
 export const SHEET_COL_GENERATED_IMAGE = 'Generated Image URL';
 

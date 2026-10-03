@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import type { ModelFaceAudience } from './model-face-audience';
+import { parsePublicImageUrl } from './public-image-url';
 import { getPrisma } from './prisma';
 
 export type ModelFaceRow = {
@@ -10,6 +11,9 @@ export type ModelFaceRow = {
   imgbbUrl: string;
   imgbbDisplayUrl: string;
   imgbbDeleteUrl: string | null;
+  refThreeQuarterUrl: string | null;
+  refSideUrl: string | null;
+  refMaterialUrl: string | null;
   rightsConfirmed: boolean;
   isDefault: boolean;
   createdAt: string;
@@ -24,6 +28,9 @@ function mapRow(r: {
   imgbb_url: string;
   imgbb_display_url: string;
   imgbb_delete_url: string | null;
+  ref_three_quarter_url?: string | null;
+  ref_side_url?: string | null;
+  ref_material_url?: string | null;
   rights_confirmed: boolean;
   is_default: boolean;
   created_at: Date;
@@ -37,6 +44,9 @@ function mapRow(r: {
     imgbbUrl: r.imgbb_url,
     imgbbDisplayUrl: r.imgbb_display_url,
     imgbbDeleteUrl: r.imgbb_delete_url,
+    refThreeQuarterUrl: r.ref_three_quarter_url ?? null,
+    refSideUrl: r.ref_side_url ?? null,
+    refMaterialUrl: r.ref_material_url ?? null,
     rightsConfirmed: r.rights_confirmed,
     isDefault: r.is_default,
     createdAt: r.created_at.toISOString(),
@@ -112,6 +122,9 @@ export async function createModelFace(input: {
   imgbbUrl: string;
   imgbbDisplayUrl: string;
   imgbbDeleteUrl?: string | null;
+  refThreeQuarterUrl?: string | null;
+  refSideUrl?: string | null;
+  refMaterialUrl?: string | null;
   rightsConfirmed: boolean;
   isDefault?: boolean;
 }): Promise<ModelFaceRow> {
@@ -135,6 +148,9 @@ export async function createModelFace(input: {
       imgbb_url: input.imgbbUrl,
       imgbb_display_url: input.imgbbDisplayUrl,
       imgbb_delete_url: input.imgbbDeleteUrl ?? null,
+      ref_three_quarter_url: parsePublicImageUrl(input.refThreeQuarterUrl) ?? null,
+      ref_side_url: parsePublicImageUrl(input.refSideUrl) ?? null,
+      ref_material_url: parsePublicImageUrl(input.refMaterialUrl) ?? null,
       rights_confirmed: input.rightsConfirmed,
       is_default: isDefault,
     },
@@ -148,6 +164,9 @@ export async function updateModelFace(
     name?: string;
     rightsConfirmed?: boolean;
     isDefault?: boolean;
+    refThreeQuarterUrl?: string | null;
+    refSideUrl?: string | null;
+    refMaterialUrl?: string | null;
   },
 ): Promise<ModelFaceRow | null> {
   const prisma = getPrisma();
@@ -172,6 +191,15 @@ export async function updateModelFace(
         ? { rights_confirmed: patch.rightsConfirmed }
         : {}),
       ...(patch.isDefault !== undefined ? { is_default: patch.isDefault } : {}),
+      ...(patch.refThreeQuarterUrl !== undefined
+        ? { ref_three_quarter_url: parsePublicImageUrl(patch.refThreeQuarterUrl) ?? null }
+        : {}),
+      ...(patch.refSideUrl !== undefined
+        ? { ref_side_url: parsePublicImageUrl(patch.refSideUrl) ?? null }
+        : {}),
+      ...(patch.refMaterialUrl !== undefined
+        ? { ref_material_url: parsePublicImageUrl(patch.refMaterialUrl) ?? null }
+        : {}),
     },
   });
   return mapRow(row);

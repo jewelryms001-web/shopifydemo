@@ -116,9 +116,22 @@ So the workflow **does not** call the vision node without an image; it **blocks 
 
 **Track A (AI views from your model face):** If scrape has **no** garment reference image, generation should **not** fall back to competitor photos. Plan: set `Image views status = FAILED (NO_REFERENCE_IMAGE)`, still allow copy/variants if you want, or block Run in the portal when peek shows no image. That gate is **A2+**; A1 columns only.
 
+## Client shoot workflow (Track B — portal `e6dd527+`)
+
+| Input | Where |
+|--------|--------|
+| Model **front** + optional **¾, side, material** refs | Connect → Model faces (Postgres) |
+| Product **flat / mannequin** | Sheet **Product reference URL** (else scrape **Product image URL**) |
+| Scenes | Sheet **Image scene preset** or env `PORTAL_AI_SCENES` — `studio_catalog`, `outdoor_lifestyle`, `casual_streetwear`, `premium_fashion` |
+| Outputs | Primary **Generated Front/Back/Material URL** (studio first); extra scenes in **Generated scene URLs** JSON |
+| Provider | Gemini **Flash Lite** vision + **gemini-2.5-flash-image** (Nano Banana) image; Leonardo later |
+| Upscale | `PORTAL_IMAGE_UPSCALE=replicate` + `REPLICATE_API_TOKEN` before ImgBB |
+
+Consistency prompt: same face, garment design, colours, patterns; no competitor logos.
+
 ## Out of scope
 
 - Using the competitor model’s face.
-- More than these three views (lifestyle, on-hanger, detail of a logo).
+- Leonardo API in v1 (use Replicate/Gemini until added).
 - Video.
 - Replacing Photoroom for background cleanup of a real photo the client shot themselves. This plan is generated views. Photoroom can stay as a fallback path only if we explicitly turn generation off for a row.

@@ -75,6 +75,8 @@ export async function POST(req: Request) {
       modelFaceName: views.modelFaceName,
       errors: views.errors,
       skipped: views.skipped,
+      scenesUsed: views.scenesUsed,
+      scenePack: views.scenePack,
       ai: aiViewsProviderStatus(),
       healthCheck:
         'GET /api/internal/ai-views-health?skipImage=1 with same X-Portal-Secret to test Gemini key',

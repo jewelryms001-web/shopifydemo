@@ -5,6 +5,7 @@ import { falGenerateImage } from './providers/fal-ai';
 import { geminiGenerateImage } from './providers/gemini-ai';
 import { replicateGenerateImage } from './providers/replicate-ai';
 import { stabilityGenerateImage } from './providers/stability-ai';
+import { maybeUpscaleImage } from './image-upscale';
 
 /** Stable URL for a generated view (ImgBB-hosted in production paths). */
 export function isStoredViewUrl(url: string): boolean {
@@ -67,6 +68,7 @@ export async function generateViewImage(opts: {
     );
   }
 
-  const png = await generateImageBytes(provider, opts.prompt);
+  let png = await generateImageBytes(provider, opts.prompt);
+  png = await maybeUpscaleImage(png);
   return hostOnImgbb(png, `ai-view-${provider}-${opts.label}`);
 }
