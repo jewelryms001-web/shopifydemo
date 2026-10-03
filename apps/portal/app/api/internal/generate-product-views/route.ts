@@ -7,6 +7,7 @@ import {
   generateProductViewsForSheetRow,
   sheetPatchFromGeneratedViews,
 } from '@/lib/product-view-generator';
+import { aiViewsProviderStatus } from '@/lib/ai-views-provider';
 import { normalizeProductUrl } from '@/lib/sheet-to-product';
 
 export const runtime = 'nodejs';
@@ -23,8 +24,9 @@ export async function POST(req: Request) {
       skipPhotoroom: false,
       skipped: true,
       reason: 'AI views not configured',
+      ai: aiViewsProviderStatus(),
       hint:
-        'Set OPENAI_API_KEY + IMGBB_API_KEY for real AI, or PORTAL_AI_VIEWS_PROVIDER=mock on Render for free pipeline tests (no OpenAI). Otherwise n8n uses Photoroom.',
+        'Set PORTAL_AI_VIEWS_PROVIDER + provider key (GEMINI_API_KEY, REPLICATE_API_TOKEN, FAL_KEY, STABILITY_API_KEY, or OPENAI_API_KEY) and IMGBB_API_KEY. Use mock for free tests. Face: Connect → Model faces + sheet Model face ID.',
     });
   }
 
@@ -66,8 +68,11 @@ export async function POST(req: Request) {
       frontUrl: views.frontUrl,
       backUrl: views.backUrl,
       materialUrl: views.materialUrl,
+      modelFaceId: views.modelFaceId,
+      modelFaceName: views.modelFaceName,
       errors: views.errors,
       skipped: views.skipped,
+      ai: aiViewsProviderStatus(),
     });
   } catch (e) {
     const message = e instanceof Error ? e.message : 'generate-product-views failed';

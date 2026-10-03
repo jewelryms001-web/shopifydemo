@@ -8,6 +8,7 @@ import {
 import { httpErrorFromUnknown } from '@/lib/api-error';
 import { createModelFace, listModelFaces, modelFacesDbConfigured } from '@/lib/model-faces-pg';
 import { parsePublicImageUrl } from '@/lib/public-image-url';
+import { aiViewsProviderStatus } from '@/lib/ai-views-provider';
 import { getSessionUserId } from '@/lib/qa-auth';
 
 export const runtime = 'nodejs';
@@ -28,6 +29,9 @@ export async function GET() {
     return NextResponse.json({
       configured: true,
       imgbbConfigured: imgbbConfigured(),
+      aiViews: aiViewsProviderStatus(),
+      modelFaceSelection:
+        'Per run: sheet column Model face ID if set; else default face for Target audience (Men/Women/Kids/Unisex) from Connect; else FAILED:NO_MODEL_FACE.',
       audiences: MODEL_FACE_AUDIENCES.map((a) => ({
         id: a,
         label: MODEL_FACE_AUDIENCE_LABELS[a],

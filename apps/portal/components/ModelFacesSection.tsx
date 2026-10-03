@@ -107,6 +107,11 @@ export function ModelFacesSection() {
         Only use faces you have rights to (your model, licensed stock, or client-provided). The portal
         does not check copyright; you are responsible for Shopify and advertising rules.
       </p>
+      <p className={styles.lookupHint}>
+        <strong>Which face on a run?</strong> Sheet column <strong>Model face ID</strong> if set; otherwise
+        the <strong>default</strong> face for that product&apos;s audience (Men / Women / Kids / Unisex).
+        AI views download that face URL and describe it in the prompt (all providers).
+      </p>
       {!imgbbOk && (
         <p className={styles.lookupWarn}>
           File upload needs <code className={styles.lookupCode}>IMGBB_API_KEY</code> on Render. You

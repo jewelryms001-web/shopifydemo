@@ -1,6 +1,10 @@
 import { aiViewsProvider } from './ai-views-provider';
-import { openAiConfigured, openAiGenerateImage } from './openai-images';
+import { openAiGenerateImage } from './openai-images';
 import { imgbbConfigured, uploadToImgbb } from './imgbb';
+import { falGenerateImage } from './providers/fal-ai';
+import { geminiGenerateImage } from './providers/gemini-ai';
+import { replicateGenerateImage } from './providers/replicate-ai';
+import { stabilityGenerateImage } from './providers/stability-ai';
 
 /** Stable URL for a generated view (ImgBB-hosted in production paths). */
 export function isStoredViewUrl(url: string): boolean {
@@ -10,22 +14,48 @@ export function isStoredViewUrl(url: string): boolean {
   return aiViewsProvider() === 'mock';
 }
 
+async function hostOnImgbb(bytes: Buffer, label: string): Promise<string> {
+  if (!imgbbConfigured()) {
+    throw new Error('IMGBB_API_KEY not set — generated views need a public URL on the sheet');
+  }
+  const uploaded = await uploadToImgbb(bytes, { name: label });
+  return uploaded.url;
+}
+
+async function generateImageBytes(provider: ReturnType<typeof aiViewsProvider>, prompt: string): Promise<Buffer> {
+  switch (provider) {
+    case 'openai':
+      return openAiGenerateImage(prompt);
+    case 'gemini':
+      return geminiGenerateImage(prompt);
+    case 'replicate':
+      return replicateGenerateImage(prompt);
+    case 'fal':
+      return falGenerateImage(prompt);
+    case 'stability':
+      return stabilityGenerateImage(prompt);
+    default:
+      throw new Error(`Image generation not supported for provider ${provider}`);
+  }
+}
+
 /** Generate one view image and return a public URL. */
 export async function generateViewImage(opts: {
   prompt: string;
   label: string;
-  /** Mock mode: reuse this bytes instead of calling OpenAI. */
+  /** Mock mode: reuse this bytes instead of calling a paid API. */
   mockSourceBytes?: Buffer;
   mockFallbackUrl?: string;
 }): Promise<string> {
-  if (aiViewsProvider() === 'mock') {
+  const provider = aiViewsProvider();
+
+  if (provider === 'mock') {
     const bytes = opts.mockSourceBytes;
     if (bytes?.length && imgbbConfigured()) {
       try {
-        const uploaded = await uploadToImgbb(bytes, { name: `mock-${opts.label}` });
-        return uploaded.url;
+        return await hostOnImgbb(bytes, `mock-${opts.label}`);
       } catch {
-        /* fall through to URL fallback */
+        /* fall through */
       }
     }
     const fallback = opts.mockFallbackUrl?.trim();
@@ -37,14 +67,6 @@ export async function generateViewImage(opts: {
     );
   }
 
-  if (!openAiConfigured()) {
-    throw new Error('OPENAI_API_KEY not set on portal');
-  }
-
-  const png = await openAiGenerateImage(opts.prompt);
-  if (!imgbbConfigured()) {
-    throw new Error('IMGBB_API_KEY not set on portal');
-  }
-  const uploaded = await uploadToImgbb(png, { name: `ai-view-${opts.label}` });
-  return uploaded.url;
+  const png = await generateImageBytes(provider, opts.prompt);
+  return hostOnImgbb(png, `ai-view-${provider}-${opts.label}`);
 }

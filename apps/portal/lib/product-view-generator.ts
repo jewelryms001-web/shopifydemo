@@ -26,6 +26,7 @@ export type GeneratedViewUrls = {
   errors: string[];
   skipped: ProductViewKind[];
   modelFaceId: string;
+  modelFaceName: string;
 };
 
 export function aiProductViewsEnabled(): boolean {
@@ -56,7 +57,7 @@ export async function generateProductViewsForSheetRow(
 ): Promise<GeneratedViewUrls> {
   if (!aiProductViewsEnabled()) {
     throw new Error(
-      'AI views disabled — set OPENAI_API_KEY + IMGBB_API_KEY, or PORTAL_AI_VIEWS_PROVIDER=mock for free tests',
+      'AI views disabled — set PORTAL_AI_VIEWS_PROVIDER (gemini|replicate|fal|stability|openai|mock) and that provider API key + IMGBB_API_KEY',
     );
   }
   const mockMode = aiViewsProvider() === 'mock';
@@ -79,6 +80,7 @@ export async function generateProductViewsForSheetRow(
     errors: [],
     skipped: [],
     modelFaceId: modelFaceId,
+    modelFaceName: '',
   };
 
   if (!referenceUrl) {
@@ -106,6 +108,7 @@ export async function generateProductViewsForSheetRow(
     return out;
   }
   out.modelFaceId = face.id;
+  out.modelFaceName = face.name;
 
   const reuse = !opts?.force;
   if (reuse && isReusableView(existingFront)) out.skipped.push('front');
