@@ -66,9 +66,26 @@ try {
   /* portal / reuse path — Shopify step will HTTP download from image_upload_url */
 }
 
+const frontUrl = String(payload.frontUrl || url).trim();
+const backUrl = String(payload.backUrl || '').trim();
+const materialUrl = String(payload.materialUrl || '').trim();
+const product_image_urls = [];
+function push(role, u) {
+  const s = String(u || '').trim();
+  if (!s || product_image_urls.some((x) => x.url === s)) return;
+  product_image_urls.push({ role, url: s });
+}
+push('front', frontUrl);
+push('back', backUrl);
+push('material', materialUrl);
+
 return [{
   json: {
     ...payload,
+    frontUrl,
+    backUrl,
+    materialUrl,
+    product_image_urls,
     reused_photoroom: reused,
     image_upload_url: url,
     shopify_image_cache_base64,

@@ -65,8 +65,14 @@ export async function POST(req: Request) {
 
     const failedStatus = String(views.status || '').startsWith(IMAGE_VIEWS_STATUS.FAILED);
 
+    const imagesReady =
+      Boolean(views.frontUrl) &&
+      (views.status === IMAGE_VIEWS_STATUS.READY ||
+        views.status === IMAGE_VIEWS_STATUS.PARTIAL ||
+        views.status === IMAGE_VIEWS_STATUS.MOCK);
+
     return NextResponse.json({
-      ok: skipPhotoroom,
+      ok: imagesReady,
       skipPhotoroom,
       status: views.status,
       frontUrl: views.frontUrl,

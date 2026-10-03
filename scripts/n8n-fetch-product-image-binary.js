@@ -1,7 +1,9 @@
 // Injected into n8n "Download ImgBB for Shopify" code node (replaces HTTP GET).
+const row = $input.first()?.json || {};
 const resolve = $('Resolve product image').first().json || {};
 const imageSrc = String(
-  resolve.image_upload_url
+  row.image_url
+  || resolve.image_upload_url
   || resolve.data?.image?.url
   || resolve.data?.url
   || resolve.data?.display_url
@@ -47,7 +49,7 @@ async function downloadWithRetries(url) {
         headers: {
           'User-Agent': 'Mozilla/5.0 (compatible; ShopifyProductAdd/2.0; +https://8kqexi-2j.myshopify.com)',
           Accept: 'image/jpeg,image/png,image/webp,image/gif',
-          Referer: 'https://imgbb.com/',
+          Referer: 'https://res.cloudinary.com/',
         },
         timeout: 120000,
       });

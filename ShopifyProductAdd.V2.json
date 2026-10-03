@@ -542,7 +542,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Injected into n8n \"Download ImgBB for Shopify\" code node (replaces HTTP GET).\nconst resolve = $('Resolve product image').first().json || {};\nconst imageSrc = String(\n  resolve.image_upload_url\n  || resolve.data?.image?.url\n  || resolve.data?.url\n  || resolve.data?.display_url\n  || '',\n).trim();\n\nfunction detectImageExt(buf) {\n  if (!buf?.length) return null;\n  if (buf[0] === 0x89 && buf[1] === 0x50) return 'png';\n  if (buf[0] === 0xff && buf[1] === 0xd8) return 'jpg';\n  if (buf[0] === 0x47 && buf[1] === 0x49) return 'gif';\n  if (buf.length > 12 && buf.slice(0, 4).toString() === 'RIFF' && buf.slice(8, 12).toString() === 'WEBP') return 'webp';\n  return null;\n}\n\nasync function bufferFromCache() {\n  const b64 = String(resolve.shopify_image_cache_base64 || '').trim();\n  if (!b64) return null;\n  return Buffer.from(b64, 'base64');\n}\n\nasync function bufferFromSameRunPhotoroom() {\n  try {\n    const item = $('Restore image binary').first();\n    if (!item?.binary?.data) return null;\n    return await this.helpers.getBinaryDataBuffer(0, 'data', [item]);\n  } catch {\n    return null;\n  }\n}\n\nasync function downloadWithRetries(url) {\n  const attempts = 4;\n  const waitMs = 3500;\n  let lastErr = '';\n  for (let i = 0; i < attempts; i++) {\n    try {\n      const res = await this.helpers.httpRequest({\n        method: 'GET',\n        url,\n        encoding: 'arraybuffer',\n        returnFullResponse: true,\n        headers: {\n          'User-Agent': 'Mozilla/5.0 (compatible; ShopifyProductAdd/2.0; +https://8kqexi-2j.myshopify.com)',\n          Accept: 'image/jpeg,image/png,image/webp,image/gif',\n          Referer: 'https://imgbb.com/',\n        },\n        timeout: 120000,\n      });\n      const body = res.body;\n      const buf = Buffer.isBuffer(body) ? body : Buffer.from(body);\n      const ct = String(res.headers?.['content-type'] || '').toLowerCase();\n      if (ct.includes('text/html') && !detectImageExt(buf)) {\n        throw new Error(`ImgBB returned HTML (rate limit or hotlink block), status ${res.statusCode}`);\n      }\n      if (!detectImageExt(buf)) {\n        throw new Error(`Not an image (${buf.slice(0, 24).toString('hex')}), content-type ${ct}`);\n      }\n      return buf;\n    } catch (e) {\n      lastErr = e.message || String(e);\n      if (i < attempts - 1) await new Promise((r) => setTimeout(r, waitMs * (i + 1)));\n    }\n  }\n  throw new Error(`ImgBB download failed after ${attempts} tries: ${lastErr}. URL: ${url}`);\n}\n\nlet buffer = await bufferFromCache.call(this);\nlet source = 'cache';\n\nif (!buffer) {\n  buffer = await bufferFromSameRunPhotoroom.call(this);\n  source = buffer ? 'photoroom_binary' : source;\n}\n\nif (!buffer) {\n  if (!imageSrc) throw new Error('No image URL from Resolve product image');\n  buffer = await downloadWithRetries.call(this, imageSrc);\n  source = 'imgbb_http';\n}\n\nconst ext = detectImageExt(buffer) || 'jpg';\nconst binary = await this.helpers.prepareBinaryData(buffer, `product.${ext}`);\n\nreturn [{\n  json: {\n    image_src: imageSrc,\n    image_bytes: buffer.length,\n    image_fetch_source: source,\n  },\n  binary: { data: binary },\n}];\n"
+        "jsCode": "// Injected into n8n \"Download ImgBB for Shopify\" code node (replaces HTTP GET).\nconst row = $input.first()?.json || {};\nconst resolve = $('Resolve product image').first().json || {};\nconst imageSrc = String(\n  row.image_url\n  || resolve.image_upload_url\n  || resolve.data?.image?.url\n  || resolve.data?.url\n  || resolve.data?.display_url\n  || '',\n).trim();\n\nfunction detectImageExt(buf) {\n  if (!buf?.length) return null;\n  if (buf[0] === 0x89 && buf[1] === 0x50) return 'png';\n  if (buf[0] === 0xff && buf[1] === 0xd8) return 'jpg';\n  if (buf[0] === 0x47 && buf[1] === 0x49) return 'gif';\n  if (buf.length > 12 && buf.slice(0, 4).toString() === 'RIFF' && buf.slice(8, 12).toString() === 'WEBP') return 'webp';\n  return null;\n}\n\nasync function bufferFromCache() {\n  const b64 = String(resolve.shopify_image_cache_base64 || '').trim();\n  if (!b64) return null;\n  return Buffer.from(b64, 'base64');\n}\n\nasync function bufferFromSameRunPhotoroom() {\n  try {\n    const item = $('Restore image binary').first();\n    if (!item?.binary?.data) return null;\n    return await this.helpers.getBinaryDataBuffer(0, 'data', [item]);\n  } catch {\n    return null;\n  }\n}\n\nasync function downloadWithRetries(url) {\n  const attempts = 4;\n  const waitMs = 3500;\n  let lastErr = '';\n  for (let i = 0; i < attempts; i++) {\n    try {\n      const res = await this.helpers.httpRequest({\n        method: 'GET',\n        url,\n        encoding: 'arraybuffer',\n        returnFullResponse: true,\n        headers: {\n          'User-Agent': 'Mozilla/5.0 (compatible; ShopifyProductAdd/2.0; +https://8kqexi-2j.myshopify.com)',\n          Accept: 'image/jpeg,image/png,image/webp,image/gif',\n          Referer: 'https://res.cloudinary.com/',\n        },\n        timeout: 120000,\n      });\n      const body = res.body;\n      const buf = Buffer.isBuffer(body) ? body : Buffer.from(body);\n      const ct = String(res.headers?.['content-type'] || '').toLowerCase();\n      if (ct.includes('text/html') && !detectImageExt(buf)) {\n        throw new Error(`ImgBB returned HTML (rate limit or hotlink block), status ${res.statusCode}`);\n      }\n      if (!detectImageExt(buf)) {\n        throw new Error(`Not an image (${buf.slice(0, 24).toString('hex')}), content-type ${ct}`);\n      }\n      return buf;\n    } catch (e) {\n      lastErr = e.message || String(e);\n      if (i < attempts - 1) await new Promise((r) => setTimeout(r, waitMs * (i + 1)));\n    }\n  }\n  throw new Error(`ImgBB download failed after ${attempts} tries: ${lastErr}. URL: ${url}`);\n}\n\nlet buffer = await bufferFromCache.call(this);\nlet source = 'cache';\n\nif (!buffer) {\n  buffer = await bufferFromSameRunPhotoroom.call(this);\n  source = buffer ? 'photoroom_binary' : source;\n}\n\nif (!buffer) {\n  if (!imageSrc) throw new Error('No image URL from Resolve product image');\n  buffer = await downloadWithRetries.call(this, imageSrc);\n  source = 'imgbb_http';\n}\n\nconst ext = detectImageExt(buffer) || 'jpg';\nconst binary = await this.helpers.prepareBinaryData(buffer, `product.${ext}`);\n\nreturn [{\n  json: {\n    image_src: imageSrc,\n    image_bytes: buffer.length,\n    image_fetch_source: source,\n  },\n  binary: { data: binary },\n}];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -593,7 +593,8 @@
     },
     {
       "parameters": {
-        "jsCode": "const upload = $input.first().json;\nconst productId = $('Create a product').first().json.id;\nconst imgbb = $('Resolve product image').first().json?.data;\nconst imgbbUrl = imgbb?.image?.url || imgbb?.url || imgbb?.display_url || '';\nconst src = upload?.image?.src ?? '';\nconst shopifyImageUrl = src || imgbbUrl;\nconst onShopifyCdn = src.includes('cdn.shopify.com') || src.includes('shopifycdn.com');\n\nreturn [{\n  json: {\n    product_id: productId,\n    shopify_image_url: shopifyImageUrl,\n    shopify_image_ready: onShopifyCdn,\n    image_source: onShopifyCdn ? 'shopify_cdn' : (src ? 'shopify_attachment' : 'imgbb_fallback'),\n  },\n}];"
+        "jsCode": "// Injected into n8n \"Shopify image result\" — aggregate all uploads (front + back + material).\nconst productId = $('Create a product').first().json.id;\nconst resolve = $('Resolve product image').first().json || {};\nconst uploads = $input.all().map((i) => i.json);\n\nconst shopifyUrls = [];\nfor (const u of uploads) {\n  const src = String(u?.image?.src || u?.src || '').trim();\n  if (src && !shopifyUrls.includes(src)) shopifyUrls.push(src);\n}\n\nconst fallback =\n  resolve.data?.image?.url || resolve.data?.url || resolve.image_upload_url || '';\nconst primary = shopifyUrls[0] || fallback;\nconst onShopifyCdn = primary.includes('cdn.shopify.com') || primary.includes('shopifycdn.com');\n\nreturn [{\n  json: {\n    product_id: productId,\n    shopify_image_url: primary,\n    shopify_image_urls: shopifyUrls,\n    shopify_images_uploaded: shopifyUrls.length,\n    shopify_image_ready: onShopifyCdn,\n    image_source: onShopifyCdn ? 'shopify_cdn' : (shopifyUrls.length ? 'shopify_attachment' : 'hosted_fallback'),\n    generated_front_url: resolve.frontUrl || primary,\n    generated_back_url: resolve.backUrl || '',\n    generated_material_url: resolve.materialUrl || '',\n  },\n}];\n",
+        "mode": "runOnceForAllItems"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1700,7 +1701,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Injected into n8n Resolve product image node\nfunction tryNodeJson(nodeName) {\n  try {\n    return $(nodeName).first()?.json ?? null;\n  } catch {\n    return null;\n  }\n}\n\nlet payload = null;\nlet reused = false;\n\n// Portal AI path: Pack portal AI views → this node (Cloudinary/ImgBB URL already on json.data)\nconst inbound = $input.first()?.json;\nif (inbound?.portal_ai_views || inbound?.data?.url || inbound?.data?.image?.url) {\n  payload = inbound;\n  reused = Boolean(inbound.reused_photoroom);\n}\n\nif (!payload) {\n  const uploaded = tryNodeJson('Upload to ImgBB');\n  if (uploaded?.data) {\n    payload = uploaded;\n    reused = Boolean(uploaded.reused_photoroom);\n  }\n}\n\nif (!payload) {\n  const cached = tryNodeJson('Reuse ImgBB image');\n  if (cached?.data) {\n    payload = cached;\n    reused = true;\n  }\n}\n\nif (!payload) {\n  const front = String(inbound?.frontUrl || '').trim();\n  if (front) {\n    payload = {\n      reused_photoroom: true,\n      portal_ai_views: true,\n      data: { image: { url: front }, url: front, display_url: front },\n    };\n    reused = true;\n  }\n}\n\nconst data = payload?.data || {};\nconst url = data.image?.url || data.url || data.display_url || '';\nif (!url) {\n  throw new Error(\n    'Resolve product image: missing image URL (portal AI, ImgBB upload, or reuse path)',\n  );\n}\n\nlet shopify_image_cache_base64 = '';\ntry {\n  const restored = $('Restore image binary').first();\n  if (restored?.binary?.data) {\n    const buf = await this.helpers.getBinaryDataBuffer(0, 'data', [restored]);\n    if (buf?.length && buf.length < 12 * 1024 * 1024) {\n      shopify_image_cache_base64 = buf.toString('base64');\n    }\n  }\n} catch {\n  /* portal / reuse path — Shopify step will HTTP download from image_upload_url */\n}\n\nreturn [{\n  json: {\n    ...payload,\n    reused_photoroom: reused,\n    image_upload_url: url,\n    shopify_image_cache_base64,\n  },\n}];\n"
+        "jsCode": "// Injected into n8n Resolve product image node\nfunction tryNodeJson(nodeName) {\n  try {\n    return $(nodeName).first()?.json ?? null;\n  } catch {\n    return null;\n  }\n}\n\nlet payload = null;\nlet reused = false;\n\n// Portal AI path: Pack portal AI views → this node (Cloudinary/ImgBB URL already on json.data)\nconst inbound = $input.first()?.json;\nif (inbound?.portal_ai_views || inbound?.data?.url || inbound?.data?.image?.url) {\n  payload = inbound;\n  reused = Boolean(inbound.reused_photoroom);\n}\n\nif (!payload) {\n  const uploaded = tryNodeJson('Upload to ImgBB');\n  if (uploaded?.data) {\n    payload = uploaded;\n    reused = Boolean(uploaded.reused_photoroom);\n  }\n}\n\nif (!payload) {\n  const cached = tryNodeJson('Reuse ImgBB image');\n  if (cached?.data) {\n    payload = cached;\n    reused = true;\n  }\n}\n\nif (!payload) {\n  const front = String(inbound?.frontUrl || '').trim();\n  if (front) {\n    payload = {\n      reused_photoroom: true,\n      portal_ai_views: true,\n      data: { image: { url: front }, url: front, display_url: front },\n    };\n    reused = true;\n  }\n}\n\nconst data = payload?.data || {};\nconst url = data.image?.url || data.url || data.display_url || '';\nif (!url) {\n  throw new Error(\n    'Resolve product image: missing image URL (portal AI, ImgBB upload, or reuse path)',\n  );\n}\n\nlet shopify_image_cache_base64 = '';\ntry {\n  const restored = $('Restore image binary').first();\n  if (restored?.binary?.data) {\n    const buf = await this.helpers.getBinaryDataBuffer(0, 'data', [restored]);\n    if (buf?.length && buf.length < 12 * 1024 * 1024) {\n      shopify_image_cache_base64 = buf.toString('base64');\n    }\n  }\n} catch {\n  /* portal / reuse path — Shopify step will HTTP download from image_upload_url */\n}\n\nconst frontUrl = String(payload.frontUrl || url).trim();\nconst backUrl = String(payload.backUrl || '').trim();\nconst materialUrl = String(payload.materialUrl || '').trim();\nconst product_image_urls = [];\nfunction push(role, u) {\n  const s = String(u || '').trim();\n  if (!s || product_image_urls.some((x) => x.url === s)) return;\n  product_image_urls.push({ role, url: s });\n}\npush('front', frontUrl);\npush('back', backUrl);\npush('material', materialUrl);\n\nreturn [{\n  json: {\n    ...payload,\n    frontUrl,\n    backUrl,\n    materialUrl,\n    product_image_urls,\n    reused_photoroom: reused,\n    image_upload_url: url,\n    shopify_image_cache_base64,\n  },\n}];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1984,6 +1985,19 @@
       ],
       "id": "c3d4e5f6-a7b8-9012-cdef-portal-pack01",
       "name": "Pack portal AI views"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Injected into n8n \"List product images for Shopify\" — one item per URL (front, back, material).\nconst productId = $('Create a product').first().json.id;\nconst resolve = $('Resolve product image').first().json || {};\n\nfunction addUnique(list, role, url) {\n  const u = String(url || '').trim();\n  if (!u || !/^https?:\\/\\//i.test(u)) return;\n  if (list.some((x) => x.url === u)) return;\n  list.push({ role, url });\n}\n\nconst items = [];\nif (Array.isArray(resolve.product_image_urls)) {\n  for (const entry of resolve.product_image_urls) {\n    if (typeof entry === 'string') addUnique(items, 'view', entry);\n    else if (entry?.url) addUnique(items, entry.role || 'view', entry.url);\n  }\n}\n\naddUnique(items, 'front', resolve.frontUrl);\naddUnique(items, 'front', resolve.data?.image?.url || resolve.data?.url || resolve.image_upload_url);\naddUnique(items, 'back', resolve.backUrl);\naddUnique(items, 'material', resolve.materialUrl);\n\nif (!items.length) {\n  throw new Error('List product images: no front/back/material URLs on Resolve product image');\n}\n\nreturn items.map((item, image_index) => ({\n  json: {\n    product_id: productId,\n    image_url: item.url,\n    image_role: item.role,\n    image_index,\n    image_count: items.length,\n  },\n}));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -15,
+        -120
+      ],
+      "id": "a1b2c3d4-list-prod-imgs-shopify",
+      "name": "List product images for Shopify"
     }
   ],
   "connections": {
@@ -2372,7 +2386,7 @@
         ],
         [
           {
-            "node": "Download ImgBB for Shopify",
+            "node": "List product images for Shopify",
             "type": "main",
             "index": 0
           }
@@ -2394,7 +2408,7 @@
       "main": [
         [
           {
-            "node": "Download ImgBB for Shopify",
+            "node": "List product images for Shopify",
             "type": "main",
             "index": 0
           }
@@ -2745,6 +2759,17 @@
         [
           {
             "node": "Resolve product image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List product images for Shopify": {
+      "main": [
+        [
+          {
+            "node": "Download ImgBB for Shopify",
             "type": "main",
             "index": 0
           }
