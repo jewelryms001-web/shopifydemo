@@ -410,3 +410,35 @@ export async function fetchSheetRowIfComplete(productUrl: string) {
   if (!row) return { row: null, complete: false };
   return { row, complete: isSheetRowComplete(row) };
 }
+
+/** Update specific columns on an existing row (e.g. AI view URLs from portal worker). */
+export async function patchSheetRowColumns(
+  productUrl: string,
+  columns: Record<string, string>,
+): Promise<void> {
+  if (!sheetsConfigured()) {
+    throw new Error('Google Sheets env vars not configured on portal');
+  }
+  invalidateSheetGridCache();
+  const grid = await loadSheetGrid();
+  if (!grid) throw new Error('Could not read Google Sheet');
+
+  const slot = rowIndexForUrl(grid, productUrl);
+  if (!slot || slot.isNewSlot) {
+    throw new Error(`No sheet row for URL: ${productUrl}`);
+  }
+
+  const sheets = sheetsClient();
+  const rowNum = slot.index + 1;
+  for (const [col, val] of Object.entries(columns)) {
+    const idx = grid.headers.indexOf(col);
+    if (idx < 0) continue;
+    await sheets.spreadsheets.values.update({
+      spreadsheetId: process.env.GOOGLE_SHEETS_ID!,
+      range: `${grid.tab}!${columnLetter(idx)}${rowNum}`,
+      valueInputOption: 'USER_ENTERED',
+      requestBody: { values: [[val]] },
+    });
+  }
+  invalidateSheetGridCache();
+}

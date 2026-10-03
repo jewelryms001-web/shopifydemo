@@ -99,7 +99,7 @@ n8n should not hold the face file or the provider key inside the workflow JSON. 
 ## Build order
 
 1. ~~Document and sheet columns only (this file). No provider call yet.~~ **Done (A1).**
-2. Models upload + Product tab: one face, three views, three URLs, Shopify gets three images. Competitor photo is not uploaded.
+2. **In progress (`Cloudproduct-views-gen-6a4f`):** portal `POST /api/internal/generate-product-views` (OpenAI + ImgBB), n8n after **Analyze image**; Photoroom fallback if portal fails. Shopify draft gets **front** via existing upload; back/material on sheet (multi-attach next).
 3. Batch: face on each row, live Front / Back / Material status, retry skips finished views.
 4. Tenant id on faces and on stored files when the second store exists. No change to the three view types.
 
