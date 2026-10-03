@@ -1,8 +1,14 @@
 // Injected into n8n "Download ImgBB for Shopify" code node (replaces HTTP GET).
 // n8n UI: Mode MUST be "Run once for each item" (after List product images outputs 3 items).
 
-// Per-item mode: use $json (not $input.first() — that is "run once for all items" only).
-const row = typeof $json === 'object' && $json !== null ? $json : {};
+// Per-item mode: read current row from $input.item.json ($json is also set on most n8n versions).
+function inputRow() {
+  const fromItem = $input.item?.json;
+  if (fromItem && typeof fromItem === 'object' && !Array.isArray(fromItem)) return fromItem;
+  if (typeof $json === 'object' && $json !== null && !Array.isArray($json)) return $json;
+  return {};
+}
+const row = inputRow();
 const resolve = $('Resolve product image').first().json || {};
 const imageSrc = String(
   row.image_url
@@ -98,7 +104,8 @@ const ext = detectImageExt(buffer) || 'jpg';
 const role = String(row.image_role || 'front').replace(/[^\w-]+/g, '-');
 const binary = await this.helpers.prepareBinaryData(buffer, `product-${role}.${ext}`);
 
-return [{
+// Per-item mode: return ONE item object (not an array — array causes "json property isn't an object").
+return {
   json: {
     product_id: row.product_id || $('Create a product').first().json.id,
     image_src: imageSrc,
@@ -109,4 +116,4 @@ return [{
     image_fetch_source: source,
   },
   binary: { data: binary },
-}];
+};

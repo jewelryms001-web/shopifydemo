@@ -1,7 +1,13 @@
 // Injected into n8n "Prepare Shopify image upload" code node.
 // n8n UI: Mode MUST be "Run once for each item" (one attachment per front/back/material).
 
-const row = typeof $json === 'object' && $json !== null ? $json : {};
+function inputRow() {
+  const fromItem = $input.item?.json;
+  if (fromItem && typeof fromItem === 'object' && !Array.isArray(fromItem)) return fromItem;
+  if (typeof $json === 'object' && $json !== null && !Array.isArray($json)) return $json;
+  return {};
+}
+const row = inputRow();
 const productId = row.product_id || $('Create a product').first().json.id;
 const imageSrc = String(row.image_src || row.image_url || '').trim();
 
@@ -32,7 +38,7 @@ const filename =
   binaryMeta.fileName ||
   (binaryMeta.fileExtension ? `product-${role}.${binaryMeta.fileExtension}` : `product-${role}.${ext}`);
 
-return [{
+return {
   json: {
     product_id: productId,
     attachment: buffer.toString('base64'),
@@ -42,4 +48,4 @@ return [{
     image_index: row.image_index ?? 0,
     bytes: buffer.length,
   },
-}];
+};
