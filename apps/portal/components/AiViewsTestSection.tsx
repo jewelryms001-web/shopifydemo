@@ -85,7 +85,10 @@ export function AiViewsTestSection() {
       return;
     }
     if (data.results) setReports(data.results as AiProviderTestReport[]);
-    else if (data.report) setReports([data.report as AiProviderTestReport]);
+    else if (data.report) {
+      setReports([data.report as AiProviderTestReport]);
+      if (!data.ok && data.summary) setError(String(data.summary));
+    }
   }
 
   const active = catalog?.status?.provider;
@@ -98,7 +101,10 @@ export function AiViewsTestSection() {
         Uses keys already on <strong>Render</strong> — you do not paste secrets here. Pick a provider,
         run tests, read <strong>SUCCESS</strong> or error codes (
         <code className={styles.lookupCode}>BILLING_REQUIRED</code>,{' '}
-        <code className={styles.lookupCode}>QUOTA_EXCEEDED</code>, etc.). Change provider on Render via{' '}
+        <code className={styles.lookupCode}>QUOTA_EXCEEDED</code>, etc.). In DevTools → Network,
+        <strong> HTTP 200 is normal</strong> even when a step fails — open the <strong>Response</strong>{' '}
+        tab and check <code className={styles.lookupCode}>ok</code> and{' '}
+        <code className={styles.lookupCode}>report.tests</code>. Change provider on Render via{' '}
         <code className={styles.lookupCode}>PORTAL_AI_VIEWS_PROVIDER</code> (e.g.{' '}
         <code className={styles.lookupCode}>cloudflare</code>).
       </p>
