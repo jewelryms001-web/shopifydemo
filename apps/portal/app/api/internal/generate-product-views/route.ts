@@ -8,6 +8,7 @@ import {
   sheetPatchFromGeneratedViews,
 } from '@/lib/product-view-generator';
 import { aiViewsProviderStatus } from '@/lib/ai-views-provider';
+import { formatGeminiQuotaHint } from '@/lib/providers/gemini-ai';
 import { normalizeProductUrl } from '@/lib/sheet-to-product';
 
 export const runtime = 'nodejs';
@@ -81,9 +82,10 @@ export async function POST(req: Request) {
         ? {
             error: views.errors[0] || views.status,
             hint:
-              views.status.includes('NO_MODEL_FACE')
+              formatGeminiQuotaHint(views.errors.join(' ')) ||
+              (views.status.includes('NO_MODEL_FACE')
                 ? 'Connect → Model faces: add a default for Men/Women/Kids/Unisex'
-                : 'Run ai-views-health on the portal to see which Gemini/ImgBB step fails',
+                : 'Run ai-views-health on the portal to see which Gemini/ImgBB step fails'),
           }
         : {}),
     });

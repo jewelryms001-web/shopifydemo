@@ -3,6 +3,7 @@ import { aiViewsProviderStatus } from '../ai-views-provider';
 import {
   geminiApiKey,
   geminiConfigured,
+  geminiConfiguredNativeImageModel,
   geminiConfiguredVisionModel,
   geminiGenerateImage,
   geminiVisionJson,
@@ -56,8 +57,7 @@ export async function runAiViewsHealthCheck(opts?: {
     GEMINI_VISION_MODEL: geminiConfiguredVisionModel(),
     GEMINI_IMAGE_MODE: process.env.GEMINI_IMAGE_MODE?.trim() || '(imagen then native)',
     GEMINI_IMAGE_MODEL: process.env.GEMINI_IMAGE_MODEL?.trim() || 'imagen-3.0-generate-002',
-    GEMINI_NATIVE_IMAGE_MODEL:
-      process.env.GEMINI_NATIVE_IMAGE_MODEL?.trim() || '(fallback chain)',
+    GEMINI_NATIVE_IMAGE_MODEL: geminiConfiguredNativeImageModel(),
     geminiApiKey: keyHint(),
     imgbbConfigured: String(imgbbConfigured()),
   };

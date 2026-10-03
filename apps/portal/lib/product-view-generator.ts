@@ -146,23 +146,22 @@ export async function generateProductViewsForSheetRow(
   if (!out.skipped.includes('back')) tasks.push({ kind: 'back', prompt: prompts.back });
   if (!out.skipped.includes('material')) tasks.push({ kind: 'material', prompt: prompts.material });
 
-  await Promise.all(
-    tasks.map(async ({ kind, prompt }) => {
-      try {
-        const url = await generateViewImage({
-          prompt,
-          label: kind,
-          mockSourceBytes: mockMode ? refBuf : undefined,
-          mockFallbackUrl: mockMode ? referenceUrl : undefined,
-        });
-        if (kind === 'front') out.frontUrl = url;
-        if (kind === 'back') out.backUrl = url;
-        if (kind === 'material') out.materialUrl = url;
-      } catch (e) {
-        out.errors.push(`${kind}: ${e instanceof Error ? e.message : String(e)}`);
-      }
-    }),
-  );
+  // Sequential — 3 image API calls; parallel often burns Gemini quota faster.
+  for (const { kind, prompt } of tasks) {
+    try {
+      const url = await generateViewImage({
+        prompt,
+        label: kind,
+        mockSourceBytes: mockMode ? refBuf : undefined,
+        mockFallbackUrl: mockMode ? referenceUrl : undefined,
+      });
+      if (kind === 'front') out.frontUrl = url;
+      if (kind === 'back') out.backUrl = url;
+      if (kind === 'material') out.materialUrl = url;
+    } catch (e) {
+      out.errors.push(`${kind}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
 
   const haveFront = isReusableView(out.frontUrl);
   const haveBack = isReusableView(out.backUrl);

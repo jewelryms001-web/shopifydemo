@@ -36,10 +36,16 @@ export function geminiConfiguredVisionModel(): string {
   );
 }
 
-const NATIVE_IMAGE_FALLBACKS = [
-  'gemini-2.5-flash-image',
-  'gemini-2.0-flash-preview-image-generation',
-] as const;
+/** Stable image model — avoid *preview* ids (often free-tier limit 0). */
+const NATIVE_IMAGE_FALLBACKS = ['gemini-2.5-flash-image'] as const;
+
+export function geminiConfiguredNativeImageModel(): string {
+  const raw = process.env.GEMINI_NATIVE_IMAGE_MODEL?.trim() || 'gemini-2.5-flash-image';
+  if (/preview-image|preview-image-generation/i.test(raw)) {
+    return 'gemini-2.5-flash-image';
+  }
+  return raw;
+}
 
 function modelsToTry(configured: string | undefined, fallbacks: readonly string[]): string[] {
   const out: string[] = [];
@@ -58,6 +64,23 @@ function visionModelsToTry(): string[] {
 
 function isModelUnavailableMessage(msg: string): boolean {
   return /no longer available|not found|does not exist|deprecated|invalid model/i.test(msg);
+}
+
+function isRetriableImageError(msg: string): boolean {
+  return (
+    isModelUnavailableMessage(msg) ||
+    /quota exceeded|rate limit|billing|free_tier|limit:\s*0/i.test(msg)
+  );
+}
+
+export function formatGeminiQuotaHint(message: string): string | null {
+  if (!/quota exceeded|free_tier|billing details/i.test(message)) return null;
+  return (
+    'Google AI free tier does not include image generation for this model (limit 0). ' +
+    'Enable billing at https://aistudio.google.com or set PORTAL_AI_VIEWS_PROVIDER=replicate|fal|openai. ' +
+    'On Render use GEMINI_NATIVE_IMAGE_MODEL=gemini-2.5-flash-image (not *preview-image*). ' +
+    'Vision can stay on GEMINI_MODEL=gemini-3.5-flash-lite.'
+  );
 }
 
 async function geminiGenerateContentVision(
@@ -193,10 +216,7 @@ async function geminiNativeImageGenerateOne(model: string, prompt: string): Prom
 }
 
 async function geminiNativeImageGenerate(prompt: string): Promise<Buffer> {
-  const models = modelsToTry(
-    process.env.GEMINI_NATIVE_IMAGE_MODEL,
-    NATIVE_IMAGE_FALLBACKS,
-  );
+  const models = modelsToTry(geminiConfiguredNativeImageModel(), NATIVE_IMAGE_FALLBACKS);
   let lastErr: Error | null = null;
   for (const model of models) {
     try {
@@ -204,9 +224,11 @@ async function geminiNativeImageGenerate(prompt: string): Promise<Buffer> {
     } catch (e) {
       const err = e instanceof Error ? e : new Error(String(e));
       lastErr = err;
-      if (!isModelUnavailableMessage(err.message)) throw err;
+      if (!isRetriableImageError(err.message)) throw err;
     }
   }
+  const hint = lastErr ? formatGeminiQuotaHint(lastErr.message) : null;
+  if (hint) throw new Error(`${lastErr!.message.split('\n')[0]} — ${hint}`);
   throw lastErr || new Error('Gemini native image generation failed');
 }
 
