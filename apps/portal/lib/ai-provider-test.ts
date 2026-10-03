@@ -189,6 +189,7 @@ export async function testAiProvider(
             const buf = await cloudflareGenerateImage({
               prompt: 'Studio product photo test, neutral grey background',
               referenceImage: refBuf,
+              allowTextFallback: false,
             });
             return `img2img bytes=${buf.length}`;
           }),

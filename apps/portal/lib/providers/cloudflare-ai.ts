@@ -34,16 +34,16 @@ export function cloudflareTextImageModel(): string {
   );
 }
 
+/** Free-tier-friendly img2img models (Runway img2img is often account-blocked). */
 const DEFAULT_REFERENCE_MODELS = [
   '@cf/stabilityai/stable-diffusion-xl-base-1.0',
-  '@cf/runwayml/stable-diffusion-v1-5-img2img',
+  '@cf/lykon/dreamshaper-8-lcm',
 ];
 
 /** True when Workers AI exposes an image/reference input for this model id. */
 export function modelSupportsImg2Img(model: string): boolean {
   const id = model.trim().toLowerCase();
   if (!id) return false;
-  // Documented txt2img-only on CF (OpenAPI lists image_b64 but runtime has no image tensor).
   if (id.includes('lightning') || id.includes('flux-1-schnell')) return false;
   if (/img2img|inpaint/.test(id)) return true;
   if (id.includes('stable-diffusion-xl-base')) return true;
@@ -62,6 +62,10 @@ export function cloudflareReferenceModelCandidates(): string[] {
     if (m && modelSupportsImg2Img(m) && !out.includes(m)) out.push(m);
   }
   return out;
+}
+
+function textFallbackEnabled(): boolean {
+  return process.env.CLOUDFLARE_IMG2IMG_FALLBACK_TEXT !== 'false';
 }
 
 /** Cloudflare routes model ids as path segments — do not encode `/` in the model slug. */
@@ -100,11 +104,8 @@ function buildBody(opts: {
     body.strength = Number(process.env.CLOUDFLARE_IMG2IMG_STRENGTH || 0.55) || 0.55;
     body.num_steps = Number(process.env.CLOUDFLARE_AI_STEPS || 20) || 20;
     body.guidance = Number(process.env.CLOUDFLARE_AI_GUIDANCE || 7.5) || 7.5;
-    if (/stable-diffusion-xl-base/i.test(opts.model)) {
-      body.width = Number(process.env.CLOUDFLARE_AI_WIDTH || 1024) || 1024;
-      body.height = Number(process.env.CLOUDFLARE_AI_HEIGHT || 1024) || 1024;
-    }
-    if (/img2img/i.test(opts.model)) {
+    // Runway img2img accepts raw byte array; SDXL/dreamshaper use image_b64 only.
+    if (/img2img/i.test(opts.model) && !/stable-diffusion-xl|dreamshaper/i.test(opts.model)) {
       body.image = Array.from(new Uint8Array(opts.referenceImage));
     }
   }
@@ -159,6 +160,8 @@ async function runModel(model: string, body: Record<string, unknown>): Promise<B
 export async function cloudflareGenerateImage(opts: {
   prompt: string;
   referenceImage?: Buffer;
+  /** When false, do not fall back to Flux text-only if img2img models all fail (test lab). */
+  allowTextFallback?: boolean;
 }): Promise<Buffer> {
   const token = cloudflareApiToken();
   if (!token || !cloudflareAccountId()) {
@@ -166,15 +169,16 @@ export async function cloudflareGenerateImage(opts: {
   }
 
   const hasRef = Boolean(opts.referenceImage?.length);
+  const allowTextFallback = opts.allowTextFallback ?? textFallbackEnabled();
 
   if (hasRef && opts.referenceImage) {
     const candidates = cloudflareReferenceModelCandidates();
     if (!candidates.length) {
       throw new Error(
-        'No img2img Cloudflare model configured. Set CLOUDFLARE_AI_IMAGE_MODEL=@cf/stabilityai/stable-diffusion-xl-base-1.0 (SDXL Lightning is text-only — no reference image).',
+        'No img2img Cloudflare model configured. Set CLOUDFLARE_AI_IMAGE_MODEL=@cf/stabilityai/stable-diffusion-xl-base-1.0',
       );
     }
-    let lastErr = 'No reference-capable Cloudflare model succeeded';
+    const attempts: string[] = [];
     for (const model of candidates) {
       const body = buildBody({ ...opts, model });
       if (!body.image_b64) continue;
@@ -182,12 +186,21 @@ export async function cloudflareGenerateImage(opts: {
         return await runModel(model, body);
       } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
-        lastErr = `${model}: ${message}`;
-        if (!shouldTryNextModel(message)) throw e;
+        attempts.push(`${model}: ${message}`);
+        if (!shouldTryNextModel(message)) {
+          throw new Error(attempts.join(' | '));
+        }
       }
     }
+
+    if (allowTextFallback) {
+      const textModel = cloudflareTextImageModel();
+      const buf = await runModel(textModel, buildBody({ prompt: opts.prompt, model: textModel }));
+      return buf;
+    }
+
     throw new Error(
-      `${lastErr}. Use CLOUDFLARE_AI_IMAGE_MODEL=@cf/stabilityai/stable-diffusion-xl-base-1.0 — not SDXL Lightning (reference image unsupported).`,
+      `${attempts.join(' | ')}. Remove CLOUDFLARE_AI_IMAGE_FALLBACKS if it lists Runway (blocked on free accounts). Set CLOUDFLARE_IMG2IMG_FALLBACK_TEXT=true to allow Flux text-only when img2img fails.`,
     );
   }
 
