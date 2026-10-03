@@ -15,34 +15,43 @@ export function geminiConfigured(): boolean {
   return Boolean(geminiApiKey());
 }
 
-function visionModel(): string {
-  return process.env.GEMINI_VISION_MODEL?.trim() || 'gemini-2.0-flash';
+/** Newest-first; skip retired ids like gemini-2.0-flash when API rejects them. */
+const VISION_MODEL_FALLBACKS = [
+  'gemini-2.5-flash',
+  'gemini-1.5-flash',
+  'gemini-2.0-flash-lite',
+  'gemini-1.5-flash-8b',
+] as const;
+
+const NATIVE_IMAGE_FALLBACKS = [
+  'gemini-2.5-flash-image',
+  'gemini-2.0-flash-preview-image-generation',
+] as const;
+
+function modelsToTry(configured: string | undefined, fallbacks: readonly string[]): string[] {
+  const out: string[] = [];
+  const add = (m: string) => {
+    const t = m.trim();
+    if (t && !out.includes(t)) out.push(t);
+  };
+  add(configured || '');
+  for (const m of fallbacks) add(m);
+  return out;
 }
 
-function imageModel(): string {
-  return process.env.GEMINI_IMAGE_MODEL?.trim() || 'imagen-3.0-generate-002';
+function visionModelsToTry(): string[] {
+  return modelsToTry(process.env.GEMINI_VISION_MODEL, VISION_MODEL_FALLBACKS);
 }
 
-export async function geminiVisionJson(opts: {
-  instruction: string;
-  images: Buffer[];
-}): Promise<Record<string, unknown>> {
+function isModelUnavailableMessage(msg: string): boolean {
+  return /no longer available|not found|does not exist|deprecated|invalid model/i.test(msg);
+}
+
+async function geminiGenerateContentVision(
+  model: string,
+  parts: Array<{ text?: string; inline_data?: { mime_type: string; data: string } }>,
+): Promise<Record<string, unknown>> {
   const key = geminiApiKey();
-  if (!key) throw new Error('GEMINI_API_KEY not set (Google AI Studio)');
-
-  const parts: Array<{ text?: string; inline_data?: { mime_type: string; data: string } }> = [
-    { text: opts.instruction },
-  ];
-  for (const img of opts.images) {
-    parts.push({
-      inline_data: {
-        mime_type: mimeFromBuffer(img),
-        data: img.toString('base64'),
-      },
-    });
-  }
-
-  const model = visionModel();
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
   const res = await fetch(url, {
     method: 'POST',
@@ -62,7 +71,8 @@ export async function geminiVisionJson(opts: {
     candidates?: { content?: { parts?: { text?: string }[] } }[];
   };
   if (!res.ok) {
-    throw new Error(json.error?.message || `Gemini vision HTTP ${res.status}`);
+    const msg = json.error?.message || `Gemini vision HTTP ${res.status}`;
+    throw new Error(msg);
   }
   const text = json.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '{}';
   try {
@@ -70,6 +80,45 @@ export async function geminiVisionJson(opts: {
   } catch {
     return { raw: text };
   }
+}
+
+function imageModel(): string {
+  return process.env.GEMINI_IMAGE_MODEL?.trim() || 'imagen-3.0-generate-002';
+}
+
+export async function geminiVisionJson(opts: {
+  instruction: string;
+  images: Buffer[];
+}): Promise<Record<string, unknown>> {
+  if (!geminiConfigured()) throw new Error('GEMINI_API_KEY not set (Google AI Studio)');
+
+  const parts: Array<{ text?: string; inline_data?: { mime_type: string; data: string } }> = [
+    { text: opts.instruction },
+  ];
+  for (const img of opts.images) {
+    parts.push({
+      inline_data: {
+        mime_type: mimeFromBuffer(img),
+        data: img.toString('base64'),
+      },
+    });
+  }
+
+  const models = visionModelsToTry();
+  let lastErr: Error | null = null;
+  for (const model of models) {
+    try {
+      return await geminiGenerateContentVision(model, parts);
+    } catch (e) {
+      const err = e instanceof Error ? e : new Error(String(e));
+      lastErr = err;
+      if (!isModelUnavailableMessage(err.message)) throw err;
+    }
+  }
+  throw new Error(
+    lastErr?.message ||
+      `Gemini vision failed for models: ${models.join(', ')}. Set GEMINI_VISION_MODEL=gemini-2.5-flash on Render.`,
+  );
 }
 
 async function geminiImagenGenerate(prompt: string): Promise<Buffer> {
@@ -98,10 +147,8 @@ async function geminiImagenGenerate(prompt: string): Promise<Buffer> {
   return Buffer.from(b64, 'base64');
 }
 
-async function geminiNativeImageGenerate(prompt: string): Promise<Buffer> {
+async function geminiNativeImageGenerateOne(model: string, prompt: string): Promise<Buffer> {
   const key = geminiApiKey();
-  const model =
-    process.env.GEMINI_NATIVE_IMAGE_MODEL?.trim() || 'gemini-2.0-flash-preview-image-generation';
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
   const res = await fetch(url, {
     method: 'POST',
@@ -130,6 +177,24 @@ async function geminiNativeImageGenerate(prompt: string): Promise<Buffer> {
     if (data) return Buffer.from(data, 'base64');
   }
   throw new Error('Gemini image: no inline_data in response');
+}
+
+async function geminiNativeImageGenerate(prompt: string): Promise<Buffer> {
+  const models = modelsToTry(
+    process.env.GEMINI_NATIVE_IMAGE_MODEL,
+    NATIVE_IMAGE_FALLBACKS,
+  );
+  let lastErr: Error | null = null;
+  for (const model of models) {
+    try {
+      return await geminiNativeImageGenerateOne(model, prompt);
+    } catch (e) {
+      const err = e instanceof Error ? e : new Error(String(e));
+      lastErr = err;
+      if (!isModelUnavailableMessage(err.message)) throw err;
+    }
+  }
+  throw lastErr || new Error('Gemini native image generation failed');
 }
 
 export async function geminiGenerateImage(prompt: string): Promise<Buffer> {
