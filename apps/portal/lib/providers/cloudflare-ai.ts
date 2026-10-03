@@ -88,6 +88,8 @@ function buildBody(opts: {
 
   const useRef = opts.referenceImage?.length && modelAcceptsReferenceImage(opts.model);
   if (useRef && opts.referenceImage) {
+    // SDXL expects the `image` byte tensor; some models also accept image_b64.
+    body.image = Array.from(new Uint8Array(opts.referenceImage));
     body.image_b64 = opts.referenceImage.toString('base64');
     body.strength = Number(process.env.CLOUDFLARE_IMG2IMG_STRENGTH || 0.55) || 0.55;
     body.num_steps = Number(process.env.CLOUDFLARE_AI_STEPS || 20) || 20;

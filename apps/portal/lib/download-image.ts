@@ -1,3 +1,5 @@
+import { parsePublicImageUrl } from './public-image-url';
+
 const DEFAULT_ACCEPT =
   'image/avif,image/webp,image/apng,image/*,*/*;q=0.8';
 
@@ -5,7 +7,8 @@ export async function downloadImageBuffer(
   url: string,
   opts?: { timeoutMs?: number },
 ): Promise<{ buffer: Buffer; contentType: string }> {
-  const u = String(url || '').trim().replace(/&amp;/g, '&');
+  const raw = String(url || '').trim().replace(/&amp;/g, '&');
+  const u = parsePublicImageUrl(raw) || raw;
   if (!u.startsWith('http')) {
     throw new Error('Invalid image URL');
   }

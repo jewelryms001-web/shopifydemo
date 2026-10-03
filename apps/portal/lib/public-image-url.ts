@@ -10,5 +10,9 @@ export function parsePublicImageUrl(raw: unknown): string | null {
   }
   if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
   if (!u.hostname) return null;
+  // Common paste typo from ImgBB UI (i.ibb.co.com → i.ibb.co)
+  if (u.hostname === 'i.ibb.co.com') {
+    u.hostname = 'i.ibb.co';
+  }
   return u.toString();
 }

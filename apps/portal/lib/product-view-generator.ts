@@ -138,7 +138,7 @@ export async function generateProductViewsForSheetRow(
     : await resolveModelFaceForRun({ modelFaceId: null, audience: audienceHint });
   if (!face) {
     out.status = `${IMAGE_VIEWS_STATUS.FAILED}:NO_MODEL_FACE`;
-    out.errors.push('Upload model face (front + optional ¾/side/material URLs) on Connect');
+    out.errors.push('Add a model face on Connect (front photo only — ¾/side/skin URLs optional)');
     return out;
   }
   out.modelFaceId = face.id;

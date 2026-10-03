@@ -90,8 +90,9 @@ export function ModelFacesSection() {
     <section className={styles.lookupHelp} style={{ marginTop: '1.5rem' }}>
       <h2 className={styles.lookupHeading}>Model faces (AI views)</h2>
       <p className={styles.lookupHelpText}>
-        Add your model reference set — <strong>front</strong> (file/URL below) plus optional{' '}
-        <strong>¾ angle, side, material/skin</strong> URLs. AI views send all refs to Gemini (vision)
+        <strong>Front photo only is required.</strong> Optional extra refs (¾ angle, side, skin) improve
+        vision prompts when provided — leave them blank if you only have one headshot. AI views send
+        whatever refs you saved to Gemini (vision)
         and Nano Banana / image API for studio, lifestyle, streetwear, and premium scenes. Sheet:{' '}
         <strong>Product reference URL</strong> (flat/mannequin), <strong>Image scene preset</strong>{' '}
         (comma-separated scene ids).
@@ -188,23 +189,28 @@ export function ModelFacesSection() {
               accept="image/jpeg,image/png,image/webp"
               disabled={uploading === block.id}
             />
-            <p className={styles.lookupHint}>Front: URL <em>or</em> file. Optional angle refs (https):</p>
+            <p className={styles.lookupHint}>
+              Front (required): paste <strong>Direct link</strong> from ImgBB (<code className={styles.lookupCode}>https://i.ibb.co/…</code>) or choose a file.
+            </p>
+            <p className={styles.lookupHint} style={{ marginTop: '0.35rem' }}>
+              Optional — skip all three if you only have the front image:
+            </p>
             <input
               className={styles.lookupInput}
               name="refThreeQuarterUrl"
-              placeholder="¾ angle face URL"
+              placeholder="Optional: ¾ angle face URL"
               disabled={uploading === block.id}
             />
             <input
               className={styles.lookupInput}
               name="refSideUrl"
-              placeholder="Side profile face URL"
+              placeholder="Optional: side profile face URL"
               disabled={uploading === block.id}
             />
             <input
               className={styles.lookupInput}
               name="refMaterialUrl"
-              placeholder="Skin / material reference URL (optional)"
+              placeholder="Optional: skin / material reference URL"
               disabled={uploading === block.id}
             />
             <label className={styles.lookupHint}>
