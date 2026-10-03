@@ -84,12 +84,20 @@ export async function POST(req: Request) {
       { status: 400 },
     );
   }
-  if (!(file instanceof File) || file.size === 0) {
+  if (
+    !fileEntry ||
+    typeof fileEntry === 'string' ||
+    typeof (fileEntry as Blob).arrayBuffer !== 'function'
+  ) {
     return NextResponse.json({ error: 'file is required (jpeg/png/webp)' }, { status: 400 });
+  }
+  const fileBlob = fileEntry as Blob;
+  if (fileBlob.size === 0) {
+    return NextResponse.json({ error: 'file is empty' }, { status: 400 });
   }
 
   try {
-    const buf = Buffer.from(await file.arrayBuffer());
+    const buf = Buffer.from(await fileBlob.arrayBuffer());
     const safeName = `${audience}-${name}`.replace(/[^\w.-]+/g, '_').slice(0, 80);
     const uploaded = await uploadToImgbb(buf, { name: safeName });
 
