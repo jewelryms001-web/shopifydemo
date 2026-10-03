@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { findSheetRowByUrl } from '@/lib/google-sheets';
+import { imageViewsSummary, resolveGeneratedFrontUrl } from '@/lib/image-views';
 import { getJob, getRunSnapshotByJobId } from '@/lib/jobs-pg';
 import {
   isPortalCancelledJob,
@@ -21,12 +22,18 @@ export const runtime = 'nodejs';
 type Params = { params: Promise<{ id: string }> };
 
 function buildSheetPreview(row: Record<string, string>) {
+  const views = imageViewsSummary(row);
   return {
     scrapeStatus: row['Scrape Status'] || '',
     qaStatus: row['QA Status'] || '',
     title: row['Title'] || '',
     productImageUrl: row['Product image URL'] || '',
-    generatedImageUrl: row['Generated Image URL'] || '',
+    generatedImageUrl: resolveGeneratedFrontUrl(row),
+    generatedFrontUrl: views.frontUrl,
+    generatedBackUrl: views.backUrl,
+    generatedMaterialUrl: views.materialUrl,
+    imageViewsStatus: views.status,
+    modelFaceId: views.modelFaceId,
     shopifyProductUrl: normalizeSheetCellUrl(row['Shopify Product URL'] || ''),
     vendor: row['Vendor'] || '',
   };
@@ -174,7 +181,7 @@ async function getJobPollResponse(params: Promise<{ id: string }>) {
     waitingHint:
       row && isSheetRowWaitingForShopify(row)
         ? (() => {
-            const hasImgbb = Boolean(String(row['Generated Image URL'] || '').trim());
+            const hasImgbb = Boolean(resolveGeneratedFrontUrl(row).trim());
             const batch = String(row['Batch run'] || '').trim().toUpperCase();
             return [
               'QA passed — Shopify step still running (Create product → Download ImgBB for Shopify → image upload).',

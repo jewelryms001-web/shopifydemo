@@ -394,7 +394,9 @@
             "QA Status": "={{ $('Check text overlap').item.json.overlap_fail ? 'FAIL_COPY' : (JSON.parse($('AI QA score listing').item.json.output[0].content[0].text.replace(/```json|```/g, '').trim()).quality_score >= 90 ? 'PASS' : 'FAIL') }}",
             "Generated Image URL": "={{ $('Resolve product image').item.json.data.image.url || $('Resolve product image').item.json.data.url || $('Resolve product image').item.json.data.display_url || '' }}",
             "Overlap %": "={{ $('Check text overlap').item.json.overlap_percent }}",
-            "QA Issues": "={{ (() => { const q = JSON.parse($('AI QA score listing').item.json.output[0].content[0].text.replace(/```json|```/g, '').trim()); const o = $('Check text overlap').item.json; return [o.overlap_summary, ...(q.issues || [])].filter(Boolean).join(' | '); })() }}"
+            "QA Issues": "={{ (() => { const q = JSON.parse($('AI QA score listing').item.json.output[0].content[0].text.replace(/```json|```/g, '').trim()); const o = $('Check text overlap').item.json; return [o.overlap_summary, ...(q.issues || [])].filter(Boolean).join(' | '); })() }}",
+            "Generated Front URL": "={{ $('Resolve product image').item.json.data.image.url || $('Resolve product image').item.json.data.url || $('Resolve product image').item.json.data.display_url || '' }}",
+            "Image views status": "PHOTOROOM_FRONT"
           },
           "matchingColumns": [
             "Product URL"
@@ -633,7 +635,9 @@
             "Product category": "={{ (() => {\n  try {\n    const g = $('Parse GraphQL enrich result').first().json;\n    if (g?.shopify_type) return g.shopify_type;\n  } catch {}\n  try {\n    return $('Build Shopify product').first().json.shopify_payload?.product?.product_type || '';\n  } catch {}\n  return '';\n})() }}",
             "Type": "={{ (() => {\n  try {\n    const g = $('Parse GraphQL enrich result').first().json;\n    if (g?.shopify_type) return g.shopify_type;\n  } catch {}\n  try {\n    return $('Build Shopify product').first().json.shopify_payload?.product?.product_type || '';\n  } catch {}\n  return '';\n})() }}",
             "Variant build source": "={{ $('Build Shopify product').item.json.variant_build_source || $('Build Shopify product').item.json.variant_source || '' }}",
-            "Variant build count": "={{ $('Build Shopify product').item.json.variant_count || '' }}"
+            "Variant build count": "={{ $('Build Shopify product').item.json.variant_count || '' }}",
+            "Generated Front URL": "={{ $('Resolve product image').item.json.data.image.url || $('Resolve product image').item.json.data.url || $('Resolve product image').item.json.data.display_url || '' }}",
+            "Image views status": "PHOTOROOM_FRONT"
           },
           "matchingColumns": [
             "Product URL"

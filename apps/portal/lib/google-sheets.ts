@@ -1,6 +1,11 @@
 import { google } from 'googleapis';
 import type { AudienceGender } from './audience-gender';
 import {
+  resolveGeneratedFrontUrl,
+  SHEET_COL_GENERATED_IMAGE,
+  SHEET_IMAGE_VIEW_PRESERVE_ON_RETRY,
+} from './image-views';
+import {
   enrichProductUrl,
   SHEET_COLUMNS_PRESERVE_ON_RETRY,
   SHEET_COLUMNS_TO_CLEAR,
@@ -352,9 +357,15 @@ export async function prepareSheetRowForProductUrl(
     });
     if (opts?.audienceLabel?.trim()) enrichment['Target audience'] = opts.audienceLabel.trim();
     if (existing?.SKU) enrichment.SKU = existing.SKU;
-    const prevImage = String(existing?.['Generated Image URL'] ?? '').trim();
+    const prevImage = resolveGeneratedFrontUrl(existing ?? {});
     if (isReusableImgbbUrl(prevImage)) {
-      enrichment['Generated Image URL'] = prevImage;
+      enrichment[SHEET_COL_GENERATED_IMAGE] = prevImage;
+      enrichment['Generated Front URL'] = prevImage;
+    }
+    for (const col of SHEET_IMAGE_VIEW_PRESERVE_ON_RETRY) {
+      if (col === SHEET_COL_GENERATED_IMAGE || col === 'Generated Front URL') continue;
+      const prev = String(existing?.[col] ?? '').trim();
+      if (prev) enrichment[col] = prev;
     }
     const rowValues = buildRowValues(grid.headers, enrichment, true);
     await writeSheetRow(

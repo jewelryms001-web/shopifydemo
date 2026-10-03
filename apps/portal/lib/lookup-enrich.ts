@@ -665,13 +665,17 @@ export const SHEET_COLUMNS_TO_CLEAR = [
   'Overlap %',
   'QA Issues',
   'URL handle',
+  'Generated Front URL',
+  'Generated Back URL',
+  'Generated Material URL',
+  'Image views status',
   'Shopify Image URL',
   'Shopify Product URL',
   'Batch run',
 ] as const;
 
 /** Kept on portal RETRY so n8n can skip Photoroom + ImgBB re-upload. */
-export const SHEET_COLUMNS_PRESERVE_ON_RETRY = ['Generated Image URL'] as const;
+export { SHEET_IMAGE_VIEW_PRESERVE_ON_RETRY as SHEET_COLUMNS_PRESERVE_ON_RETRY } from '@/lib/image-views';
 
 /**
  * Compute sheet starter pack + which lookup rules matched (for admin preview).

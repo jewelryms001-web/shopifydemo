@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { findSheetRowByUrl } from '@/lib/google-sheets';
+import { imageViewsSummary, resolveGeneratedFrontUrl } from '@/lib/image-views';
 import {
   isSheetRowComplete,
   mapSheetRowToProduct,
@@ -34,12 +35,18 @@ export async function GET(req: Request) {
 
     const product = mapSheetRowToProduct(row, url);
     const shopify = product.shopifyProductUrl || '';
+    const views = imageViewsSummary(row);
     const sheetPreview = {
       scrapeStatus: row['Scrape Status'] || '',
       qaStatus: row['QA Status'] || '',
       title: row['Title'] || '',
       productImageUrl: row['Product image URL'] || '',
-      generatedImageUrl: row['Generated Image URL'] || '',
+      generatedImageUrl: resolveGeneratedFrontUrl(row),
+      generatedFrontUrl: views.frontUrl,
+      generatedBackUrl: views.backUrl,
+      generatedMaterialUrl: views.materialUrl,
+      imageViewsStatus: views.status,
+      modelFaceId: views.modelFaceId,
       shopifyProductUrl: shopify,
       vendor: row['Vendor'] || '',
     };

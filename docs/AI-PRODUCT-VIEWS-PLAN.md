@@ -1,6 +1,8 @@
 # AI product views — front (your model), back, material
 
-Plan only. Not built. Clients asked for this on top of the current run, including batch, and it has to fit a later multi-tenant portal.
+**A1 (sheet + portal schema):** built on branch `Clouddocs-price-and-ai-views-6a4f` — new columns in `sheet-products.csv`, portal types, clear/preserve on RETRY, n8n writes `Generated Front URL` + `Image views status = PHOTOROOM_FRONT` alongside legacy `Generated Image URL`. Live Google Sheet: insert the five new headers before `Generated Image URL` on Master_Sheetv1 (or re-import row 1 from CSV).
+
+Clients asked for this on top of the current run, including batch, and it has to fit a later multi-tenant portal.
 
 ## What the client wants
 
@@ -95,7 +97,7 @@ n8n should not hold the face file or the provider key inside the workflow JSON. 
 
 ## Build order
 
-1. Document and sheet columns only (this file). No provider call yet.
+1. ~~Document and sheet columns only (this file). No provider call yet.~~ **Done (A1).**
 2. Models upload + Product tab: one face, three views, three URLs, Shopify gets three images. Competitor photo is not uploaded.
 3. Batch: face on each row, live Front / Back / Material status, retry skips finished views.
 4. Tenant id on faces and on stored files when the second store exists. No change to the three view types.

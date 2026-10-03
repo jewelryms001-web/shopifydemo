@@ -1,3 +1,8 @@
+import {
+  resolveGeneratedFrontUrl,
+  resolveImageViewsStatus,
+  SHEET_COL_GENERATED_IMAGE,
+} from './image-views';
 import type { ProductRecord } from './product-types';
 import { describeTaxonomyGid } from './taxonomy-suggest';
 import { EMPTY_PRODUCT } from './product-types';
@@ -27,6 +32,16 @@ export function mergeProductFromLiveSheet(
   }
   if (!String(out.urlHandle || '').trim() && live.urlHandle) {
     out.urlHandle = live.urlHandle;
+  }
+  for (const key of [
+    'generatedFrontUrl',
+    'generatedBackUrl',
+    'generatedMaterialUrl',
+    'imageViewsStatus',
+    'modelFaceId',
+    'generatedImageUrl',
+  ] as const) {
+    if (!String(out[key] || '').trim() && live[key]) out[key] = live[key];
   }
   if (out.status === 'DRAFT' && live.status) out.status = live.status;
   return out;
@@ -97,7 +112,13 @@ export function mapSheetRowToProduct(
     overlapPercent: num('Overlap %'),
     qaIssues: g('QA Issues'),
     urlHandle: g('URL handle'),
-    generatedImageUrl: g('Generated Image URL'),
+    generatedFrontUrl: g('Generated Front URL') || resolveGeneratedFrontUrl(row as Record<string, string>),
+    generatedBackUrl: g('Generated Back URL'),
+    generatedMaterialUrl: g('Generated Material URL'),
+    imageViewsStatus: resolveImageViewsStatus(row),
+    modelFaceId: g('Model face ID'),
+    generatedImageUrl:
+      g('Generated Image URL') || resolveGeneratedFrontUrl(row),
     shopifyImageUrl: g('Shopify Image URL'),
     shopifyProductUrl: g('Shopify Product URL'),
     taxonomyCategoryGid: (() => {
@@ -160,7 +181,11 @@ export const SHEET_PROGRESS_FINGERPRINT_KEYS = [
   'QA Status',
   'Shopify Product URL',
   'Batch run',
-  'Generated Image URL',
+  'Generated Front URL',
+  'Generated Back URL',
+  'Generated Material URL',
+  'Image views status',
+  SHEET_COL_GENERATED_IMAGE,
 ] as const;
 
 export function sheetRowFingerprint(row: Record<string, string>) {
