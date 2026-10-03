@@ -8,11 +8,24 @@ export type CloudinaryConfig = {
   folder: string;
 };
 
+/** Dashboard copy sometimes includes literal `<` `>` around key/secret — strip them. */
+function unwrapCloudinaryCredential(value: string): string {
+  let v = value.trim();
+  if (v.startsWith('<') && v.endsWith('>') && v.length > 2) {
+    v = v.slice(1, -1).trim();
+  }
+  return v;
+}
+
 function parseCloudinaryUrl(raw: string): Partial<CloudinaryConfig> | null {
   const s = raw.trim();
   const m = /^cloudinary:\/\/([^:]+):([^@]+)@([^/?]+)/i.exec(s);
   if (!m) return null;
-  return { apiKey: m[1], apiSecret: m[2], cloudName: m[3] };
+  return {
+    apiKey: unwrapCloudinaryCredential(m[1]),
+    apiSecret: unwrapCloudinaryCredential(m[2]),
+    cloudName: unwrapCloudinaryCredential(m[3]),
+  };
 }
 
 export function cloudinaryConfig(): CloudinaryConfig | null {
@@ -20,11 +33,15 @@ export function cloudinaryConfig(): CloudinaryConfig | null {
     ? parseCloudinaryUrl(process.env.CLOUDINARY_URL)
     : null;
 
-  const cloudName =
-    process.env.CLOUDINARY_CLOUD_NAME?.trim() || fromUrl?.cloudName || '';
-  const apiKey = process.env.CLOUDINARY_API_KEY?.trim() || fromUrl?.apiKey || '';
-  const apiSecret =
-    process.env.CLOUDINARY_API_SECRET?.trim() || fromUrl?.apiSecret || '';
+  const cloudName = unwrapCloudinaryCredential(
+    process.env.CLOUDINARY_CLOUD_NAME?.trim() || fromUrl?.cloudName || '',
+  );
+  const apiKey = unwrapCloudinaryCredential(
+    process.env.CLOUDINARY_API_KEY?.trim() || fromUrl?.apiKey || '',
+  );
+  const apiSecret = unwrapCloudinaryCredential(
+    process.env.CLOUDINARY_API_SECRET?.trim() || fromUrl?.apiSecret || '',
+  );
   const folder =
     process.env.CLOUDINARY_FOLDER?.trim() || 'shopify-portal-ai-views';
 
