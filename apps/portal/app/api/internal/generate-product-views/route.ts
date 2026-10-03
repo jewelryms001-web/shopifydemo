@@ -17,15 +17,15 @@ export async function POST(req: Request) {
   if (authFail) return authFail;
 
   if (!aiProductViewsEnabled()) {
-    return NextResponse.json(
-      {
-        ok: false,
-        skipPhotoroom: false,
-        error:
-          'AI views off — set OPENAI_API_KEY, IMGBB_API_KEY, and PORTAL_AI_VIEWS_ENABLED (not false)',
-      },
-      { status: 503 },
-    );
+    // 200 so n8n HTTP node does not stop the run; downstream uses skipPhotoroom → Photoroom.
+    return NextResponse.json({
+      ok: false,
+      skipPhotoroom: false,
+      skipped: true,
+      reason: 'AI views not configured',
+      hint:
+        'On Render set OPENAI_API_KEY and IMGBB_API_KEY (keep PORTAL_AI_VIEWS_ENABLED unset or true). Until then the workflow uses Photoroom for the front image.',
+    });
   }
 
   let body: { product_url?: string; productUrl?: string; force?: boolean };
