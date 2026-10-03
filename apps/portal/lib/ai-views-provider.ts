@@ -3,6 +3,7 @@
 import { falConfigured } from './providers/fal-ai';
 import { geminiConfigured } from './providers/gemini-ai';
 import { replicateConfigured } from './providers/replicate-ai';
+import { cloudflareConfigured } from './providers/cloudflare-ai';
 import { leonardoConfigured } from './providers/leonardo-ai';
 import { stabilityConfigured } from './providers/stability-ai';
 import { openAiConfigured } from './openai-images';
@@ -13,6 +14,7 @@ export type AiViewsProvider =
   | 'mock'
   | 'gemini'
   | 'leonardo'
+  | 'cloudflare'
   | 'replicate'
   | 'fal'
   | 'stability';
@@ -21,6 +23,7 @@ export const AI_VIEWS_PROVIDERS: AiViewsProvider[] = [
   'openai',
   'gemini',
   'leonardo',
+  'cloudflare',
   'replicate',
   'fal',
   'stability',
@@ -44,6 +47,10 @@ const PROVIDER_ALIASES: Record<string, AiViewsProvider> = {
   'stability-ai': 'stability',
   leonardo: 'leonardo',
   'leonardo-ai': 'leonardo',
+  cloudflare: 'cloudflare',
+  'cloudflare-ai': 'cloudflare',
+  workers: 'cloudflare',
+  'workers-ai': 'cloudflare',
 };
 
 export function parseAiViewsProvider(raw: string | undefined): AiViewsProvider | null {
@@ -68,6 +75,8 @@ export function providerHasCredentials(provider: AiViewsProvider): boolean {
       return stabilityConfigured();
     case 'leonardo':
       return leonardoConfigured();
+    case 'cloudflare':
+      return cloudflareConfigured();
     default:
       return false;
   }
@@ -75,7 +84,7 @@ export function providerHasCredentials(provider: AiViewsProvider): boolean {
 
 /** First provider with credentials (OpenAI → Gemini → Replicate → Fal → Stability). */
 export function detectAiViewsProvider(): AiViewsProvider | null {
-  for (const p of ['openai', 'gemini', 'leonardo', 'replicate', 'fal', 'stability'] as AiViewsProvider[]) {
+  for (const p of ['openai', 'gemini', 'cloudflare', 'leonardo', 'replicate', 'fal', 'stability'] as AiViewsProvider[]) {
     if (providerHasCredentials(p)) return p;
   }
   return null;

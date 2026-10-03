@@ -208,6 +208,7 @@ export async function generateProductViewsForSheetRow(
           label: `${scene}-front`,
           mockSourceBytes: mockMode ? refBuf : undefined,
           mockFallbackUrl: mockMode ? referenceUrl : undefined,
+          referenceImageBytes: faceBuffers[0] || refBuf,
         });
         sceneUrls.front = url;
         if (isPrimary) out.frontUrl = url;
@@ -225,6 +226,7 @@ export async function generateProductViewsForSheetRow(
           label: `${scene}-back`,
           mockSourceBytes: mockMode ? refBuf : undefined,
           mockFallbackUrl: mockMode ? referenceUrl : undefined,
+          referenceImageBytes: refBuf,
         });
         sceneUrls.back = url;
         if (isPrimary) out.backUrl = url;
@@ -246,6 +248,7 @@ export async function generateProductViewsForSheetRow(
           label: 'material',
           mockSourceBytes: mockMode ? refBuf : undefined,
           mockFallbackUrl: mockMode ? referenceUrl : undefined,
+          referenceImageBytes: refBuf,
         });
         out.materialUrl = url;
         materialDone = true;

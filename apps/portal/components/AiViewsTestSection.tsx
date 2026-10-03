@@ -1,7 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AiViewsProvider } from '@/lib/ai-views-provider';
+import { AI_PROVIDER_CATALOG } from '@/lib/ai-provider-catalog';
 import type { AiProviderTestReport } from '@/lib/ai-provider-test';
 import styles from './portal.module.css';
 
@@ -17,7 +18,8 @@ type CatalogResponse = {
   error?: string;
 };
 
-const PROVIDERS: AiViewsProvider[] = [
+const PROVIDER_ORDER: AiViewsProvider[] = [
+  'cloudflare',
   'gemini',
   'replicate',
   'leonardo',
@@ -27,9 +29,15 @@ const PROVIDERS: AiViewsProvider[] = [
   'mock',
 ];
 
+function providerLabel(id: AiViewsProvider, catalog?: CatalogResponse['catalog']): string {
+  const fromApi = catalog?.find((c) => c.id === id)?.label;
+  if (fromApi) return fromApi;
+  return AI_PROVIDER_CATALOG.find((c) => c.id === id)?.label ?? id;
+}
+
 export function AiViewsTestSection() {
   const [catalog, setCatalog] = useState<CatalogResponse | null>(null);
-  const [provider, setProvider] = useState<AiViewsProvider>('replicate');
+  const [provider, setProvider] = useState<AiViewsProvider>('cloudflare');
   const [includeImage, setIncludeImage] = useState(false);
   const [loading, setLoading] = useState(false);
   const [reports, setReports] = useState<AiProviderTestReport[]>([]);
@@ -49,6 +57,15 @@ export function AiViewsTestSection() {
   useEffect(() => {
     loadCatalog();
   }, [loadCatalog]);
+
+  const dropdownOptions = useMemo(() => {
+    const cat = catalog?.catalog ?? AI_PROVIDER_CATALOG;
+    const byId = new Map(cat.map((c) => [c.id, c]));
+    return PROVIDER_ORDER.filter((id) => byId.has(id)).map((id) => ({
+      id,
+      label: providerLabel(id, catalog?.catalog),
+    }));
+  }, [catalog?.catalog]);
 
   async function runTest(all: boolean) {
     setLoading(true);
@@ -72,6 +89,7 @@ export function AiViewsTestSection() {
   }
 
   const active = catalog?.status?.provider;
+  const models = catalog?.modelsFromEnv;
 
   return (
     <section className={styles.lookupHelp} style={{ marginTop: '1.5rem' }}>
@@ -81,37 +99,43 @@ export function AiViewsTestSection() {
         run tests, read <strong>SUCCESS</strong> or error codes (
         <code className={styles.lookupCode}>BILLING_REQUIRED</code>,{' '}
         <code className={styles.lookupCode}>QUOTA_EXCEEDED</code>, etc.). Change provider on Render via{' '}
-        <code className={styles.lookupCode}>PORTAL_AI_VIEWS_PROVIDER</code>.
+        <code className={styles.lookupCode}>PORTAL_AI_VIEWS_PROVIDER</code> (e.g.{' '}
+        <code className={styles.lookupCode}>cloudflare</code>).
       </p>
 
       {catalog?.status && (
         <p className={styles.lookupHint}>
-          Active on Render: <strong>{catalog.status.provider}</strong> · vision:{' '}
+          Active on Render: <strong>{providerLabel(catalog.status.provider, catalog.catalog)}</strong>{' '}
+          (<code className={styles.lookupCode}>{catalog.status.provider}</code>) · vision:{' '}
           {catalog.status.vision} · configured: {String(catalog.status.configured)} · available:{' '}
-          {catalog.status.available.join(', ') || 'none'}
+          {catalog.status.available
+            .map((p) => providerLabel(p, catalog.catalog))
+            .join(', ') || 'none'}
         </p>
       )}
 
-      {catalog?.modelsFromEnv && (
+      {models && (
         <p className={styles.lookupHint}>
-          Models from env: Gemini vision {catalog.modelsFromEnv.geminiVision}, Replicate{' '}
-          {catalog.modelsFromEnv.replicateImage}, Leonardo {catalog.modelsFromEnv.leonardoImage}
+          Models from env: Cloudflare img2img{' '}
+          <code className={styles.lookupCode}>{models.cloudflareImg2img}</code>, text{' '}
+          <code className={styles.lookupCode}>{models.cloudflareText}</code> · Gemini vision{' '}
+          {models.geminiVision} · Replicate {models.replicateImage} · Leonardo {models.leonardoImage}
         </p>
       )}
 
       <div className={styles.lookupPreviewFields}>
-        <label className={styles.lookupHint}>
+        <label className={styles.portalSelectField}>
           Provider to test
           <select
-            className={styles.lookupInput}
+            className={styles.portalSelect}
             value={provider}
             onChange={(e) => setProvider(e.target.value as AiViewsProvider)}
             disabled={loading}
           >
-            {PROVIDERS.map((p) => (
-              <option key={p} value={p}>
-                {p}
-                {active === p ? ' (active on Render)' : ''}
+            {dropdownOptions.map(({ id, label }) => (
+              <option key={id} value={id}>
+                {label}
+                {active === id ? ' · active on Render' : ''}
               </option>
             ))}
           </select>
@@ -123,7 +147,7 @@ export function AiViewsTestSection() {
             onChange={(e) => setIncludeImage(e.target.checked)}
             disabled={loading}
           />{' '}
-          Test 1 image (uses paid credit on Replicate / Leonardo / Gemini image)
+          Test 1 image (Cloudflare: free Neurons; Replicate / Leonardo / Gemini: paid credit)
         </label>
         <button
           type="button"
@@ -160,7 +184,7 @@ export function AiViewsTestSection() {
       {reports.map((r) => (
         <div key={r.provider} className={styles.lookupPreview} style={{ marginTop: '1rem' }}>
           <h3 className={styles.lookupSubheading}>
-            {r.provider}{' '}
+            {providerLabel(r.provider, catalog?.catalog)}{' '}
             {r.activeOnRender && <span className={styles.lookupPill}>active on Render</span>}
             {r.ok ? (
               <span className={styles.lookupPill}>OK</span>

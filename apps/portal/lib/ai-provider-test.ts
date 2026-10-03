@@ -9,6 +9,7 @@ import { imgbbConfigured } from './imgbb';
 import { openAiConfigured, openAiGenerateImage, openAiVisionJson } from './openai-images';
 import { geminiConfiguredVisionModel, geminiGenerateImage, geminiVisionJson } from './providers/gemini-ai';
 import { replicateGenerateImage, replicateToken } from './providers/replicate-ai';
+import { cloudflareConfigured, cloudflareGenerateImage, cloudflarePing } from './providers/cloudflare-ai';
 import { leonardoConfigured, leonardoGenerateImage } from './providers/leonardo-ai';
 import { falConfigured, falGenerateImage } from './providers/fal-ai';
 import { stabilityConfigured, stabilityGenerateImage } from './providers/stability-ai';
@@ -175,6 +176,23 @@ export async function testAiProvider(
       }
       break;
 
+    case 'cloudflare':
+      if (!cloudflareConfigured()) break;
+      if (includeImage) {
+        tests.push(
+          await runStep('image_img2img', async () => {
+            const buf = await cloudflareGenerateImage({
+              prompt: 'Studio product photo test, neutral grey background',
+              referenceImage: TINY_PNG,
+            });
+            return `img2img bytes=${buf.length}`;
+          }),
+        );
+      } else {
+        tests.push(await runStep('text_image_ping', () => cloudflarePing()));
+      }
+      break;
+
     case 'replicate':
       tests.push(await runStep('account', () => replicateAccountPing()));
       if (includeImage) {
@@ -281,7 +299,7 @@ export async function testAllAiProviders(opts?: {
 }> {
   const list =
     opts?.providers ??
-    (['gemini', 'replicate', 'leonardo', 'openai', 'fal', 'stability', 'mock'] as AiViewsProvider[]);
+    (['gemini', 'cloudflare', 'replicate', 'leonardo', 'openai', 'fal', 'stability', 'mock'] as AiViewsProvider[]);
   const results: AiProviderTestReport[] = [];
   for (const p of list) {
     if (p === 'mock' || providerHasCredentials(p)) {

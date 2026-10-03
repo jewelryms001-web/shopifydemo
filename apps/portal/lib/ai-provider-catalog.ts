@@ -1,5 +1,6 @@
 import type { AiViewsProvider } from './ai-views-provider';
 import { geminiConfiguredNativeImageModel, geminiConfiguredVisionModel } from './providers/gemini-ai';
+import { cloudflareImageModel, cloudflareTextImageModel } from './providers/cloudflare-ai';
 import { leonardoImageModel } from './providers/leonardo-ai';
 
 export type ProviderCatalogEntry = {
@@ -19,6 +20,19 @@ export const AI_PROVIDER_CATALOG: ProviderCatalogEntry[] = [
     recommendedImageModel: 'gemini-2.5-flash-image (native)',
     recommendedVisionModel: 'gemini-3.5-flash-lite',
     notes: 'Vision cheap; image needs billing on Google AI.',
+  },
+  {
+    id: 'cloudflare',
+    label: 'Cloudflare Workers AI',
+    envKeys: [
+      'CLOUDFLARE_ACCOUNT_ID',
+      'CLOUDFLARE_API_TOKEN',
+      'CLOUDFLARE_AI_IMAGE_MODEL',
+      'IMGBB_API_KEY',
+    ],
+    recommendedImageModel: '@cf/runwayml/stable-diffusion-v1-5-img2img',
+    recommendedVisionModel: 'use GEMINI for vision (free Flash Lite)',
+    notes: '~10k Neurons/day free — img2img with product/face reference + prompt.',
   },
   {
     id: 'replicate',
@@ -70,6 +84,8 @@ export function resolvedModelsFromEnv(): Record<string, string> {
     geminiVision: geminiConfiguredVisionModel(),
     geminiNativeImage: geminiConfiguredNativeImageModel(),
     leonardoImage: leonardoImageModel(),
+    cloudflareImg2img: cloudflareImageModel(),
+    cloudflareText: cloudflareTextImageModel(),
     replicateImage: process.env.REPLICATE_IMAGE_MODEL?.trim() || 'black-forest-labs/flux-schnell',
     openaiImage: process.env.OPENAI_IMAGE_MODEL?.trim() || 'gpt-image-1',
     openaiVision: process.env.OPENAI_VISION_MODEL?.trim() || 'gpt-4o-mini',

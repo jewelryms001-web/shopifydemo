@@ -29,7 +29,7 @@ export async function POST(req: Request) {
 
   const provider =
     parseAiViewsProvider(body.provider) ??
-    (['gemini', 'replicate', 'leonardo', 'openai', 'fal', 'stability', 'mock'].includes(
+    (['gemini', 'cloudflare', 'replicate', 'leonardo', 'openai', 'fal', 'stability', 'mock'].includes(
       String(body.provider || '').toLowerCase(),
     )
       ? (String(body.provider).toLowerCase() as AiViewsProvider)

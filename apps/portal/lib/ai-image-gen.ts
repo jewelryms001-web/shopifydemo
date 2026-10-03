@@ -4,6 +4,7 @@ import { imgbbConfigured, uploadToImgbb } from './imgbb';
 import { falGenerateImage } from './providers/fal-ai';
 import { geminiGenerateImage } from './providers/gemini-ai';
 import { replicateGenerateImage } from './providers/replicate-ai';
+import { cloudflareGenerateImage } from './providers/cloudflare-ai';
 import { leonardoGenerateImage } from './providers/leonardo-ai';
 import { stabilityGenerateImage } from './providers/stability-ai';
 import { maybeUpscaleImage } from './image-upscale';
@@ -24,7 +25,11 @@ async function hostOnImgbb(bytes: Buffer, label: string): Promise<string> {
   return uploaded.url;
 }
 
-async function generateImageBytes(provider: ReturnType<typeof aiViewsProvider>, prompt: string): Promise<Buffer> {
+async function generateImageBytes(
+  provider: ReturnType<typeof aiViewsProvider>,
+  prompt: string,
+  referenceImage?: Buffer,
+): Promise<Buffer> {
   switch (provider) {
     case 'openai':
       return openAiGenerateImage(prompt);
@@ -38,6 +43,8 @@ async function generateImageBytes(provider: ReturnType<typeof aiViewsProvider>, 
       return stabilityGenerateImage(prompt);
     case 'leonardo':
       return leonardoGenerateImage(prompt);
+    case 'cloudflare':
+      return cloudflareGenerateImage({ prompt, referenceImage });
     default:
       throw new Error(`Image generation not supported for provider ${provider}`);
   }
@@ -50,6 +57,8 @@ export async function generateViewImage(opts: {
   /** Mock mode: reuse this bytes instead of calling a paid API. */
   mockSourceBytes?: Buffer;
   mockFallbackUrl?: string;
+  /** Product or face reference for img2img (Cloudflare, etc.). */
+  referenceImageBytes?: Buffer;
 }): Promise<string> {
   const provider = aiViewsProvider();
 
@@ -71,7 +80,7 @@ export async function generateViewImage(opts: {
     );
   }
 
-  let png = await generateImageBytes(provider, opts.prompt);
+  let png = await generateImageBytes(provider, opts.prompt, opts.referenceImageBytes);
   png = await maybeUpscaleImage(png);
   return hostOnImgbb(png, `ai-view-${provider}-${opts.label}`);
 }
