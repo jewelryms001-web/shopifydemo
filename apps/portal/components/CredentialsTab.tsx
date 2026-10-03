@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { credentialIcon } from '@/lib/credential-icons';
+import { AiViewsTestSection } from './AiViewsTestSection';
 import { ModelFacesSection } from './ModelFacesSection';
 import { QaSignInGate } from './QaSignInGate';
 import styles from './portal.module.css';
@@ -83,6 +84,10 @@ export function CredentialsTab() {
         reference photos (requires QA sign-in + <code className={styles.lookupCode}>IMGBB_API_KEY</code>{' '}
         on Render).
       </p>
+
+      <QaSignInGate featureLabel="AI provider tests" returnTo="/connect">
+        <AiViewsTestSection />
+      </QaSignInGate>
 
       <QaSignInGate featureLabel="Model face library" returnTo="/connect">
         <ModelFacesSection />

@@ -8,6 +8,7 @@ import {
   sheetPatchFromGeneratedViews,
 } from '@/lib/product-view-generator';
 import { aiViewsProviderStatus } from '@/lib/ai-views-provider';
+import { classifyAiError } from '@/lib/ai-error-codes';
 import { formatGeminiQuotaHint } from '@/lib/providers/gemini-ai';
 import { normalizeProductUrl } from '@/lib/sheet-to-product';
 
@@ -83,11 +84,14 @@ export async function POST(req: Request) {
       ...(failedStatus && !skipPhotoroom
         ? {
             error: views.errors[0] || views.status,
+            errorCode: classifyAiError(views.errors.join(' ')),
             hint:
               formatGeminiQuotaHint(views.errors.join(' ')) ||
-              (views.status.includes('NO_MODEL_FACE')
-                ? 'Connect → Model faces: add a default for Men/Women/Kids/Unisex'
-                : 'Run ai-views-health on the portal to see which Gemini/ImgBB step fails'),
+              (views.errors.join(' ').includes('requires credit')
+                ? 'Replicate: add billing credit at replicate.com/account/billing — or switch PORTAL_AI_VIEWS_PROVIDER to leonardo/gemini. Connect → AI views test.'
+                : views.status.includes('NO_MODEL_FACE')
+                  ? 'Connect → Model faces: add a default for Men/Women/Kids/Unisex'
+                  : 'Connect → AI views — test API keys (Render env)'),
           }
         : {}),
     });
