@@ -7,6 +7,7 @@ import {
 } from '@/lib/model-face-audience';
 import { httpErrorFromUnknown } from '@/lib/api-error';
 import { createModelFace, listModelFaces, modelFacesDbConfigured } from '@/lib/model-faces-pg';
+import { parsePublicImageUrl } from '@/lib/public-image-url';
 import { getSessionUserId } from '@/lib/qa-auth';
 
 export const runtime = 'nodejs';
@@ -49,12 +50,6 @@ export async function POST(req: Request) {
   if (!modelFacesDbConfigured()) {
     return NextResponse.json({ error: 'DATABASE_URL not set' }, { status: 503 });
   }
-  if (!imgbbConfigured()) {
-    return NextResponse.json(
-      { error: 'Set IMGBB_API_KEY on the portal (Render env) before uploading faces.' },
-      { status: 503 },
-    );
-  }
 
   let form: FormData;
   try {
@@ -68,6 +63,7 @@ export async function POST(req: Request) {
   const rightsConfirmed = String(form.get('rightsConfirmed') || '').toLowerCase() === 'true';
   const isDefault = String(form.get('isDefault') || '').toLowerCase() === 'true';
   const fileEntry = form.get('file');
+  const imageUrl = parsePublicImageUrl(form.get('imageUrl'));
 
   if (!audience) {
     return NextResponse.json(
@@ -84,19 +80,51 @@ export async function POST(req: Request) {
       { status: 400 },
     );
   }
-  if (
-    !fileEntry ||
-    typeof fileEntry === 'string' ||
-    typeof (fileEntry as Blob).arrayBuffer !== 'function'
-  ) {
-    return NextResponse.json({ error: 'file is required (jpeg/png/webp)' }, { status: 400 });
-  }
-  const fileBlob = fileEntry as Blob;
-  if (fileBlob.size === 0) {
-    return NextResponse.json({ error: 'file is empty' }, { status: 400 });
+  const hasFile =
+    fileEntry &&
+    typeof fileEntry !== 'string' &&
+    typeof (fileEntry as Blob).arrayBuffer === 'function';
+
+  if (!imageUrl && !hasFile) {
+    return NextResponse.json(
+      {
+        error:
+          'Provide an image file or paste a public image URL (e.g. from imgbb.com after uploading in your browser).',
+      },
+      { status: 400 },
+    );
   }
 
   try {
+    if (imageUrl) {
+      const face = await createModelFace({
+        audience,
+        name,
+        imgbbUrl: imageUrl,
+        imgbbDisplayUrl: imageUrl,
+        imgbbDeleteUrl: null,
+        rightsConfirmed: true,
+        isDefault,
+      });
+      return NextResponse.json({ face }, { status: 201 });
+    }
+
+    if (!imgbbConfigured()) {
+      return NextResponse.json(
+        {
+          error:
+            'Set IMGBB_API_KEY on the portal for file uploads, or paste an image URL instead (ImgBB often blocks Render — upload at imgbb.com in your browser and paste the link).',
+          code: 'IMGBB_NOT_CONFIGURED',
+        },
+        { status: 503 },
+      );
+    }
+
+    const fileBlob = fileEntry as Blob;
+    if (fileBlob.size === 0) {
+      return NextResponse.json({ error: 'file is empty' }, { status: 400 });
+    }
+
     const buf = Buffer.from(await fileBlob.arrayBuffer());
     const safeName = `${audience}-${name}`.replace(/[^\w.-]+/g, '_').slice(0, 80);
     const uploaded = await uploadToImgbb(buf, { name: safeName });

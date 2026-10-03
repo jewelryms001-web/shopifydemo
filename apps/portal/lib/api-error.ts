@@ -19,6 +19,10 @@ export function httpErrorFromUnknown(e: unknown): { status: number; error: strin
     };
   }
 
+  if (/forbidden to use this website|ImgBB blocked uploads/i.test(message)) {
+    return { status: 502, error: message, code: 'IMGBB_FORBIDDEN' };
+  }
+
   if (/IMGBB|ImgBB/i.test(message)) {
     return { status: 502, error: message, code: 'IMGBB' };
   }

@@ -90,15 +90,27 @@ export function ModelFacesSection() {
     <section className={styles.lookupHelp} style={{ marginTop: '1.5rem' }}>
       <h2 className={styles.lookupHeading}>Model faces (AI views)</h2>
       <p className={styles.lookupHelpText}>
-        Upload reference faces by section — Men, Women, Kids, Unisex. The portal uploads to{' '}
-        <strong>ImgBB</strong> using <code className={styles.lookupCode}>IMGBB_API_KEY</code> on
-        Render and stores the URL in Postgres. Runs write <strong>Model face ID</strong> on the sheet
-        (not the image bytes). Image generation (A2+) reads the face from the portal by ID.
+        Add reference faces by section — Men, Women, Kids, Unisex. We store a <strong>public image
+        URL</strong> in Postgres (runs write <strong>Model face ID</strong> on the sheet). You can
+        upload a file (portal → ImgBB) or paste a link you already hosted (recommended on Render).
+      </p>
+      <p className={styles.lookupHint}>
+        If file upload shows <strong>“You have been forbidden to use this website”</strong>, that is
+        ImgBB blocking the <em>Render server</em> (error 103), not your photo. Upload the same image
+        at{' '}
+        <a href="https://imgbb.com/" target="_blank" rel="noreferrer">
+          imgbb.com
+        </a>{' '}
+        in your browser, copy <strong>Direct link</strong>, and paste it below.
+      </p>
+      <p className={styles.lookupHint}>
+        Only use faces you have rights to (your model, licensed stock, or client-provided). The portal
+        does not check copyright; you are responsible for Shopify and advertising rules.
       </p>
       {!imgbbOk && (
         <p className={styles.lookupWarn}>
-          Add <code className={styles.lookupCode}>IMGBB_API_KEY</code> to portal env before
-          uploading.
+          File upload needs <code className={styles.lookupCode}>IMGBB_API_KEY</code> on Render. You
+          can still add faces via <strong>paste image URL</strong> without that key.
         </p>
       )}
       {error && <p className={styles.lookupWarn}>{error}</p>}
@@ -155,15 +167,21 @@ export function ModelFacesSection() {
               name="name"
               placeholder="Display name"
               required
-              disabled={!imgbbOk || uploading === block.id}
+              disabled={uploading === block.id}
+            />
+            <input
+              className={styles.lookupInput}
+              name="imageUrl"
+              placeholder="Or paste public image URL (https://…)"
+              disabled={uploading === block.id}
             />
             <input
               type="file"
               name="file"
               accept="image/jpeg,image/png,image/webp"
-              required
-              disabled={!imgbbOk || uploading === block.id}
+              disabled={uploading === block.id}
             />
+            <p className={styles.lookupHint}>Use URL <em>or</em> file — not both required.</p>
             <label className={styles.lookupHint}>
               <input type="checkbox" name="rightsConfirm" required defaultChecked /> I have
               rights to use this face in generated product images
@@ -175,9 +193,9 @@ export function ModelFacesSection() {
             <button
               type="submit"
               className={styles.lookupPrimaryBtn}
-              disabled={!imgbbOk || uploading === block.id}
+              disabled={uploading === block.id}
             >
-              {uploading === block.id ? 'Uploading…' : 'Upload face'}
+              {uploading === block.id ? 'Saving…' : 'Add face'}
             </button>
           </form>
         </div>
