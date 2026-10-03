@@ -18,11 +18,11 @@ export function cloudflareConfigured(): boolean {
   return Boolean(cloudflareAccountId() && cloudflareApiToken());
 }
 
-/** Reference + prompt (img2img). Runway SD1.5 img2img is blocked on many free accounts — default SDXL. */
+/** Reference + prompt (img2img). Lightning is txt2img-only on Workers AI — use SDXL base. */
 export function cloudflareImageModel(): string {
   return (
     process.env.CLOUDFLARE_AI_IMAGE_MODEL?.trim() ||
-    '@cf/bytedance/stable-diffusion-xl-lightning'
+    '@cf/stabilityai/stable-diffusion-xl-base-1.0'
   );
 }
 
@@ -35,16 +35,20 @@ export function cloudflareTextImageModel(): string {
 }
 
 const DEFAULT_REFERENCE_MODELS = [
-  '@cf/bytedance/stable-diffusion-xl-lightning',
   '@cf/stabilityai/stable-diffusion-xl-base-1.0',
   '@cf/runwayml/stable-diffusion-v1-5-img2img',
 ];
 
-/** Models that accept image_b64 + strength (not only names containing img2img). */
-export function modelAcceptsReferenceImage(model: string): boolean {
-  return /img2img|inpaint|stable-diffusion-xl|stable-diffusion-v1-5|flux-2|dreamshaper/i.test(
-    model,
-  );
+/** True when Workers AI exposes an image/reference input for this model id. */
+export function modelSupportsImg2Img(model: string): boolean {
+  const id = model.trim().toLowerCase();
+  if (!id) return false;
+  // Documented txt2img-only on CF (OpenAPI lists image_b64 but runtime has no image tensor).
+  if (id.includes('lightning') || id.includes('flux-1-schnell')) return false;
+  if (/img2img|inpaint/.test(id)) return true;
+  if (id.includes('stable-diffusion-xl-base')) return true;
+  if (id.includes('dreamshaper')) return true;
+  return false;
 }
 
 export function cloudflareReferenceModelCandidates(): string[] {
@@ -55,7 +59,7 @@ export function cloudflareReferenceModelCandidates(): string[] {
     .filter(Boolean);
   const out: string[] = [];
   for (const m of [primary, ...extra, ...DEFAULT_REFERENCE_MODELS]) {
-    if (m && modelAcceptsReferenceImage(m) && !out.includes(m)) out.push(m);
+    if (m && modelSupportsImg2Img(m) && !out.includes(m)) out.push(m);
   }
   return out;
 }
@@ -73,8 +77,11 @@ function runUrl(model: string): string {
   return `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/${modelPath}`;
 }
 
-function isAccessDeniedError(message: string): boolean {
-  return /not allowed to access|7000|no route for that uri/i.test(message);
+function shouldTryNextModel(message: string): boolean {
+  return (
+    /not allowed to access|7000|no route for that uri/i.test(message) ||
+    /model input is not valid|not present in the model|input tensor/i.test(message)
+  );
 }
 
 function buildBody(opts: {
@@ -86,17 +93,19 @@ function buildBody(opts: {
     prompt: opts.prompt.slice(0, 2000),
   };
 
-  const useRef = opts.referenceImage?.length && modelAcceptsReferenceImage(opts.model);
+  const useRef =
+    opts.referenceImage?.length && modelSupportsImg2Img(opts.model);
   if (useRef && opts.referenceImage) {
-    // SDXL expects the `image` byte tensor; some models also accept image_b64.
-    body.image = Array.from(new Uint8Array(opts.referenceImage));
     body.image_b64 = opts.referenceImage.toString('base64');
     body.strength = Number(process.env.CLOUDFLARE_IMG2IMG_STRENGTH || 0.55) || 0.55;
     body.num_steps = Number(process.env.CLOUDFLARE_AI_STEPS || 20) || 20;
     body.guidance = Number(process.env.CLOUDFLARE_AI_GUIDANCE || 7.5) || 7.5;
-    if (/stable-diffusion-xl|flux-2/i.test(opts.model)) {
+    if (/stable-diffusion-xl-base/i.test(opts.model)) {
       body.width = Number(process.env.CLOUDFLARE_AI_WIDTH || 1024) || 1024;
       body.height = Number(process.env.CLOUDFLARE_AI_HEIGHT || 1024) || 1024;
+    }
+    if (/img2img/i.test(opts.model)) {
+      body.image = Array.from(new Uint8Array(opts.referenceImage));
     }
   }
 
@@ -160,7 +169,12 @@ export async function cloudflareGenerateImage(opts: {
 
   if (hasRef && opts.referenceImage) {
     const candidates = cloudflareReferenceModelCandidates();
-    let lastErr = 'No reference-capable Cloudflare model configured';
+    if (!candidates.length) {
+      throw new Error(
+        'No img2img Cloudflare model configured. Set CLOUDFLARE_AI_IMAGE_MODEL=@cf/stabilityai/stable-diffusion-xl-base-1.0 (SDXL Lightning is text-only — no reference image).',
+      );
+    }
+    let lastErr = 'No reference-capable Cloudflare model succeeded';
     for (const model of candidates) {
       const body = buildBody({ ...opts, model });
       if (!body.image_b64) continue;
@@ -169,11 +183,11 @@ export async function cloudflareGenerateImage(opts: {
       } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
         lastErr = `${model}: ${message}`;
-        if (!isAccessDeniedError(message)) throw e;
+        if (!shouldTryNextModel(message)) throw e;
       }
     }
     throw new Error(
-      `${lastErr}. Try CLOUDFLARE_AI_IMAGE_MODEL=@cf/bytedance/stable-diffusion-xl-lightning on Render (Runway img2img is often blocked on free accounts).`,
+      `${lastErr}. Use CLOUDFLARE_AI_IMAGE_MODEL=@cf/stabilityai/stable-diffusion-xl-base-1.0 — not SDXL Lightning (reference image unsupported).`,
     );
   }
 

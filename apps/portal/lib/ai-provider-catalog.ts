@@ -30,10 +30,10 @@ export const AI_PROVIDER_CATALOG: ProviderCatalogEntry[] = [
       'CLOUDFLARE_AI_IMAGE_MODEL',
       'IMGBB_API_KEY',
     ],
-    recommendedImageModel: '@cf/bytedance/stable-diffusion-xl-lightning',
+    recommendedImageModel: '@cf/stabilityai/stable-diffusion-xl-base-1.0',
     recommendedVisionModel: 'use GEMINI for vision (free Flash Lite)',
     notes:
-      '~10k Neurons/day free — SDXL img2img with product/face reference. Runway @cf/runwayml/...-img2img is blocked on many free accounts.',
+      '~10k Neurons/day free — SDXL base img2img for product/face reference. SDXL Lightning + Flux Schnell are text-only (ping test). Runway img2img often blocked on free accounts.',
   },
   {
     id: 'replicate',
