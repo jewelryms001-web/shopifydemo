@@ -1,27 +1,56 @@
 // Injected into n8n Resolve product image node
+function tryNodeJson(nodeName) {
+  try {
+    return $(nodeName).first()?.json ?? null;
+  } catch {
+    return null;
+  }
+}
+
 let payload = null;
 let reused = false;
 
-try {
-  const uploaded = $('Upload to ImgBB').first().json;
+// Portal AI path: Pack portal AI views → this node (Cloudinary/ImgBB URL already on json.data)
+const inbound = $input.first()?.json;
+if (inbound?.portal_ai_views || inbound?.data?.url || inbound?.data?.image?.url) {
+  payload = inbound;
+  reused = Boolean(inbound.reused_photoroom);
+}
+
+if (!payload) {
+  const uploaded = tryNodeJson('Upload to ImgBB');
   if (uploaded?.data) {
     payload = uploaded;
     reused = Boolean(uploaded.reused_photoroom);
   }
-} catch {
-  /* fresh Photoroom path did not run */
 }
 
 if (!payload) {
-  const cached = $('Reuse ImgBB image').first().json;
-  payload = cached;
-  reused = true;
+  const cached = tryNodeJson('Reuse ImgBB image');
+  if (cached?.data) {
+    payload = cached;
+    reused = true;
+  }
 }
 
-const data = payload.data || {};
+if (!payload) {
+  const front = String(inbound?.frontUrl || '').trim();
+  if (front) {
+    payload = {
+      reused_photoroom: true,
+      portal_ai_views: true,
+      data: { image: { url: front }, url: front, display_url: front },
+    };
+    reused = true;
+  }
+}
+
+const data = payload?.data || {};
 const url = data.image?.url || data.url || data.display_url || '';
 if (!url) {
-  throw new Error('Resolve product image: missing image URL after upload/reuse');
+  throw new Error(
+    'Resolve product image: missing image URL (portal AI, ImgBB upload, or reuse path)',
+  );
 }
 
 let shopify_image_cache_base64 = '';
@@ -34,7 +63,7 @@ try {
     }
   }
 } catch {
-  /* reuse-only path — Shopify step will HTTP download with retries */
+  /* portal / reuse path — Shopify step will HTTP download from image_upload_url */
 }
 
 return [{
