@@ -21,6 +21,7 @@ const jobIncludeQa = {
   error_message: true,
   qa_user_id: true,
   qa_user: { select: { id: true, display_name: true, email: true } },
+  batch_item: { select: { batch_id: true, batch: { select: { name: true } } } },
 } as const;
 
 function mapJob(row: {
@@ -45,7 +46,11 @@ function mapJob(row: {
   };
 }
 
-export async function createJob(productUrl: string, qaUserId?: string | null): Promise<ProductJob> {
+export async function createJob(
+  productUrl: string,
+  qaUserId?: string | null,
+  batchItemId?: string | null,
+): Promise<ProductJob> {
   const prisma = getPrisma();
   if (!prisma) throw new Error('DATABASE_URL not set');
   const id = crypto.randomUUID();
@@ -55,6 +60,7 @@ export async function createJob(productUrl: string, qaUserId?: string | null): P
       product_url: productUrl,
       status: 'queued',
       qa_user_id: qaUserId || null,
+      batch_item_id: batchItemId || null,
     },
   });
   return mapJob(row);
@@ -151,6 +157,8 @@ export type SnapshotListRow = {
   error_message: string | null;
   qa_user_id: string | null;
   qa_tester_name: string | null;
+  batch_id: string | null;
+  batch_name: string | null;
 };
 
 function mapSnapshotListRow(
@@ -165,6 +173,7 @@ function mapSnapshotListRow(
       error_message: string | null;
       qa_user_id: string | null;
       qa_user: { display_name: string } | null;
+      batch_item?: { batch_id: string; batch: { name: string } | null } | null;
     } | null;
   },
 ): SnapshotListRow {
@@ -178,6 +187,8 @@ function mapSnapshotListRow(
     error_message: s.job?.error_message ?? null,
     qa_user_id: s.job?.qa_user_id ?? null,
     qa_tester_name: s.job?.qa_user?.display_name ?? null,
+    batch_id: s.job?.batch_item?.batch_id ?? null,
+    batch_name: s.job?.batch_item?.batch?.name ?? null,
   };
 }
 

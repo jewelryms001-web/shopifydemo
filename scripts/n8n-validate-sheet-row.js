@@ -1,7 +1,11 @@
 // Injected into n8n Validate sheet row node
 const rows = $input.all().map((i) => i.json);
 
-if (rows.length === 1 && rows[0]._workflow_status === 'nothing_to_process') {
+const passthrough = rows.length === 1 && rows[0]._workflow_status;
+if (
+  passthrough &&
+  ['nothing_to_process', 'portal_row_not_found'].includes(String(rows[0]._workflow_status))
+) {
   return [{ json: rows[0] }];
 }
 

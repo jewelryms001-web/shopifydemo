@@ -310,6 +310,8 @@ export async function prepareSheetRowForProductUrl(
   productUrl: string,
   opts?: {
     audienceGender?: AudienceGender;
+    /** Written to Target audience as-is (used for an explicit Unisex pick). */
+    audienceLabel?: string;
     /** Competitor listing text — improves Type/Collection lookup when URL slug is vague. */
     competitorTitle?: string;
     competitorDescription?: string;
@@ -348,6 +350,7 @@ export async function prepareSheetRowForProductUrl(
       title: opts?.competitorTitle?.trim() || undefined,
       description: opts?.competitorDescription?.trim() || undefined,
     });
+    if (opts?.audienceLabel?.trim()) enrichment['Target audience'] = opts.audienceLabel.trim();
     if (existing?.SKU) enrichment.SKU = existing.SKU;
     const prevImage = String(existing?.['Generated Image URL'] ?? '').trim();
     if (isReusableImgbbUrl(prevImage)) {

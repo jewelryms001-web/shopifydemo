@@ -59,15 +59,60 @@ try {
   portalUrl = '';
 }
 
+function stripSlash(href) {
+  const s = String(href || '');
+  return s.endsWith('/') ? s.slice(0, -1) : s;
+}
+
+function stripWww(host) {
+  const h = String(host || '').toLowerCase();
+  return h.startsWith('www.') ? h.slice(4) : h;
+}
+
 function normUrl(u) {
   const s = String(u || '').trim();
   if (!s) return '';
   try {
     const x = new URL(s);
     x.hash = '';
-    return x.href.replace(/\/$/, '');
+    return stripSlash(x.href);
   } catch {
-    return s.replace(/\/$/, '');
+    return stripSlash(s);
+  }
+}
+
+const GAP_HOSTS = ['gap.com', 'oldnavy.com', 'bananarepublic.com', 'athleta.com'];
+
+function gapPid(u) {
+  try {
+    const x = new URL(String(u || '').trim());
+    const host = stripWww(x.hostname);
+    const ok = GAP_HOSTS.some((d) => host === d || host.endsWith('.' + d));
+    if (!ok) return '';
+    return new URLSearchParams(x.search).get('pid') || '';
+  } catch {
+    return '';
+  }
+}
+
+/** Same rules as portal findSheetRowByUrl / productUrlsMatch. No regex — n8n breaks on `$` inside /.../. */
+function urlsMatch(a, b) {
+  const na = normUrl(a);
+  const nb = normUrl(b);
+  if (na && nb && na === nb) return true;
+  const pa = gapPid(a);
+  const pb = gapPid(b);
+  if (pa && pb && pa === pb) return true;
+  try {
+    const ua = new URL(na || String(a || '').trim());
+    const ub = new URL(nb || String(b || '').trim());
+    ua.hash = '';
+    ub.hash = '';
+    ua.search = '';
+    ub.search = '';
+    return stripSlash(ua.href) === stripSlash(ub.href);
+  } catch {
+    return false;
   }
 }
 
@@ -78,19 +123,30 @@ if (portalUrl) {
   for (const r of rows) {
     const u = String(r['Product URL'] || '').trim();
     if (!u || u === 'Product URL') continue;
-    if (normUrl(u) === want) {
+    if (urlsMatch(u, portalUrl)) {
       match = r;
       break;
     }
   }
   const jobId = $('Portal webhook intake').first().json.job_id || '';
-  const row = match || {
-    'Product URL': portalUrl,
-    'Batch run': 'GO',
-  };
+  if (!match) {
+    return [{
+      json: {
+        _workflow_status: 'portal_row_not_found',
+        _message:
+          `Portal job could not find a sheet row for this URL (normalized: ${want}). ` +
+          'Confirm n8n reads the same spreadsheet/tab as the portal and Product URL column matches. ' +
+          'Re-run from the Product tab after the sheet row exists.',
+        source_product_url: portalUrl,
+        'Product URL': portalUrl,
+        _portal_job_id: jobId,
+        _portal_source: true,
+      },
+    }];
+  }
   return [{
     json: {
-      ...row,
+      ...match,
       _portal_job_id: jobId,
       _portal_source: true,
       _batch_go_only: false,

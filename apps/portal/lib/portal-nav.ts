@@ -1,8 +1,9 @@
-export type PortalTab = 'product' | 'lookups' | 'credentials' | 'history' | 'analytics';
+export type PortalTab = 'product' | 'batch' | 'lookups' | 'credentials' | 'history' | 'analytics';
 
 /** Canonical URL path for each main portal tab (shows in Chrome history & new tabs). */
 export const PORTAL_TAB_PATH: Record<PortalTab, string> = {
   product: '/product',
+  batch: '/batch',
   lookups: '/lookups',
   credentials: '/connect',
   history: '/history',
@@ -11,6 +12,7 @@ export const PORTAL_TAB_PATH: Record<PortalTab, string> = {
 
 const PATH_TO_TAB: Record<string, PortalTab> = {
   '/product': 'product',
+  '/batch': 'batch',
   '/lookups': 'lookups',
   '/connect': 'credentials',
   '/history': 'history',
@@ -19,6 +21,7 @@ const PATH_TO_TAB: Record<string, PortalTab> = {
 
 const LEGACY_QUERY_TAB: Record<string, PortalTab> = {
   product: 'product',
+  batch: 'batch',
   lookups: 'lookups',
   credentials: 'credentials',
   connect: 'credentials',

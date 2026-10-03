@@ -35,12 +35,23 @@ function buildSheetPreview(row: Record<string, string>) {
 function staleCompleteHint(
   row: Record<string, string>,
   baseline: string | null | undefined,
+  jobCreatedAt?: string,
 ) {
   if (!baseline) return undefined;
   if (sheetRowFingerprint(row) !== baseline) return undefined;
   const batch = String(row['Batch run'] || '').trim().toUpperCase();
+  const scrape = String(row['Scrape Status'] || '').trim();
+  const ageMs = jobCreatedAt ? Date.now() - new Date(jobCreatedAt).getTime() : 0;
+  const n8nLikelyExitedEarly =
+    ageMs > 90_000 && batch === 'RETRY' && !scrape && !String(row['Title'] || '').trim();
+
   if (batch === 'RETRY') {
-    return 'Sheet still shows pre-RETRY values — waiting for n8n to write new Scrape/QA/Shopify columns (or use Refresh sheet).';
+    const base =
+      'Sheet still shows pre-RETRY values — waiting for n8n to write new Scrape/QA/Shopify columns (or use Refresh sheet).';
+    if (n8nLikelyExitedEarly) {
+      return `${base} If n8n already finished in a few seconds (often after “Stamp sheet SKU”), open that execution: check Validate → needs_scrape and whether “Needs scrape” took the false branch. Use Stop in the portal to exit Processing while you fix n8n or the sheet row.`;
+    }
+    return base;
   }
   return 'Sheet matches values from when this Run started — waiting for n8n to update the row.';
 }
@@ -152,7 +163,9 @@ async function getJobPollResponse(params: Promise<{ id: string }>) {
     qaFailedForJob: false,
     sheetOutcome: outcome,
     waitingForFreshSheet: waitingForFresh,
-    staleCompleteHint: row ? staleCompleteHint(row, job.sheet_baseline_fp) : undefined,
+    staleCompleteHint: row
+      ? staleCompleteHint(row, job.sheet_baseline_fp, job.created_at)
+      : undefined,
     polledAt: new Date().toISOString(),
     sheetHint: row
       ? undefined

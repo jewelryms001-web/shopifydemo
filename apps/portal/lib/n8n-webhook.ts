@@ -1,3 +1,5 @@
+import { normalizeProductUrl } from './sheet-to-product';
+
 export function n8nWebhookConfigured() {
   return Boolean(process.env.N8N_WEBHOOK_URL?.trim());
 }
@@ -18,7 +20,8 @@ export async function triggerN8nProductUrl(productUrl: string, jobId: string) {
     headers,
     body: JSON.stringify({
       job_id: jobId,
-      product_url: productUrl,
+      // Match the sheet cell written by prepareSheetRowForProductUrl (no hash; stable query).
+      product_url: normalizeProductUrl(productUrl),
       source: 'portal',
     }),
     signal: AbortSignal.timeout(25_000),
