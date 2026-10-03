@@ -61,6 +61,8 @@ export async function POST(req: Request) {
           views.status === IMAGE_VIEWS_STATUS.MOCK),
     );
 
+    const failedStatus = String(views.status || '').startsWith(IMAGE_VIEWS_STATUS.FAILED);
+
     return NextResponse.json({
       ok: skipPhotoroom,
       skipPhotoroom,
@@ -73,12 +75,33 @@ export async function POST(req: Request) {
       errors: views.errors,
       skipped: views.skipped,
       ai: aiViewsProviderStatus(),
+      healthCheck:
+        'GET /api/internal/ai-views-health?skipImage=1 with same X-Portal-Secret to test Gemini key',
+      ...(failedStatus && !skipPhotoroom
+        ? {
+            error: views.errors[0] || views.status,
+            hint:
+              views.status.includes('NO_MODEL_FACE')
+                ? 'Connect → Model faces: add a default for Men/Women/Kids/Unisex'
+                : 'Run ai-views-health on the portal to see which Gemini/ImgBB step fails',
+          }
+        : {}),
     });
   } catch (e) {
     const message = e instanceof Error ? e.message : 'generate-product-views failed';
     await patchSheetRowColumns(productUrl, {
       'Image views status': `${IMAGE_VIEWS_STATUS.FAILED}:${message.slice(0, 120)}`,
     }).catch(() => undefined);
-    return NextResponse.json({ ok: false, skipPhotoroom: false, error: message }, { status: 500 });
+    return NextResponse.json(
+      {
+        ok: false,
+        skipPhotoroom: false,
+        error: message,
+        ai: aiViewsProviderStatus(),
+        healthCheck:
+          'GET /api/internal/ai-views-health?skipImage=1 with same X-Portal-Secret to test Gemini key',
+      },
+      { status: 502 },
+    );
   }
 }
