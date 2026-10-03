@@ -1,4 +1,6 @@
 // Injected into n8n "List product images for Shopify" — one item per URL (front, back, material).
+// n8n UI: Mode = "Run once for all items" (single execution outputs 3 items).
+
 const productId = $('Create a product').first().json.id;
 const resolve = $('Resolve product image').first().json || {};
 

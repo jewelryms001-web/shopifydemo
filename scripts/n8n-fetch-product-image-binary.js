@@ -1,4 +1,6 @@
 // Injected into n8n "Download ImgBB for Shopify" code node (replaces HTTP GET).
+// n8n UI: Mode MUST be "Run once for each item" (after List product images outputs 3 items).
+
 const row = $input.first()?.json || {};
 const resolve = $('Resolve product image').first().json || {};
 const imageSrc = String(
@@ -57,7 +59,7 @@ async function downloadWithRetries(url) {
       const buf = Buffer.isBuffer(body) ? body : Buffer.from(body);
       const ct = String(res.headers?.['content-type'] || '').toLowerCase();
       if (ct.includes('text/html') && !detectImageExt(buf)) {
-        throw new Error(`ImgBB returned HTML (rate limit or hotlink block), status ${res.statusCode}`);
+        throw new Error(`Host returned HTML (block or rate limit), status ${res.statusCode}`);
       }
       if (!detectImageExt(buf)) {
         throw new Error(`Not an image (${buf.slice(0, 24).toString('hex')}), content-type ${ct}`);
@@ -68,29 +70,40 @@ async function downloadWithRetries(url) {
       if (i < attempts - 1) await new Promise((r) => setTimeout(r, waitMs * (i + 1)));
     }
   }
-  throw new Error(`ImgBB download failed after ${attempts} tries: ${lastErr}. URL: ${url}`);
+  throw new Error(`Image download failed after ${attempts} tries: ${lastErr}. URL: ${url}`);
 }
 
-let buffer = await bufferFromCache.call(this);
-let source = 'cache';
+let buffer = null;
+let source = '';
 
-if (!buffer) {
-  buffer = await bufferFromSameRunPhotoroom.call(this);
-  source = buffer ? 'photoroom_binary' : source;
+// Portal multi-image path: always fetch this item's Cloudinary/ImgBB URL (skip Photoroom cache).
+const portalMulti = Boolean(row.image_url && row.image_role);
+if (!portalMulti) {
+  buffer = await bufferFromCache.call(this);
+  source = buffer ? 'cache' : source;
+  if (!buffer) {
+    buffer = await bufferFromSameRunPhotoroom.call(this);
+    source = buffer ? 'photoroom_binary' : source;
+  }
 }
 
 if (!buffer) {
-  if (!imageSrc) throw new Error('No image URL from Resolve product image');
+  if (!imageSrc) throw new Error('No image URL for this item');
   buffer = await downloadWithRetries.call(this, imageSrc);
-  source = 'imgbb_http';
+  source = portalMulti ? 'portal_cloudinary' : 'hosted_http';
 }
 
 const ext = detectImageExt(buffer) || 'jpg';
-const binary = await this.helpers.prepareBinaryData(buffer, `product.${ext}`);
+const role = String(row.image_role || 'front').replace(/[^\w-]+/g, '-');
+const binary = await this.helpers.prepareBinaryData(buffer, `product-${role}.${ext}`);
 
 return [{
   json: {
+    product_id: row.product_id || $('Create a product').first().json.id,
     image_src: imageSrc,
+    image_url: imageSrc,
+    image_role: row.image_role || 'front',
+    image_index: row.image_index ?? 0,
     image_bytes: buffer.length,
     image_fetch_source: source,
   },
