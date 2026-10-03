@@ -15,13 +15,26 @@ export function geminiConfigured(): boolean {
   return Boolean(geminiApiKey());
 }
 
-/** Newest-first; skip retired ids like gemini-2.0-flash when API rejects them. */
+/** Free-tier / low-quota models first (same family as Lovable GEMINI_MODEL). */
 const VISION_MODEL_FALLBACKS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.5-flash',
+  'gemini-3.6-flash',
+  'gemini-3.1-flash-lite',
   'gemini-2.5-flash',
   'gemini-1.5-flash',
   'gemini-2.0-flash-lite',
   'gemini-1.5-flash-8b',
 ] as const;
+
+/** Same key as other apps; vision id from GEMINI_VISION_MODEL or GEMINI_MODEL. */
+export function geminiConfiguredVisionModel(): string {
+  return (
+    process.env.GEMINI_VISION_MODEL?.trim() ||
+    process.env.GEMINI_MODEL?.trim() ||
+    'gemini-3.5-flash-lite'
+  );
+}
 
 const NATIVE_IMAGE_FALLBACKS = [
   'gemini-2.5-flash-image',
@@ -40,7 +53,7 @@ function modelsToTry(configured: string | undefined, fallbacks: readonly string[
 }
 
 function visionModelsToTry(): string[] {
-  return modelsToTry(process.env.GEMINI_VISION_MODEL, VISION_MODEL_FALLBACKS);
+  return modelsToTry(geminiConfiguredVisionModel(), VISION_MODEL_FALLBACKS);
 }
 
 function isModelUnavailableMessage(msg: string): boolean {

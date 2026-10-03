@@ -3,6 +3,7 @@ import { aiViewsProviderStatus } from '../ai-views-provider';
 import {
   geminiApiKey,
   geminiConfigured,
+  geminiConfiguredVisionModel,
   geminiGenerateImage,
   geminiVisionJson,
 } from './gemini-ai';
@@ -51,7 +52,8 @@ export async function runAiViewsHealthCheck(opts?: {
 
   const env: Record<string, string> = {
     PORTAL_AI_VIEWS_PROVIDER: process.env.PORTAL_AI_VIEWS_PROVIDER?.trim() || '(auto)',
-    GEMINI_VISION_MODEL: process.env.GEMINI_VISION_MODEL?.trim() || '(fallback chain)',
+    GEMINI_MODEL: process.env.GEMINI_MODEL?.trim() || '(unset)',
+    GEMINI_VISION_MODEL: geminiConfiguredVisionModel(),
     GEMINI_IMAGE_MODE: process.env.GEMINI_IMAGE_MODE?.trim() || '(imagen then native)',
     GEMINI_IMAGE_MODEL: process.env.GEMINI_IMAGE_MODEL?.trim() || 'imagen-3.0-generate-002',
     GEMINI_NATIVE_IMAGE_MODEL:
@@ -74,7 +76,7 @@ export async function runAiViewsHealthCheck(opts?: {
   steps.push(
     await step('gemini_text_ping', async () => {
       const key = geminiApiKey();
-      const model = process.env.GEMINI_VISION_MODEL?.trim() || 'gemini-2.5-flash';
+      const model = geminiConfiguredVisionModel();
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
       const res = await fetch(url, {
         method: 'POST',
