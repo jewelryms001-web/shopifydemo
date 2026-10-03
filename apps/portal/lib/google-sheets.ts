@@ -3,6 +3,7 @@ import type { AudienceGender } from './audience-gender';
 import {
   resolveGeneratedFrontUrl,
   SHEET_COL_GENERATED_IMAGE,
+  SHEET_COL_MODEL_FACE_ID,
   SHEET_IMAGE_VIEW_PRESERVE_ON_RETRY,
 } from './image-views';
 import {
@@ -320,6 +321,8 @@ export async function prepareSheetRowForProductUrl(
     /** Competitor listing text — improves Type/Collection lookup when URL slug is vague. */
     competitorTitle?: string;
     competitorDescription?: string;
+    /** Written to Model face ID — portal resolves ImgBB URL at generation time (A2+). */
+    modelFaceId?: string;
   },
 ) {
   if (!sheetsConfigured()) {
@@ -356,6 +359,8 @@ export async function prepareSheetRowForProductUrl(
       description: opts?.competitorDescription?.trim() || undefined,
     });
     if (opts?.audienceLabel?.trim()) enrichment['Target audience'] = opts.audienceLabel.trim();
+    const faceId = String(opts?.modelFaceId ?? '').trim();
+    if (faceId) enrichment[SHEET_COL_MODEL_FACE_ID] = faceId;
     if (existing?.SKU) enrichment.SKU = existing.SKU;
     const prevImage = resolveGeneratedFrontUrl(existing ?? {});
     if (isReusableImgbbUrl(prevImage)) {

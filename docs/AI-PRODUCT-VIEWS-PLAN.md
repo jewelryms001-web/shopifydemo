@@ -63,6 +63,7 @@ After scrape and audience are known, and before the Shopify image upload:
 
 The client provides the face. The portal stores it. The run only reads it.
 
+- **A2 (pilot):** Connect tab → **Model faces** — CRUD by **Men / Women / Kids / Unisex**. Portal uploads to **ImgBB** via `IMGBB_API_KEY` on Render, saves URL + `mf_…` id in Postgres. Sheet prep writes **`Model face ID`** only. n8n product-run Photoroom still uses its own ImgBB credential until generation moves to the portal worker.
 - Upload on a **Models** area (later, under Connect): name, photo, “we have rights to this face” tick. At least one face required before a run that asks for views.
 - Product tab and each batch row: pick a face, or “use the tenant default”.
 - The face file is not a sheet column full of image bytes. The sheet stores `Model face ID` only. The worker loads the file from storage.
@@ -101,6 +102,19 @@ n8n should not hold the face file or the provider key inside the workflow JSON. 
 2. Models upload + Product tab: one face, three views, three URLs, Shopify gets three images. Competitor photo is not uploaded.
 3. Batch: face on each row, live Front / Back / Material status, retry skips finished views.
 4. Tenant id on faces and on stored files when the second store exists. No change to the three view types.
+
+## No competitor product image (today’s n8n JSON)
+
+After scrape, **`Has product image?`** splits the run:
+
+| Branch | What happens |
+|--------|----------------|
+| **Has URL** | Download → **Analyze image** (vision JSON) → Photoroom → ImgBB → listing AI uses verified image facts. |
+| **No URL** | **Prepare scrape blocked** → sheet `Scrape Status = SCRAPED_NO_IMAGE`, `QA Status = BLOCKED_NO_IMAGE`, `Status = NEEDS_IMAGE` (or `NEEDS_BROWSER` on bot sites). **Analyze image does not run.** Listing AI still runs from scrape text only — no vision block. |
+
+So the workflow **does not** call the vision node without an image; it **blocks QA** and stops before Photoroom/Shopify image steps until you paste **Product image URL** or fix scrape (Force browser, Browserless).
+
+**Track A (AI views from your model face):** If scrape has **no** garment reference image, generation should **not** fall back to competitor photos. Plan: set `Image views status = FAILED (NO_REFERENCE_IMAGE)`, still allow copy/variants if you want, or block Run in the portal when peek shows no image. That gate is **A2+**; A1 columns only.
 
 ## Out of scope
 

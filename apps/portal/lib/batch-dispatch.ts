@@ -1,4 +1,6 @@
 import { parseRunAudience } from './audience-gender';
+import type { ModelFaceAudience } from './model-face-audience';
+import { resolveModelFaceForRun } from './model-faces-pg';
 import { findSheetRowByUrl, prepareSheetRowForProductUrl } from './google-sheets';
 import { createJob, updateJobSheetBaseline, updateJobStatus } from './jobs-pg';
 import { triggerN8nProductUrl } from './n8n-webhook';
@@ -38,6 +40,8 @@ export async function dispatchBatchToN8n(
         throw new Error('Audience missing — pick Men / Women / Kids / Unisex, click Check URLs, then Run batch again');
       }
       const peek = (item.peek_json as ProductPeek | null) ?? null;
+      const faceAudience = audience as ModelFaceAudience;
+      const resolvedFace = await resolveModelFaceForRun({ audience: faceAudience });
       const job = await createJob(item.product_url, qaUserId, item.id);
       jobId = job.id;
       await prepareSheetRowForProductUrl(item.product_url, {
@@ -45,6 +49,7 @@ export async function dispatchBatchToN8n(
         audienceLabel: audience === 'unisex' ? 'Unisex' : undefined,
         competitorTitle: item.title_hint?.trim() || peek?.title || undefined,
         competitorDescription: peek?.description || undefined,
+        modelFaceId: resolvedFace?.id,
       });
       const baselineRow = await findSheetRowByUrl(item.product_url);
       if (baselineRow) {

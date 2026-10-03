@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { credentialIcon } from '@/lib/credential-icons';
+import { ModelFacesSection } from './ModelFacesSection';
 import styles from './portal.module.css';
 
 type Cred = { id: string; label: string; connected: boolean };
@@ -75,6 +76,8 @@ export function CredentialsTab() {
           })
         )}
       </ul>
+
+      <ModelFacesSection />
     </div>
   );
 }
