@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Shopify Product Add Automation — Quantanite</title>
+  <style>
+    :root {
+      --bg: #0b0a10;
+      --magenta: #E41D8A;
+      --pink: #ff3da0;
+      --cyan: #00abfd;
+      --white: #ffffff;
+      --body: #e8e8e8;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--white);
+      font-family: Outfit, "Segoe UI", system-ui, sans-serif;
+    }
+    body {
+      min-height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background:
+        radial-gradient(900px 600px at 80% -10%, rgba(14, 67, 238, 0.45), transparent 60%),
+        radial-gradient(700px 500px at 0% 100%, rgba(228, 29, 138, 0.28), transparent 55%),
+        var(--bg);
+    }
+    .stage {
+      width: min(1280px, calc(100vw - 48px));
+      position: relative;
+    }
+    video {
+      width: 100%;
+      display: block;
+      border-radius: 18px;
+      background: #000;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+    }
+    .end {
+      display: none;
+      position: absolute;
+      inset: 0;
+      border-radius: 18px;
+      background: rgba(11, 10, 16, 0.82);
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 32px;
+    }
+    .end.show { display: flex; }
+    .end-inner { max-width: 760px; }
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      font-weight: 600;
+      margin-bottom: 18px;
+    }
+    .brand img {
+      width: 64px;
+      height: 64px;
+      mix-blend-mode: screen;
+    }
+    h1 {
+      font-size: clamp(28px, 4vw, 44px);
+      font-weight: 650;
+      letter-spacing: -0.03em;
+      margin: 0 0 12px;
+    }
+    p { color: var(--body); font-size: 18px; margin: 0 0 22px; }
+    .url {
+      color: var(--cyan);
+      font-size: 16px;
+      word-break: break-all;
+      margin-bottom: 26px;
+    }
+    .actions { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+    a.register {
+      background: linear-gradient(90deg, var(--magenta), var(--pink));
+      color: white;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 20px;
+      border-radius: 999px;
+      padding: 16px 36px;
+    }
+    button.replay {
+      background: transparent;
+      color: white;
+      border: 1px solid rgba(255,255,255,0.28);
+      border-radius: 999px;
+      padding: 16px 28px;
+      font-size: 18px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+  </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div class="stage">
+    <video id="film" controls playsinline preload="metadata" poster="">
+      <source src="../out/shopify-product-add.mp4" type="video/mp4" />
+    </video>
+    <div class="end" id="end">
+      <div class="end-inner">
+        <div class="brand">
+          <img src="./quantanite-logo.png" alt="Quantanite" />
+          <span>Quantanite</span>
+        </div>
+        <h1>Check the demo link below.</h1>
+        <div class="url">https://shopifyproadd.onrender.com/register</div>
+        <div class="actions">
+          <a class="register" href="https://shopifyproadd.onrender.com/register" target="_blank" rel="noreferrer">Register</a>
+          <button class="replay" id="replay" type="button">Play again</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const video = document.getElementById("film");
+    const end = document.getElementById("end");
+    const replay = document.getElementById("replay");
+    video.addEventListener("ended", () => end.classList.add("show"));
+    video.addEventListener("play", () => end.classList.remove("show"));
+    replay.addEventListener("click", () => {
+      video.currentTime = 0;
+      video.play();
+    });
+  </script>
+</body>
+</html>
