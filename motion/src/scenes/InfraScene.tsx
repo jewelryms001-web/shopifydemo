@@ -8,7 +8,8 @@ export const InfraScene = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const box = spring({ frame, fps, config: { damping: 18, stiffness: 70 } });
-  const draw = interpolate(frame, [10, 70], [1400, 0], {
+  const perimeter = 3700;
+  const draw = interpolate(frame, [8, 55], [perimeter, 0], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
@@ -53,7 +54,7 @@ export const InfraScene = () => {
             fill="rgba(24,22,32,0.72)"
             stroke={COLORS.magenta}
             strokeWidth="2.5"
-            strokeDasharray="1400"
+            strokeDasharray={perimeter}
             strokeDashoffset={draw}
           />
           {COPY.infraPills.map((pill, i) => {

@@ -9,7 +9,6 @@ export const LogoMark = ({ size = 96 }: { size?: number }) => {
       style={{
         width: size,
         height: size,
-        mixBlendMode: "screen",
         objectFit: "contain",
       }}
     />

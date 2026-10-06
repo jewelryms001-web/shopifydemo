@@ -13,7 +13,7 @@ export const PipelineScene = () => {
   const local = frame - index * STEP_FRAMES;
   const step = STEPS[index];
   const enter = spring({ frame: local, fps, config: { damping: 16, stiffness: 110 } });
-  const score = interpolate(local, [20, 90], [0, 90], {
+  const score = interpolate(local, [12, 48], [0, 90], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
@@ -22,7 +22,7 @@ export const PipelineScene = () => {
     <AbsoluteFill style={{ padding: "148px 72px 72px" }}>
       <TopBrand />
       <div style={{ display: "flex", gap: 36, height: "100%" }}>
-        <div style={{ width: 460, paddingTop: 8 }}>
+        <div style={{ width: 430, paddingTop: 8, flexShrink: 0 }}>
           <Kicker>Pipeline</Kicker>
           {STEPS.map((item, i) => {
             const active = i === index;
@@ -58,9 +58,11 @@ export const PipelineScene = () => {
                 <div
                   style={{
                     fontFamily,
-                    fontWeight: active ? 650 : 500,
-                    fontSize: 24,
-                    color: COLORS.white,
+                  fontWeight: active ? 600 : 500,
+                  fontSize: 22,
+                  lineHeight: 1.2,
+                  maxWidth: 340,
+                  color: COLORS.white,
                   }}
                 >
                   {item.title}

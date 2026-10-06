@@ -125,7 +125,7 @@ export const JobScene = () => {
                 fontSize="22"
                 fontWeight="700"
               >
-                ~1 min
+                1 min
               </text>
             </svg>
             <div style={{ fontFamily, fontSize: 26, lineHeight: 1.35, color: COLORS.body, fontWeight: 500 }}>
