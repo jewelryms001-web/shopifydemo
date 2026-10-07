@@ -12,8 +12,7 @@ WORKFLOWS = [
     ROOT / "PortalShopiProAddV5.10.7.json",
 ]
 
-SHOPIFY_UPLOAD_JSON_BODY = "={{ { image: $json.shopify_image_payload } }}"
-
+UPLOAD_JS = (SCRIPTS / "n8n-upload-shopify-product-images.js").read_text(encoding="utf-8")
 
 NODES = {
     "List product images for Shopify": {
@@ -28,6 +27,10 @@ NODES = {
         "script": "n8n-prepare-shopify-image-upload.js",
         "mode": "runOnceForEachItem",
     },
+    "Upload image to Shopify": {
+        "script": "n8n-upload-shopify-product-images.js",
+        "mode": "runOnceForAllItems",
+    },
     "Shopify image result": {
         "script": "n8n-shopify-image-result.js",
         "mode": "runOnceForAllItems",
@@ -39,13 +42,31 @@ def node_by_name(nodes, name: str):
     return next((n for n in nodes if n.get("name") == name), None)
 
 
+def patch_upload_node(nodes) -> None:
+    upload = node_by_name(nodes, "Upload image to Shopify")
+    if not upload:
+        return
+    creds = upload.get("credentials") or {"shopifyOAuth2Api": {"name": "Shopify account"}}
+    pos = upload.get("position", [90, -120])
+    nid = upload.get("id", upload.get("id"))
+    upload.clear()
+    upload.update(
+        {
+            "parameters": {"jsCode": UPLOAD_JS, "mode": "runOnceForAllItems"},
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": pos,
+            "id": nid or upload.get("id"),
+            "name": "Upload image to Shopify",
+            "credentials": creds,
+        }
+    )
+
+
 def patch_workflow(path: Path) -> None:
     data = json.loads(path.read_text(encoding="utf-8"))
     nodes = data["nodes"]
-    upload = node_by_name(nodes, "Upload image to Shopify")
-    if upload:
-        upload.setdefault("parameters", {})
-        upload["parameters"]["jsonBody"] = SHOPIFY_UPLOAD_JSON_BODY
+    patch_upload_node(nodes)
     for node_name, spec in NODES.items():
         node = node_by_name(nodes, node_name)
         if not node:
