@@ -1,4 +1,4 @@
-// Injected into n8n "Download ImgBB for Shopify" code node (replaces HTTP GET).
+// Injected into n8n "Download ImgBB for Shopify" code node (HTTP GET from Cloudinary/any URL).
 // n8n UI: Mode MUST be "Run once for each item" (after List product images outputs 3 items).
 
 // Per-item mode: read current row from $input.item.json ($json is also set on most n8n versions).

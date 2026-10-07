@@ -38,7 +38,7 @@ if (!payload) {
 }
 
 if (!payload) {
-  const uploaded = tryNodeJson('Upload to ImgBB');
+  const uploaded = tryNodeJson('Upload to Cloudinary') || tryNodeJson('Upload to ImgBB');
   if (uploaded?.data) {
     payload = uploaded;
     reused = Boolean(uploaded.reused_photoroom);

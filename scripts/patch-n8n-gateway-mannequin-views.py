@@ -15,7 +15,7 @@ WORKFLOWS = [
 
 BUILD_JS = (SCRIPTS / "n8n-build-mannequin-view-jobs.js").read_text(encoding="utf-8")
 STAMP_JS = (SCRIPTS / "n8n-stamp-view-binary.js").read_text(encoding="utf-8")
-MERGE_JS = (SCRIPTS / "n8n-merge-imgbb-view-meta.js").read_text(encoding="utf-8")
+MERGE_JS = (SCRIPTS / "n8n-merge-cloudinary-view-meta.js").read_text(encoding="utf-8")
 PACK_JS = (SCRIPTS / "n8n-pack-gateway-mannequin-views.js").read_text(encoding="utf-8")
 RESOLVE_JS = (SCRIPTS / "n8n-resolve-product-image.js").read_text(encoding="utf-8")
 
@@ -68,37 +68,15 @@ STAMP_NODE = {
     "name": "Stamp view binary name",
 }
 
+UPLOAD_AI_JS = (SCRIPTS / "n8n-upload-ai-view-to-cloudinary.js").read_text(encoding="utf-8")
+
 UPLOAD_AI_NODE = {
-    "parameters": {
-        "method": "POST",
-        "url": "https://api.imgbb.com/1/upload",
-        "sendQuery": True,
-        "queryParameters": {
-            "parameters": [
-                {
-                    "name": "key",
-                    "value": "={{ $vars.IMGBB_API_KEY || 'REPLACE_IMGBB_KEY' }}",
-                }
-            ]
-        },
-        "sendBody": True,
-        "contentType": "multipart-form-data",
-        "bodyParameters": {
-            "parameters": [
-                {
-                    "parameterType": "formBinaryData",
-                    "name": "image",
-                    "inputDataFieldName": "data",
-                }
-            ]
-        },
-        "options": {},
-    },
-    "type": "n8n-nodes-base.httpRequest",
-    "typeVersion": 4.5,
+    "parameters": {"jsCode": UPLOAD_AI_JS, "mode": "runOnceForEachItem"},
+    "type": "n8n-nodes-base.code",
+    "typeVersion": 2,
     "position": [-360, 40],
     "id": uid("upload-ai-view"),
-    "name": "Upload AI view to ImgBB",
+    "name": "Upload AI view to Cloudinary",
 }
 
 MERGE_NODE = {
@@ -106,8 +84,8 @@ MERGE_NODE = {
     "type": "n8n-nodes-base.code",
     "typeVersion": 2,
     "position": [-270, 40],
-    "id": uid("merge-imgbb-meta"),
-    "name": "Merge ImgBB view metadata",
+    "id": uid("merge-cloudinary-meta"),
+    "name": "Merge Cloudinary view metadata",
 }
 
 PACK_NODE = {
@@ -172,16 +150,16 @@ def patch_workflow(path: Path) -> None:
     rewire(conn, "Analyze image", "Build mannequin view jobs", 0)
     rewire(conn, "Build mannequin view jobs", "Generate mannequin view", 0)
     rewire(conn, "Generate mannequin view", "Stamp view binary name", 0)
-    rewire(conn, "Stamp view binary name", "Upload AI view to ImgBB", 0)
-    rewire(conn, "Upload AI view to ImgBB", "Merge ImgBB view metadata", 0)
-    rewire(conn, "Merge ImgBB view metadata", "Pack gateway mannequin views", 0)
+    rewire(conn, "Stamp view binary name", "Upload AI view to Cloudinary", 0)
+    rewire(conn, "Upload AI view to Cloudinary", "Merge Cloudinary view metadata", 0)
+    rewire(conn, "Merge Cloudinary view metadata", "Pack gateway mannequin views", 0)
     rewire(conn, "Pack gateway mannequin views", "Resolve product image", 0)
 
     sticky = node_by_name(nodes, "Portal Webhook Setup") or node_by_name(nodes, "Sticky Note")
     note = (
         "\n\n**Gateway mannequin views (3 URLs):** Analyze → Build (3 items) → "
         "OpenAI Image (**Run once for each item**, Gateway credits, cheap model) → "
-        "Stamp → Upload AI view to ImgBB (**each item**) → Pack (rejects duplicate URLs) → Resolve. "
+        "Stamp → Upload AI view to Cloudinary (**each item**) → Pack (rejects duplicate URLs) → Resolve. "
         "**Portal generate AI views** is bypassed — keep Render `PORTAL_AI_VIEWS_PROVIDER=mock`."
     )
     if sticky and "Gateway mannequin views" not in sticky["parameters"].get("content", ""):

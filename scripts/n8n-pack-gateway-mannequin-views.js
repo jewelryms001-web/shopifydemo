@@ -1,13 +1,14 @@
 // n8n Code node: "Pack gateway mannequin views"
-// Mode: Run once for all items — after "Upload AI view to ImgBB" (3 items in, 1 item out).
-// ImgBB HTTP replaces json — view_role is recovered from Build/Stamp or item index.
+// Mode: Run once for all items — after "Upload AI view to Cloudinary" (3 items in, 1 item out).
+// view_role is recovered from Build/Stamp or item index.
 
 const ROLE_ORDER = ['front', 'side', 'material'];
 
 function urlFrom(item) {
   const j = item.json || {};
   return String(
-    j.data?.display_url ||
+    j.secure_url ||
+      j.data?.display_url ||
       j.data?.url ||
       j.data?.image?.url ||
       j.display_url ||
@@ -83,7 +84,7 @@ for (let index = 0; index < uploads.length; index++) {
   const url = urlFrom(item);
   if (!role) {
     throw new Error(
-      `Upload item #${index} missing view_role (ImgBB drops upstream fields). ` +
+      `Upload item #${index} missing view_role. ` +
         'Expected Build order front/side/material. Re-import workflow Pack script from repo.',
     );
   }

@@ -16,7 +16,7 @@
     },
     {
       "parameters": {
-        "content": "## Sheet tabs\n\n**Master_Sheetv1** — paste Product URL + optional Variant preset ID + Prompt ID\n\n**VariantLibrary** — edit presets (UK/US sizes, 10 colors, any Shopify option combo)\n\n**LookupTables** — vendor, category, collection only (no variant data)\n\n**DisclosureLibrary** — care/fit disclosures by category (auto → Shopify metafield)\n\n**PromptLibrary** — AI prompts by Prompt ID\n\nVariant preset ID examples: `uk-shirts`, `us-jeans`, `uk-shoes`, `bags`, `custom`\n\n**QA retry:** If **Generated Image URL** is filled (ImgBB), Photoroom + ImgBB are skipped — only AI copy re-runs.\n\n**Analyze image:** Product image is downloaded first (binary). Required for Wix URLs with commas in the path (`w_500,h_500`). Download uses JPEG-first Accept — not AVIF (Mango CDN + OpenAI vision)."
+        "content": "## Sheet tabs\n\n**Master_Sheetv1** — paste Product URL + optional Variant preset ID + Prompt ID\n\n**VariantLibrary** — edit presets (UK/US sizes, 10 colors, any Shopify option combo)\n\n**LookupTables** — vendor, category, collection only (no variant data)\n\n**DisclosureLibrary** — care/fit disclosures by category (auto → Shopify metafield)\n\n**PromptLibrary** — AI prompts by Prompt ID\n\nVariant preset ID examples: `uk-shirts`, `us-jeans`, `uk-shoes`, `bags`, `custom`\n\n**QA retry:** If **Generated Image URL** is filled (Cloudinary), Photoroom + Cloudinary are skipped — only AI copy re-runs.\n\n**Analyze image:** Product image is downloaded first (binary). Required for Wix URLs with commas in the path (`w_500,h_500`). Download uses JPEG-first Accept — not AVIF (Mango CDN + OpenAI vision)."
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -194,7 +194,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const inputItem = $input.first();\nlet payload = inputItem.json;\n\nif (payload === undefined || payload === null) {\n  payload = {};\n} else if (typeof payload === 'string') {\n  try {\n    payload = JSON.parse(payload);\n  } catch {\n    payload = { text: payload };\n  }\n} else if (Array.isArray(payload)) {\n  payload = { items: payload };\n} else if (typeof payload !== 'object') {\n  payload = { value: payload };\n}\n\nconst photoroomBinary = $('Remove background Photoroom').first().binary;\nif (!photoroomBinary?.data) {\n  throw new Error('No image binary from Photoroom (Remove background Photoroom) — cannot upload to ImgBB');\n}\n\n// Pass n8n binary reference through — ImgBB multipart handles filesystem-v2 natively.\n// Do NOT convert to base64 here (getBinaryDataBuffer fails on cross-node reads).\nreturn [{\n  json: payload,\n  binary: photoroomBinary,\n}];"
+        "jsCode": "const inputItem = $input.first();\nlet payload = inputItem.json;\n\nif (payload === undefined || payload === null) {\n  payload = {};\n} else if (typeof payload === 'string') {\n  try {\n    payload = JSON.parse(payload);\n  } catch {\n    payload = { text: payload };\n  }\n} else if (Array.isArray(payload)) {\n  payload = { items: payload };\n} else if (typeof payload !== 'object') {\n  payload = { value: payload };\n}\n\nconst photoroomBinary = $('Remove background Photoroom').first().binary;\nif (!photoroomBinary?.data) {\n  throw new Error('No image binary from Photoroom (Remove background Photoroom) — cannot upload to Cloudinary');\n}\n\n// Pass n8n binary reference through — Cloudinary upload handles filesystem-v2 natively.\n// Do NOT convert to base64 here (getBinaryDataBuffer fails on cross-node reads).\nreturn [{\n  json: payload,\n  binary: photoroomBinary,\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -207,38 +207,17 @@
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "https://api.imgbb.com/1/upload",
-        "sendQuery": true,
-        "queryParameters": {
-          "parameters": [
-            {
-              "name": "key",
-              "value": "8e71e83fe03de0cd6e22c480fe344e9b"
-            }
-          ]
-        },
-        "sendBody": true,
-        "contentType": "multipart-form-data",
-        "bodyParameters": {
-          "parameters": [
-            {
-              "parameterType": "formBinaryData",
-              "name": "image",
-              "inputDataFieldName": "data"
-            }
-          ]
-        },
-        "options": {}
+        "jsCode": "// n8n Code node: \"Upload to Cloudinary\" (replaces Upload to ImgBB — Photoroom path)\n// Mode: Run once for all items — input carries binary from Restore image binary.\n\nconst crypto = require('crypto');\n\nfunction unwrap(v) {\n  let s = String(v || '').trim();\n  if (s.startsWith('<') && s.endsWith('>') && s.length > 2) s = s.slice(1, -1).trim();\n  return s;\n}\n\nfunction parseCloudinaryUrl(raw) {\n  const m = /^cloudinary:\\/\\/([^:]+):([^@]+)@([^/?]+)/i.exec(String(raw || '').trim());\n  if (!m) return null;\n  return { apiKey: unwrap(m[1]), apiSecret: unwrap(m[2]), cloudName: unwrap(m[3]) };\n}\n\nfunction cloudinaryConfig() {\n  const fromUrl = parseCloudinaryUrl($env.CLOUDINARY_URL || $vars.CLOUDINARY_URL || '');\n  const cloudName = unwrap(\n    $env.CLOUDINARY_CLOUD_NAME || $vars.CLOUDINARY_CLOUD_NAME || fromUrl?.cloudName || '',\n  );\n  const apiKey = unwrap($env.CLOUDINARY_API_KEY || $vars.CLOUDINARY_API_KEY || fromUrl?.apiKey || '');\n  const apiSecret = unwrap(\n    $env.CLOUDINARY_API_SECRET || $vars.CLOUDINARY_API_SECRET || fromUrl?.apiSecret || '',\n  );\n  const folder = String($env.CLOUDINARY_FOLDER || $vars.CLOUDINARY_FOLDER || 'shopify-n8n').trim();\n  if (!cloudName || !apiKey || !apiSecret) {\n    throw new Error(\n      'Cloudinary not configured — set n8n variable CLOUDINARY_URL ' +\n        '(cloudinary://API_KEY:API_SECRET@CLOUD_NAME) or CLOUDINARY_CLOUD_NAME + API_KEY + API_SECRET',\n    );\n  }\n  return { cloudName, apiKey, apiSecret, folder };\n}\n\nfunction detectMime(buf) {\n  if (!buf?.length) return 'image/jpeg';\n  if (buf[0] === 0x89 && buf[1] === 0x50) return 'image/png';\n  if (buf[0] === 0xff && buf[1] === 0xd8) return 'image/jpeg';\n  if (buf[0] === 0x47 && buf[1] === 0x49) return 'image/gif';\n  if (buf.length > 12 && buf.slice(0, 4).toString() === 'RIFF' && buf.slice(8, 12).toString() === 'WEBP') {\n    return 'image/webp';\n  }\n  return 'image/jpeg';\n}\n\nfunction signParams(params, apiSecret) {\n  const sorted = Object.keys(params)\n    .sort()\n    .map((k) => `${k}=${params[k]}`)\n    .join('&');\n  return crypto.createHash('sha1').update(sorted + apiSecret).digest('hex');\n}\n\nasync function uploadBuffer(buffer, nameHint) {\n  const cfg = cloudinaryConfig();\n  const mime = detectMime(buffer);\n  const timestamp = String(Math.floor(Date.now() / 1000));\n  const publicIdBase = String(nameHint || 'photoroom-front')\n    .replace(/[^\\w.-]+/g, '_')\n    .slice(0, 72);\n  const signPayload = {\n    folder: cfg.folder,\n    public_id: `${publicIdBase}-${timestamp}`,\n    timestamp,\n  };\n  const signature = signParams(signPayload, cfg.apiSecret);\n  const body = {\n    file: `data:${mime};base64,${buffer.toString('base64')}`,\n    api_key: cfg.apiKey,\n    timestamp,\n    signature,\n    folder: cfg.folder,\n    public_id: signPayload.public_id,\n  };\n  const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(cfg.cloudName)}/image/upload`;\n  const res = await this.helpers.httpRequest({\n    method: 'POST',\n    url: endpoint,\n    body,\n    json: true,\n    timeout: 120000,\n  });\n  const url = String(res.secure_url || res.url || '').trim();\n  if (!url) {\n    throw new Error(`Cloudinary upload failed: ${JSON.stringify(res).slice(0, 400)}`);\n  }\n  return { url, public_id: res.public_id || signPayload.public_id, cloudinary: res };\n}\n\nconst inputItem = $input.first();\nlet payload = inputItem.json;\nif (payload == null) payload = {};\nelse if (typeof payload === 'string') {\n  try {\n    payload = JSON.parse(payload);\n  } catch {\n    payload = { text: payload };\n  }\n}\n\nconst binItem = inputItem.binary?.data ? inputItem : $('Restore image binary').first();\nif (!binItem?.binary?.data) {\n  throw new Error('No image binary — cannot upload to Cloudinary (check Restore image binary / Photoroom)');\n}\n\nconst buffer = await this.helpers.getBinaryDataBuffer(0, 'data', [binItem]);\nconst sku = String($('Active product row').first()?.json?.SKU || 'product').trim();\nconst { url, public_id, cloudinary } = await uploadBuffer.call(this, buffer, `photoroom-${sku}`);\n\nreturn [{\n  json: {\n    ...payload,\n    cloudinary_upload: true,\n    secure_url: url,\n    public_id,\n    data: {\n      image: { url },\n      url,\n      display_url: url,\n    },\n  },\n}];\n",
+        "mode": "runOnceForAllItems"
       },
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.5,
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
         -900,
         0
       ],
       "id": "e913af49-9582-45dd-8d3a-1cb207524104",
-      "name": "Upload to ImgBB"
+      "name": "Upload to Cloudinary"
     },
     {
       "parameters": {
@@ -1707,7 +1686,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Injected into n8n Resolve product image node\nfunction tryNodeJson(nodeName) {\n  try {\n    return $(nodeName).first()?.json ?? null;\n  } catch {\n    return null;\n  }\n}\n\nlet payload = null;\nlet reused = false;\n\n// Portal AI path: Pack portal AI views → this node (Cloudinary/ImgBB URL already on json.data)\nconst inbound = $input.first()?.json;\nif (inbound?.portal_ai_views || inbound?.data?.url || inbound?.data?.image?.url) {\n  payload = inbound;\n  reused = Boolean(inbound.reused_photoroom);\n}\n\nif (!payload) {\n  try {\n    const packed = $('Pack gateway mannequin views').first().json;\n    if (packed?.data?.url && packed?.gateway_mannequin_views) {\n      payload = packed;\n      reused = true;\n    }\n  } catch {}\n}\n\nif (!payload) {\n  try {\n    const packed = $('Pack portal AI views').first().json;\n    if (packed?.data?.url) {\n      payload = packed;\n      reused = true;\n    }\n  } catch {}\n}\n\nif (!payload) {\n  const uploaded = tryNodeJson('Upload to ImgBB');\n  if (uploaded?.data) {\n    payload = uploaded;\n    reused = Boolean(uploaded.reused_photoroom);\n  }\n}\n\nif (!payload) {\n  const cached = tryNodeJson('Reuse ImgBB image');\n  if (cached?.data) {\n    payload = cached;\n    reused = true;\n  }\n}\n\nif (!payload) {\n  const front = String(inbound?.frontUrl || '').trim();\n  if (front) {\n    payload = {\n      reused_photoroom: true,\n      portal_ai_views: true,\n      data: { image: { url: front }, url: front, display_url: front },\n    };\n    reused = true;\n  }\n}\n\nconst data = payload?.data || {};\nconst url = data.image?.url || data.url || data.display_url || '';\nif (!url) {\n  throw new Error(\n    'Resolve product image: missing image URL (portal AI, ImgBB upload, or reuse path)',\n  );\n}\n\nconst skipPhotoroomCache = Boolean(\n  payload?.gateway_mannequin_views\n  || payload?.portal_ai_views\n  || (Array.isArray(payload?.product_image_urls) && payload.product_image_urls.length > 1),\n);\n\nlet shopify_image_cache_base64 = '';\nif (!skipPhotoroomCache) {\n  try {\n    const restored = $('Restore image binary').first();\n    if (restored?.binary?.data) {\n      const buf = await this.helpers.getBinaryDataBuffer(0, 'data', [restored]);\n      if (buf?.length && buf.length < 12 * 1024 * 1024) {\n        shopify_image_cache_base64 = buf.toString('base64');\n      }\n    }\n  } catch {\n    /* single-image path — Shopify step may HTTP download from image_upload_url */\n  }\n}\n\nconst frontUrl = String(payload.frontUrl || url).trim();\nconst sideUrl = String(payload.sideUrl || '').trim();\nconst backUrl = String(payload.backUrl || sideUrl || '').trim();\nconst materialUrl = String(payload.materialUrl || '').trim();\nconst product_image_urls = [];\nfunction push(role, u) {\n  const s = String(u || '').trim();\n  if (!s || product_image_urls.some((x) => x.url === s)) return;\n  product_image_urls.push({ role, url: s });\n}\nif (Array.isArray(payload.product_image_urls) && payload.product_image_urls.length) {\n  for (const entry of payload.product_image_urls) {\n    if (entry?.url) push(entry.role || 'view', entry.url);\n  }\n} else {\n  push('front', frontUrl);\n  push('side', sideUrl);\n  push('back', backUrl);\n  push('material', materialUrl);\n}\n\nreturn [{\n  json: {\n    ...payload,\n    frontUrl,\n    backUrl,\n    materialUrl,\n    product_image_urls,\n    reused_photoroom: reused,\n    image_upload_url: url,\n    shopify_image_cache_base64,\n  },\n}];\n",
+        "jsCode": "// Injected into n8n Resolve product image node\nfunction tryNodeJson(nodeName) {\n  try {\n    return $(nodeName).first()?.json ?? null;\n  } catch {\n    return null;\n  }\n}\n\nlet payload = null;\nlet reused = false;\n\n// Portal AI path: Pack portal AI views → this node (Cloudinary/ImgBB URL already on json.data)\nconst inbound = $input.first()?.json;\nif (inbound?.portal_ai_views || inbound?.data?.url || inbound?.data?.image?.url) {\n  payload = inbound;\n  reused = Boolean(inbound.reused_photoroom);\n}\n\nif (!payload) {\n  try {\n    const packed = $('Pack gateway mannequin views').first().json;\n    if (packed?.data?.url && packed?.gateway_mannequin_views) {\n      payload = packed;\n      reused = true;\n    }\n  } catch {}\n}\n\nif (!payload) {\n  try {\n    const packed = $('Pack portal AI views').first().json;\n    if (packed?.data?.url) {\n      payload = packed;\n      reused = true;\n    }\n  } catch {}\n}\n\nif (!payload) {\n  const uploaded = tryNodeJson('Upload to Cloudinary') || tryNodeJson('Upload to ImgBB');\n  if (uploaded?.data) {\n    payload = uploaded;\n    reused = Boolean(uploaded.reused_photoroom);\n  }\n}\n\nif (!payload) {\n  const cached = tryNodeJson('Reuse ImgBB image');\n  if (cached?.data) {\n    payload = cached;\n    reused = true;\n  }\n}\n\nif (!payload) {\n  const front = String(inbound?.frontUrl || '').trim();\n  if (front) {\n    payload = {\n      reused_photoroom: true,\n      portal_ai_views: true,\n      data: { image: { url: front }, url: front, display_url: front },\n    };\n    reused = true;\n  }\n}\n\nconst data = payload?.data || {};\nconst url = data.image?.url || data.url || data.display_url || '';\nif (!url) {\n  throw new Error(\n    'Resolve product image: missing image URL (portal AI, ImgBB upload, or reuse path)',\n  );\n}\n\nconst skipPhotoroomCache = Boolean(\n  payload?.gateway_mannequin_views\n  || payload?.portal_ai_views\n  || (Array.isArray(payload?.product_image_urls) && payload.product_image_urls.length > 1),\n);\n\nlet shopify_image_cache_base64 = '';\nif (!skipPhotoroomCache) {\n  try {\n    const restored = $('Restore image binary').first();\n    if (restored?.binary?.data) {\n      const buf = await this.helpers.getBinaryDataBuffer(0, 'data', [restored]);\n      if (buf?.length && buf.length < 12 * 1024 * 1024) {\n        shopify_image_cache_base64 = buf.toString('base64');\n      }\n    }\n  } catch {\n    /* single-image path — Shopify step may HTTP download from image_upload_url */\n  }\n}\n\nconst frontUrl = String(payload.frontUrl || url).trim();\nconst sideUrl = String(payload.sideUrl || '').trim();\nconst backUrl = String(payload.backUrl || sideUrl || '').trim();\nconst materialUrl = String(payload.materialUrl || '').trim();\nconst product_image_urls = [];\nfunction push(role, u) {\n  const s = String(u || '').trim();\n  if (!s || product_image_urls.some((x) => x.url === s)) return;\n  product_image_urls.push({ role, url: s });\n}\nif (Array.isArray(payload.product_image_urls) && payload.product_image_urls.length) {\n  for (const entry of payload.product_image_urls) {\n    if (entry?.url) push(entry.role || 'view', entry.url);\n  }\n} else {\n  push('front', frontUrl);\n  push('side', sideUrl);\n  push('back', backUrl);\n  push('material', materialUrl);\n}\n\nreturn [{\n  json: {\n    ...payload,\n    frontUrl,\n    backUrl,\n    materialUrl,\n    product_image_urls,\n    reused_photoroom: reused,\n    image_upload_url: url,\n    shopify_image_cache_base64,\n  },\n}];\n",
         "mode": "runOnceForAllItems"
       },
       "type": "n8n-nodes-base.code",
@@ -1995,7 +1974,7 @@
     },
     {
       "parameters": {
-        "content": "## Portal (Vercel)\n\n**POST** `/webhook/portal-product` with JSON:\n`{ \"job_id\": \"…\", \"product_url\": \"https://…\" }`\n\nOptional header: `X-Portal-Secret` (n8n **Variables** `PORTAL_WEBHOOK_SECRET` — do not use `$env` in Code nodes on n8n Cloud).\n\nFlow: Webhook → intake → read sheet → **pick row by URL** → same pipeline as sheet trigger.\n\nProduction URL → Vercel `N8N_WEBHOOK_URL`.\n\n**Gateway mannequin views (3 URLs):** Analyze → Build (3 items) → OpenAI Image (**Run once for each item**, Gateway credits, cheap model) → Stamp → Upload AI view to ImgBB (**each item**) → Pack (rejects duplicate URLs) → Resolve. **Portal generate AI views** is bypassed — keep Render `PORTAL_AI_VIEWS_PROVIDER=mock`."
+        "content": "## Portal (Vercel)\n\n**POST** `/webhook/portal-product` with JSON:\n`{ \"job_id\": \"…\", \"product_url\": \"https://…\" }`\n\nOptional header: `X-Portal-Secret` (n8n **Variables** `PORTAL_WEBHOOK_SECRET` — do not use `$env` in Code nodes on n8n Cloud).\n\nFlow: Webhook → intake → read sheet → **pick row by URL** → same pipeline as sheet trigger.\n\nProduction URL → Vercel `N8N_WEBHOOK_URL`.\n\n**Gateway mannequin views (3 URLs):** Analyze → Build (3 items) → OpenAI Image (**Run once for each item**, Gateway credits, cheap model) → Stamp → Upload AI view to Cloudinary (**each item**) → Pack (rejects duplicate URLs) → Resolve. **Portal generate AI views** is bypassed — keep Render `PORTAL_AI_VIEWS_PROVIDER=mock`."
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -2108,42 +2087,21 @@
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "https://api.imgbb.com/1/upload",
-        "sendQuery": true,
-        "queryParameters": {
-          "parameters": [
-            {
-              "name": "key",
-              "value": "={{ $vars.IMGBB_API_KEY || 'REPLACE_IMGBB_KEY' }}"
-            }
-          ]
-        },
-        "sendBody": true,
-        "contentType": "multipart-form-data",
-        "bodyParameters": {
-          "parameters": [
-            {
-              "parameterType": "formBinaryData",
-              "name": "image",
-              "inputDataFieldName": "data"
-            }
-          ]
-        },
-        "options": {}
+        "jsCode": "// n8n Code node: \"Upload AI view to Cloudinary\" (replaces Upload AI view to ImgBB)\n// Mode: Run once for each item — after Stamp view binary name.\n\nconst crypto = require('crypto');\n\nfunction unwrap(v) {\n  let s = String(v || '').trim();\n  if (s.startsWith('<') && s.endsWith('>') && s.length > 2) s = s.slice(1, -1).trim();\n  return s;\n}\n\nfunction parseCloudinaryUrl(raw) {\n  const m = /^cloudinary:\\/\\/([^:]+):([^@]+)@([^/?]+)/i.exec(String(raw || '').trim());\n  if (!m) return null;\n  return { apiKey: unwrap(m[1]), apiSecret: unwrap(m[2]), cloudName: unwrap(m[3]) };\n}\n\nfunction cloudinaryConfig() {\n  const fromUrl = parseCloudinaryUrl($env.CLOUDINARY_URL || $vars.CLOUDINARY_URL || '');\n  const cloudName = unwrap(\n    $env.CLOUDINARY_CLOUD_NAME || $vars.CLOUDINARY_CLOUD_NAME || fromUrl?.cloudName || '',\n  );\n  const apiKey = unwrap($env.CLOUDINARY_API_KEY || $vars.CLOUDINARY_API_KEY || fromUrl?.apiKey || '');\n  const apiSecret = unwrap(\n    $env.CLOUDINARY_API_SECRET || $vars.CLOUDINARY_API_SECRET || fromUrl?.apiSecret || '',\n  );\n  const folder = String($env.CLOUDINARY_FOLDER || $vars.CLOUDINARY_FOLDER || 'shopify-n8n-ai-views').trim();\n  if (!cloudName || !apiKey || !apiSecret) {\n    throw new Error(\n      'Cloudinary not configured — set n8n variable CLOUDINARY_URL ' +\n        '(cloudinary://API_KEY:API_SECRET@CLOUD_NAME) or CLOUDINARY_CLOUD_NAME + API_KEY + API_SECRET',\n    );\n  }\n  return { cloudName, apiKey, apiSecret, folder };\n}\n\nfunction detectMime(buf) {\n  if (!buf?.length) return 'image/png';\n  if (buf[0] === 0x89 && buf[1] === 0x50) return 'image/png';\n  if (buf[0] === 0xff && buf[1] === 0xd8) return 'image/jpeg';\n  return 'image/png';\n}\n\nfunction signParams(params, apiSecret) {\n  const sorted = Object.keys(params)\n    .sort()\n    .map((k) => `${k}=${params[k]}`)\n    .join('&');\n  return crypto.createHash('sha1').update(sorted + apiSecret).digest('hex');\n}\n\nasync function uploadBuffer(buffer, nameHint) {\n  const cfg = cloudinaryConfig();\n  const mime = detectMime(buffer);\n  const timestamp = String(Math.floor(Date.now() / 1000));\n  const publicIdBase = String(nameHint || 'mannequin-view')\n    .replace(/[^\\w.-]+/g, '_')\n    .slice(0, 72);\n  const signPayload = {\n    folder: cfg.folder,\n    public_id: `${publicIdBase}-${timestamp}`,\n    timestamp,\n  };\n  const signature = signParams(signPayload, cfg.apiSecret);\n  const body = {\n    file: `data:${mime};base64,${buffer.toString('base64')}`,\n    api_key: cfg.apiKey,\n    timestamp,\n    signature,\n    folder: cfg.folder,\n    public_id: signPayload.public_id,\n  };\n  const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(cfg.cloudName)}/image/upload`;\n  const res = await this.helpers.httpRequest({\n    method: 'POST',\n    url: endpoint,\n    body,\n    json: true,\n    timeout: 120000,\n  });\n  const url = String(res.secure_url || res.url || '').trim();\n  if (!url) {\n    throw new Error(`Cloudinary upload failed: ${JSON.stringify(res).slice(0, 400)}`);\n  }\n  return { url, public_id: res.public_id || signPayload.public_id };\n}\n\nconst item = $input.item;\nconst meta = { ...(item.json || {}) };\nconst role = String(meta.view_role || 'view').toLowerCase();\nconst key = String(meta.generation_key || `${role}-${$itemIndex ?? 0}`).slice(0, 60);\n\nif (!item.binary || !Object.keys(item.binary).length) {\n  throw new Error(`Upload AI view to Cloudinary (${role}): missing binary from Stamp`);\n}\n\nconst binKey = item.binary.data ? 'data' : Object.keys(item.binary)[0];\nconst buffer = await this.helpers.getBinaryDataBuffer(0, binKey, [item]);\nconst { url, public_id } = await uploadBuffer.call(this, buffer, `mannequin-${role}-${key}`);\n\nreturn {\n  json: {\n    ...meta,\n    cloudinary_upload: true,\n    secure_url: url,\n    public_id,\n    view_role: role,\n    data: {\n      image: { url },\n      url,\n      display_url: url,\n    },\n  },\n};\n",
+        "mode": "runOnceForEachItem"
       },
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.5,
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
         -360,
         40
       ],
       "id": "upload-ai-view-1d6274eceb36",
-      "name": "Upload AI view to ImgBB"
+      "name": "Upload AI view to Cloudinary"
     },
     {
       "parameters": {
-        "jsCode": "// n8n Code node: \"Pack gateway mannequin views\"\n// Mode: Run once for all items — after \"Upload AI view to ImgBB\" (3 items in, 1 item out).\n// ImgBB HTTP replaces json — view_role is recovered from Build/Stamp or item index.\n\nconst ROLE_ORDER = ['front', 'side', 'material'];\n\nfunction urlFrom(item) {\n  const j = item.json || {};\n  return String(\n    j.data?.display_url ||\n      j.data?.url ||\n      j.data?.image?.url ||\n      j.display_url ||\n      j.url ||\n      j.openai_image_url ||\n      '',\n  ).trim();\n}\n\nfunction roleFromTitle(title) {\n  const t = String(title || '').toLowerCase();\n  for (const role of ROLE_ORDER) {\n    if (t.includes(`mannequin-${role}`) || t.includes(`-${role}-`)) return role;\n  }\n  return '';\n}\n\nfunction buildJobs() {\n  try {\n    return $('Build mannequin view jobs').all().map((i) => i.json || {});\n  } catch {\n    return [];\n  }\n}\n\nfunction stampItems() {\n  try {\n    return $('Stamp view binary name').all().map((i) => i.json || {});\n  } catch {\n    return [];\n  }\n}\n\nfunction roleFrom(item, index) {\n  const j = item.json || {};\n  const direct = String(j.view_role || '').trim().toLowerCase();\n  if (direct) return direct;\n\n  const fromTitle = roleFromTitle(j.data?.title || j.title);\n  if (fromTitle) return fromTitle;\n\n  const build = buildJobs();\n  if (build[index]?.view_role) {\n    return String(build[index].view_role).trim().toLowerCase();\n  }\n\n  const stamped = stampItems();\n  if (stamped[index]?.view_role) {\n    return String(stamped[index].view_role).trim().toLowerCase();\n  }\n\n  const key = String(j.generation_key || stamped[index]?.generation_key || build[index]?.generation_key || '');\n  for (const role of ROLE_ORDER) {\n    if (key.includes(`-${role}-`) || key.endsWith(`-${role}`)) return role;\n  }\n\n  if (index >= 0 && index < ROLE_ORDER.length) return ROLE_ORDER[index];\n  return '';\n}\n\nconst uploads = $input.all();\nif (uploads.length < 3) {\n  throw new Error(\n    `Pack gateway mannequin views: expected 3 ImgBB uploads, got ${uploads.length}. ` +\n      'Check OpenAI node mode is \"Run once for each item\" and Build node outputs 3 items.',\n  );\n}\n\nconst byRole = {};\nfor (let index = 0; index < uploads.length; index++) {\n  const item = uploads[index];\n  const role = roleFrom(item, index);\n  const url = urlFrom(item);\n  if (!role) {\n    throw new Error(\n      `Upload item #${index} missing view_role (ImgBB drops upstream fields). ` +\n        'Expected Build order front/side/material. Re-import workflow Pack script from repo.',\n    );\n  }\n  if (!url) throw new Error(`Upload item missing URL for view_role=${role}`);\n  if (byRole[role]) {\n    throw new Error(`Duplicate view_role=${role} in upload batch`);\n  }\n  byRole[role] = url;\n}\n\nconst required = ['front', 'side', 'material'];\nfor (const role of required) {\n  if (!byRole[role]) {\n    throw new Error(`Missing upload for view_role=${role}. Got: ${Object.keys(byRole).join(', ')}`);\n  }\n}\n\nconst urls = required.map((r) => byRole[r]);\nconst unique = new Set(urls);\nif (unique.size !== 3) {\n  throw new Error(\n    'Three views must have three different URLs. Same URL was reused (front copied to side/material). ' +\n      `URLs: ${urls.join(' | ')}`,\n  );\n}\n\nconst frontUrl = byRole.front;\nconst sideUrl = byRole.side;\nconst materialUrl = byRole.material;\n\nreturn [\n  {\n    json: {\n      reused_photoroom: true,\n      portal_ai_views: true,\n      gateway_mannequin_views: true,\n      data: {\n        image: { url: frontUrl },\n        url: frontUrl,\n        display_url: frontUrl,\n      },\n      frontUrl,\n      backUrl: sideUrl,\n      sideUrl,\n      materialUrl,\n      product_image_urls: [\n        { role: 'front', url: frontUrl },\n        { role: 'side', url: sideUrl },\n        { role: 'material', url: materialUrl },\n      ],\n      image_views_status: 'READY',\n    },\n  },\n];\n",
+        "jsCode": "// n8n Code node: \"Pack gateway mannequin views\"\n// Mode: Run once for all items — after \"Upload AI view to Cloudinary\" (3 items in, 1 item out).\n// view_role is recovered from Build/Stamp or item index.\n\nconst ROLE_ORDER = ['front', 'side', 'material'];\n\nfunction urlFrom(item) {\n  const j = item.json || {};\n  return String(\n    j.secure_url ||\n      j.data?.display_url ||\n      j.data?.url ||\n      j.data?.image?.url ||\n      j.display_url ||\n      j.url ||\n      j.openai_image_url ||\n      '',\n  ).trim();\n}\n\nfunction roleFromTitle(title) {\n  const t = String(title || '').toLowerCase();\n  for (const role of ROLE_ORDER) {\n    if (t.includes(`mannequin-${role}`) || t.includes(`-${role}-`)) return role;\n  }\n  return '';\n}\n\nfunction buildJobs() {\n  try {\n    return $('Build mannequin view jobs').all().map((i) => i.json || {});\n  } catch {\n    return [];\n  }\n}\n\nfunction stampItems() {\n  try {\n    return $('Stamp view binary name').all().map((i) => i.json || {});\n  } catch {\n    return [];\n  }\n}\n\nfunction roleFrom(item, index) {\n  const j = item.json || {};\n  const direct = String(j.view_role || '').trim().toLowerCase();\n  if (direct) return direct;\n\n  const fromTitle = roleFromTitle(j.data?.title || j.title);\n  if (fromTitle) return fromTitle;\n\n  const build = buildJobs();\n  if (build[index]?.view_role) {\n    return String(build[index].view_role).trim().toLowerCase();\n  }\n\n  const stamped = stampItems();\n  if (stamped[index]?.view_role) {\n    return String(stamped[index].view_role).trim().toLowerCase();\n  }\n\n  const key = String(j.generation_key || stamped[index]?.generation_key || build[index]?.generation_key || '');\n  for (const role of ROLE_ORDER) {\n    if (key.includes(`-${role}-`) || key.endsWith(`-${role}`)) return role;\n  }\n\n  if (index >= 0 && index < ROLE_ORDER.length) return ROLE_ORDER[index];\n  return '';\n}\n\nconst uploads = $input.all();\nif (uploads.length < 3) {\n  throw new Error(\n    `Pack gateway mannequin views: expected 3 ImgBB uploads, got ${uploads.length}. ` +\n      'Check OpenAI node mode is \"Run once for each item\" and Build node outputs 3 items.',\n  );\n}\n\nconst byRole = {};\nfor (let index = 0; index < uploads.length; index++) {\n  const item = uploads[index];\n  const role = roleFrom(item, index);\n  const url = urlFrom(item);\n  if (!role) {\n    throw new Error(\n      `Upload item #${index} missing view_role. ` +\n        'Expected Build order front/side/material. Re-import workflow Pack script from repo.',\n    );\n  }\n  if (!url) throw new Error(`Upload item missing URL for view_role=${role}`);\n  if (byRole[role]) {\n    throw new Error(`Duplicate view_role=${role} in upload batch`);\n  }\n  byRole[role] = url;\n}\n\nconst required = ['front', 'side', 'material'];\nfor (const role of required) {\n  if (!byRole[role]) {\n    throw new Error(`Missing upload for view_role=${role}. Got: ${Object.keys(byRole).join(', ')}`);\n  }\n}\n\nconst urls = required.map((r) => byRole[r]);\nconst unique = new Set(urls);\nif (unique.size !== 3) {\n  throw new Error(\n    'Three views must have three different URLs. Same URL was reused (front copied to side/material). ' +\n      `URLs: ${urls.join(' | ')}`,\n  );\n}\n\nconst frontUrl = byRole.front;\nconst sideUrl = byRole.side;\nconst materialUrl = byRole.material;\n\nreturn [\n  {\n    json: {\n      reused_photoroom: true,\n      portal_ai_views: true,\n      gateway_mannequin_views: true,\n      data: {\n        image: { url: frontUrl },\n        url: frontUrl,\n        display_url: frontUrl,\n      },\n      frontUrl,\n      backUrl: sideUrl,\n      sideUrl,\n      materialUrl,\n      product_image_urls: [\n        { role: 'front', url: frontUrl },\n        { role: 'side', url: sideUrl },\n        { role: 'material', url: materialUrl },\n      ],\n      image_views_status: 'READY',\n    },\n  },\n];\n",
         "mode": "runOnceForAllItems"
       },
       "type": "n8n-nodes-base.code",
@@ -2157,7 +2115,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// n8n Code node: \"Merge ImgBB view metadata\"\n// Mode: Run once for each item — after Upload AI view to ImgBB.\n// ImgBB response replaces json; re-attach view_role from Stamp (same item index).\n\nconst imgbb = $input.item.json || {};\nconst idx = typeof $itemIndex === 'number' ? $itemIndex : 0;\n\nlet stamp = {};\ntry {\n  stamp = $('Stamp view binary name').all()[idx]?.json || $('Stamp view binary name').item?.json || {};\n} catch {\n  stamp = {};\n}\n\nlet build = {};\ntry {\n  build = $('Build mannequin view jobs').all()[idx]?.json || {};\n} catch {\n  build = {};\n}\n\nconst order = ['front', 'side', 'material'];\nconst view_role = String(\n  stamp.view_role || build.view_role || imgbb.view_role || order[idx] || '',\n)\n  .trim()\n  .toLowerCase();\nconst generation_key = String(\n  stamp.generation_key || build.generation_key || imgbb.generation_key || '',\n).trim();\n\nif (!view_role) {\n  throw new Error(`Merge ImgBB view metadata: could not resolve view_role for item #${idx}`);\n}\n\nreturn {\n  json: {\n    ...imgbb,\n    view_role,\n    generation_key: generation_key || `item-${idx}-${view_role}`,\n    view_index: idx,\n  },\n};\n",
+        "jsCode": "// n8n Code node: \"Merge Cloudinary view metadata\"\n// Mode: Run once for each item — after Upload AI view to Cloudinary.\n// Ensures view_role survives even if upstream json was trimmed.\n\nconst uploaded = $input.item.json || {};\nconst idx = typeof $itemIndex === 'number' ? $itemIndex : 0;\n\nlet stamp = {};\ntry {\n  stamp = $('Stamp view binary name').all()[idx]?.json || $('Stamp view binary name').item?.json || {};\n} catch {\n  stamp = {};\n}\n\nlet build = {};\ntry {\n  build = $('Build mannequin view jobs').all()[idx]?.json || {};\n} catch {\n  build = {};\n}\n\nconst order = ['front', 'side', 'material'];\nconst view_role = String(\n  uploaded.view_role || stamp.view_role || build.view_role || order[idx] || '',\n)\n  .trim()\n  .toLowerCase();\nconst generation_key = String(\n  uploaded.generation_key || stamp.generation_key || build.generation_key || '',\n).trim();\n\nconst url = String(\n  uploaded.secure_url ||\n    uploaded.data?.url ||\n    uploaded.data?.display_url ||\n    uploaded.data?.image?.url ||\n    '',\n).trim();\n\nif (!view_role) {\n  throw new Error(`Merge Cloudinary view metadata: could not resolve view_role for item #${idx}`);\n}\nif (!url) {\n  throw new Error(`Merge Cloudinary view metadata: missing URL for view_role=${view_role}`);\n}\n\nreturn {\n  json: {\n    ...uploaded,\n    view_role,\n    generation_key: generation_key || `item-${idx}-${view_role}`,\n    view_index: idx,\n    secure_url: url,\n    data: {\n      image: { url },\n      url,\n      display_url: url,\n    },\n  },\n};\n",
         "mode": "runOnceForEachItem"
       },
       "type": "n8n-nodes-base.code",
@@ -2167,7 +2125,7 @@
         40
       ],
       "id": "merge-imgbb-meta-cc9a07665177",
-      "name": "Merge ImgBB view metadata"
+      "name": "Merge Cloudinary view metadata"
     },
     {
       "parameters": {
@@ -2378,18 +2336,7 @@
       "main": [
         [
           {
-            "node": "Upload to ImgBB",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Upload to ImgBB": {
-      "main": [
-        [
-          {
-            "node": "Resolve product image",
+            "node": "Upload to Cloudinary",
             "type": "main",
             "index": 0
           }
@@ -3051,18 +2998,7 @@
       "main": [
         [
           {
-            "node": "Upload AI view to ImgBB",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Upload AI view to ImgBB": {
-      "main": [
-        [
-          {
-            "node": "Merge ImgBB view metadata",
+            "node": "Upload AI view to Cloudinary",
             "type": "main",
             "index": 0
           }
@@ -3080,7 +3016,29 @@
         ]
       ]
     },
-    "Merge ImgBB view metadata": {
+    "Upload to Cloudinary": {
+      "main": [
+        [
+          {
+            "node": "Resolve product image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload AI view to Cloudinary": {
+      "main": [
+        [
+          {
+            "node": "Merge Cloudinary view metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Cloudinary view metadata": {
       "main": [
         [
           {
