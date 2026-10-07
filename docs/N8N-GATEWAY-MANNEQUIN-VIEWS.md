@@ -55,6 +55,14 @@ If **Generate** or **Upload** runs **once for all items**, n8n may upload the **
 
 Fix: set **Run once for each item** on OpenAI + ImgBB upload nodes.
 
+## Same front image ×3 on Shopify draft
+
+If the draft shows **three identical front mannequin photos**, the **Download ImgBB for Shopify** node was reusing the Photoroom/cache binary for every list item (when `image_role` was missing). Re-import the workflow after running `python3 scripts/patch-mannequin-shopify-portal-fix.py` — multi-view runs **always HTTP-download** each list item’s `image_url`.
+
+## Portal progress bar stuck after draft exists
+
+The portal marks a Run complete only when **Shopify Product URL** (or **Batch run = DONE**) is on the sheet. Draft create happens before image uploads finish; without an early sheet write the UI keeps polling. The workflow node **Update sheet Shopify draft URL** writes the admin product link right after **Create a product**; the final **Update sheet Shopify URLs** still sets **Batch run = DONE** and image columns.
+
 ## Sheet columns
 
 | Column | View |

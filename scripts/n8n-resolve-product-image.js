@@ -73,17 +73,25 @@ if (!url) {
   );
 }
 
+const skipPhotoroomCache = Boolean(
+  payload?.gateway_mannequin_views
+  || payload?.portal_ai_views
+  || (Array.isArray(payload?.product_image_urls) && payload.product_image_urls.length > 1),
+);
+
 let shopify_image_cache_base64 = '';
-try {
-  const restored = $('Restore image binary').first();
-  if (restored?.binary?.data) {
-    const buf = await this.helpers.getBinaryDataBuffer(0, 'data', [restored]);
-    if (buf?.length && buf.length < 12 * 1024 * 1024) {
-      shopify_image_cache_base64 = buf.toString('base64');
+if (!skipPhotoroomCache) {
+  try {
+    const restored = $('Restore image binary').first();
+    if (restored?.binary?.data) {
+      const buf = await this.helpers.getBinaryDataBuffer(0, 'data', [restored]);
+      if (buf?.length && buf.length < 12 * 1024 * 1024) {
+        shopify_image_cache_base64 = buf.toString('base64');
+      }
     }
+  } catch {
+    /* single-image path — Shopify step may HTTP download from image_upload_url */
   }
-} catch {
-  /* portal / reuse path — Shopify step will HTTP download from image_upload_url */
 }
 
 const frontUrl = String(payload.frontUrl || url).trim();

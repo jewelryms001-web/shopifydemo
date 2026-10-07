@@ -10,8 +10,9 @@ function inputRow() {
 }
 const row = inputRow();
 const resolve = $('Resolve product image').first().json || {};
+const itemUrl = String(row.image_url || '').trim();
 const imageSrc = String(
-  row.image_url
+  itemUrl
   || resolve.image_upload_url
   || resolve.data?.image?.url
   || resolve.data?.url
@@ -80,24 +81,38 @@ async function downloadWithRetries(url) {
   throw new Error(`Image download failed after ${attempts} tries: ${lastErr}. URL: ${url}`);
 }
 
+const imageCount = Number(row.image_count || 0);
+const multiViewPath = Boolean(
+  imageCount > 1
+  || resolve.gateway_mannequin_views
+  || resolve.portal_ai_views
+  || (Array.isArray(resolve.product_image_urls) && resolve.product_image_urls.length > 1),
+);
+
 let buffer = null;
 let source = '';
 
-// Portal multi-image path: always fetch this item's Cloudinary/ImgBB URL (skip Photoroom cache).
-const portalMulti = Boolean(row.image_url && row.image_role);
-if (!portalMulti) {
+if (multiViewPath) {
+  if (!itemUrl) {
+    throw new Error(
+      `Multi-view Shopify upload requires image_url on list item #${row.image_index ?? '?'} ` +
+        `(role=${row.image_role || 'unknown'}). Re-import List/Download nodes from repo.`,
+    );
+  }
+  buffer = await downloadWithRetries.call(this, itemUrl);
+  source = 'multi_view_http';
+} else {
   buffer = await bufferFromCache.call(this);
   source = buffer ? 'cache' : source;
   if (!buffer) {
     buffer = await bufferFromSameRunPhotoroom.call(this);
     source = buffer ? 'photoroom_binary' : source;
   }
-}
-
-if (!buffer) {
-  if (!imageSrc) throw new Error('No image URL for this item');
-  buffer = await downloadWithRetries.call(this, imageSrc);
-  source = portalMulti ? 'portal_cloudinary' : 'hosted_http';
+  if (!buffer) {
+    if (!imageSrc) throw new Error('No image URL for this item');
+    buffer = await downloadWithRetries.call(this, imageSrc);
+    source = itemUrl ? 'hosted_http' : 'hosted_http';
+  }
 }
 
 const ext = detectImageExt(buffer) || 'jpg';
@@ -108,12 +123,14 @@ const binary = await this.helpers.prepareBinaryData(buffer, `product-${role}.${e
 return {
   json: {
     product_id: row.product_id || $('Create a product').first().json.id,
-    image_src: imageSrc,
-    image_url: imageSrc,
+    image_src: itemUrl || imageSrc,
+    image_url: itemUrl || imageSrc,
     image_role: row.image_role || 'front',
     image_index: row.image_index ?? 0,
+    image_count: imageCount || undefined,
     image_bytes: buffer.length,
     image_fetch_source: source,
+    multi_view_path: multiViewPath,
   },
   binary: { data: binary },
 };

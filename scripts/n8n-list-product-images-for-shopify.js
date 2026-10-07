@@ -3,30 +3,80 @@
 
 const productId = $('Create a product').first().json.id;
 const resolve = $('Resolve product image').first().json || {};
+const gatewayMannequin = Boolean(resolve.gateway_mannequin_views);
 
 function addUnique(list, role, url) {
   const u = String(url || '').trim();
   if (!u || !/^https?:\/\//i.test(u)) return;
   if (list.some((x) => x.url === u)) return;
-  list.push({ role, url });
+  list.push({ role, url: u });
 }
 
 const items = [];
-if (Array.isArray(resolve.product_image_urls)) {
+
+if (Array.isArray(resolve.product_image_urls) && resolve.product_image_urls.length) {
   for (const entry of resolve.product_image_urls) {
     if (typeof entry === 'string') addUnique(items, 'view', entry);
     else if (entry?.url) addUnique(items, entry.role || 'view', entry.url);
   }
 }
 
-addUnique(items, 'front', resolve.frontUrl);
-addUnique(items, 'front', resolve.data?.image?.url || resolve.data?.url || resolve.image_upload_url);
-addUnique(items, 'side', resolve.sideUrl);
-addUnique(items, 'back', resolve.backUrl);
-addUnique(items, 'material', resolve.materialUrl);
+if (!gatewayMannequin || !items.length) {
+  addUnique(items, 'front', resolve.frontUrl);
+  addUnique(items, 'front', resolve.data?.image?.url || resolve.data?.url || resolve.image_upload_url);
+  addUnique(items, 'side', resolve.sideUrl);
+  addUnique(items, 'back', resolve.backUrl);
+  addUnique(items, 'material', resolve.materialUrl);
+}
 
 if (!items.length) {
   throw new Error('List product images: no front/back/material URLs on Resolve product image');
+}
+
+if (gatewayMannequin) {
+  const byRole = {};
+  for (const item of items) {
+    const role = String(item.role || '').toLowerCase();
+    if (role === 'back') {
+      byRole.side = byRole.side || item.url;
+      continue;
+    }
+    if (role === 'view') {
+      throw new Error(
+        'Gateway mannequin path requires product_image_urls with roles front, side, material. ' +
+          'Re-import Pack gateway mannequin views from repo.',
+      );
+    }
+    if (byRole[role]) {
+      throw new Error(`List product images: duplicate role ${role}`);
+    }
+    byRole[role] = item.url;
+  }
+  const required = ['front', 'side', 'material'];
+  for (const role of required) {
+    if (!byRole[role]) {
+      throw new Error(
+        `Gateway mannequin missing ${role} URL on Resolve product image. Got roles: ${Object.keys(byRole).join(', ')}`,
+      );
+    }
+  }
+  const urls = required.map((r) => byRole[r]);
+  if (new Set(urls).size !== 3) {
+    throw new Error(
+      'Gateway mannequin requires three distinct image URLs (front, side, material). ' +
+        `Got: ${urls.join(' | ')}`,
+    );
+  }
+  return required.map((role, image_index) => ({
+    json: {
+      product_id: productId,
+      image_url: byRole[role],
+      image_role: role,
+      image_index,
+      image_count: 3,
+      gateway_mannequin_views: true,
+    },
+  }));
 }
 
 return items.map((item, image_index) => ({
