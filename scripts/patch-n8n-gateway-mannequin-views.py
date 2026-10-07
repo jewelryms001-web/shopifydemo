@@ -15,6 +15,7 @@ WORKFLOWS = [
 
 BUILD_JS = (SCRIPTS / "n8n-build-mannequin-view-jobs.js").read_text(encoding="utf-8")
 STAMP_JS = (SCRIPTS / "n8n-stamp-view-binary.js").read_text(encoding="utf-8")
+MERGE_JS = (SCRIPTS / "n8n-merge-imgbb-view-meta.js").read_text(encoding="utf-8")
 PACK_JS = (SCRIPTS / "n8n-pack-gateway-mannequin-views.js").read_text(encoding="utf-8")
 RESOLVE_JS = (SCRIPTS / "n8n-resolve-product-image.js").read_text(encoding="utf-8")
 
@@ -100,6 +101,15 @@ UPLOAD_AI_NODE = {
     "name": "Upload AI view to ImgBB",
 }
 
+MERGE_NODE = {
+    "parameters": {"jsCode": MERGE_JS, "mode": "runOnceForEachItem"},
+    "type": "n8n-nodes-base.code",
+    "typeVersion": 2,
+    "position": [-270, 40],
+    "id": uid("merge-imgbb-meta"),
+    "name": "Merge ImgBB view metadata",
+}
+
 PACK_NODE = {
     "parameters": {"jsCode": PACK_JS, "mode": "runOnceForAllItems"},
     "type": "n8n-nodes-base.code",
@@ -148,6 +158,7 @@ def patch_workflow(path: Path) -> None:
     ensure_node(nodes, OPENAI_IMAGE_NODE)
     ensure_node(nodes, STAMP_NODE)
     ensure_node(nodes, UPLOAD_AI_NODE)
+    ensure_node(nodes, MERGE_NODE)
     ensure_node(nodes, PACK_NODE)
 
     resolve = node_by_name(nodes, "Resolve product image")
@@ -162,7 +173,8 @@ def patch_workflow(path: Path) -> None:
     rewire(conn, "Build mannequin view jobs", "Generate mannequin view", 0)
     rewire(conn, "Generate mannequin view", "Stamp view binary name", 0)
     rewire(conn, "Stamp view binary name", "Upload AI view to ImgBB", 0)
-    rewire(conn, "Upload AI view to ImgBB", "Pack gateway mannequin views", 0)
+    rewire(conn, "Upload AI view to ImgBB", "Merge ImgBB view metadata", 0)
+    rewire(conn, "Merge ImgBB view metadata", "Pack gateway mannequin views", 0)
     rewire(conn, "Pack gateway mannequin views", "Resolve product image", 0)
 
     sticky = node_by_name(nodes, "Portal Webhook Setup") or node_by_name(nodes, "Sticky Note")

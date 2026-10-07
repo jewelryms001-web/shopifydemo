@@ -9,7 +9,8 @@ Analyze image
   → Build mannequin view jobs     (1 run → 3 items: front, side, material)
   → Generate mannequin view       (OpenAI Image — Run once for **each** item)
   → Stamp view binary name
-  → Upload AI view to ImgBB       (Run once for **each** item)
+  → Upload AI view to ImgBB       (Run once for **each** item — response replaces json)
+  → Merge ImgBB view metadata     (Run once for **each** item — re-attaches view_role)
   → Pack gateway mannequin views  (1 run — fails if 3 URLs are not unique)
   → Resolve product image → … → Shopify (List product images uses 3 distinct URLs)
 ```
@@ -33,6 +34,7 @@ Re-import **`PortalShopiProAddV5.10.7.json`** into n8n (or sync your live workfl
 | Generate mannequin view | Run once for **each** item |
 | Stamp view binary name | Run once for **each** item |
 | Upload AI view to ImgBB | Run once for **each** item |
+| Merge ImgBB view metadata | Run once for **each** item |
 | Pack gateway mannequin views | Run once for **all** items |
 | List product images for Shopify | Run once for **all** items |
 | Download ImgBB for Shopify | Run once for **each** item |

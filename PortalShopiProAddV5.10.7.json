@@ -2090,7 +2090,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// n8n Code node: \"Stamp view binary name\"\n// Mode: Run once for each item — after OpenAI Generate Image.\n// Ensures ImgBB / Shopify steps see distinct filenames per view (avoids \"same file 3x\" bugs).\n\nconst item = $input.item;\nconst role = String($json.view_role || 'view').replace(/[^\\w-]+/g, '-');\nconst key = String($json.generation_key || `${role}-${$itemIndex}`);\n\nif (!item.binary || !Object.keys(item.binary).length) {\n  const url = String($json.url || $json.image_url || $json.data?.[0]?.url || '').trim();\n  if (url) {\n    return {\n      json: {\n        ...$json,\n        openai_image_url: url,\n        view_role: role,\n        generation_key: key,\n      },\n    };\n  }\n  throw new Error(`Generate mannequin view (${role}): no binary and no image URL on output`);\n}\n\nconst binKey = item.binary.data ? 'data' : Object.keys(item.binary)[0];\nconst meta = { ...item.binary[binKey] };\nmeta.fileName = `mannequin-${role}-${key}.png`;\nmeta.fileExtension = 'png';\nmeta.mimeType = meta.mimeType || 'image/png';\n\nreturn {\n  json: {\n    ...$json,\n    view_role: role,\n    generation_key: key,\n  },\n  binary: {\n    [binKey]: meta,\n  },\n};\n",
+        "jsCode": "// n8n Code node: \"Stamp view binary name\"\n// Mode: Run once for each item — after OpenAI Generate Image.\n// OpenAI often drops Build json — recover view_role by $itemIndex from Build node.\n\nconst idx = typeof $itemIndex === 'number' ? $itemIndex : 0;\nlet buildMeta = {};\ntry {\n  buildMeta = $('Build mannequin view jobs').all()[idx]?.json || {};\n} catch {\n  buildMeta = {};\n}\n\nconst role = String($json.view_role || buildMeta.view_role || 'view')\n  .trim()\n  .toLowerCase()\n  .replace(/[^\\w-]+/g, '-');\nconst key = String(\n  $json.generation_key || buildMeta.generation_key || `${role}-${idx}`,\n).slice(0, 80);\n\nconst item = $input.item;\n\nif (!item.binary || !Object.keys(item.binary).length) {\n  const url = String($json.url || $json.image_url || $json.data?.[0]?.url || '').trim();\n  if (url) {\n    return {\n      json: {\n        ...buildMeta,\n        ...$json,\n        openai_image_url: url,\n        view_role: role,\n        generation_key: key,\n        view_index: idx,\n      },\n    };\n  }\n  throw new Error(`Generate mannequin view (${role}): no binary and no image URL on output`);\n}\n\nconst binKey = item.binary.data ? 'data' : Object.keys(item.binary)[0];\nconst meta = { ...item.binary[binKey] };\nmeta.fileName = `mannequin-${role}-${key}.png`;\nmeta.fileExtension = 'png';\nmeta.mimeType = meta.mimeType || 'image/png';\n\nreturn {\n  json: {\n    ...buildMeta,\n    ...$json,\n    view_role: role,\n    generation_key: key,\n    view_index: idx,\n  },\n  binary: {\n    [binKey]: meta,\n  },\n};\n",
         "mode": "runOnceForEachItem"
       },
       "type": "n8n-nodes-base.code",
@@ -2139,7 +2139,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// n8n Code node: \"Pack gateway mannequin views\"\n// Mode: Run once for all items — after \"Upload AI view to ImgBB\" (3 items in, 1 item out).\n\nfunction urlFrom(item) {\n  const j = item.json || {};\n  return String(\n    j.data?.display_url ||\n      j.data?.url ||\n      j.data?.image?.url ||\n      j.display_url ||\n      j.url ||\n      j.openai_image_url ||\n      '',\n  ).trim();\n}\n\nfunction roleFrom(item) {\n  return String(item.json?.view_role || '').trim().toLowerCase();\n}\n\nconst uploads = $input.all();\nif (uploads.length < 3) {\n  throw new Error(\n    `Pack gateway mannequin views: expected 3 ImgBB uploads, got ${uploads.length}. ` +\n      'Check OpenAI node mode is \"Run once for each item\" and Build node outputs 3 items.',\n  );\n}\n\nconst byRole = {};\nfor (const item of uploads) {\n  const role = roleFrom(item);\n  const url = urlFrom(item);\n  if (!role) throw new Error('Upload item missing view_role — wire Build → OpenAI → Stamp → ImgBB');\n  if (!url) throw new Error(`Upload item missing URL for view_role=${role}`);\n  if (byRole[role]) {\n    throw new Error(`Duplicate view_role=${role} in upload batch`);\n  }\n  byRole[role] = url;\n}\n\nconst required = ['front', 'side', 'material'];\nfor (const role of required) {\n  if (!byRole[role]) {\n    throw new Error(`Missing upload for view_role=${role}. Got: ${Object.keys(byRole).join(', ')}`);\n  }\n}\n\nconst urls = required.map((r) => byRole[r]);\nconst unique = new Set(urls);\nif (unique.size !== 3) {\n  throw new Error(\n    'Three views must have three different URLs. Same URL was reused (front copied to side/material). ' +\n      `URLs: ${urls.join(' | ')}`,\n  );\n}\n\nconst frontUrl = byRole.front;\nconst sideUrl = byRole.side;\nconst materialUrl = byRole.material;\n\nreturn [\n  {\n    json: {\n      reused_photoroom: true,\n      portal_ai_views: true,\n      gateway_mannequin_views: true,\n      data: {\n        image: { url: frontUrl },\n        url: frontUrl,\n        display_url: frontUrl,\n      },\n      frontUrl,\n      backUrl: sideUrl,\n      sideUrl,\n      materialUrl,\n      product_image_urls: [\n        { role: 'front', url: frontUrl },\n        { role: 'side', url: sideUrl },\n        { role: 'material', url: materialUrl },\n      ],\n      image_views_status: 'READY',\n    },\n  },\n];\n",
+        "jsCode": "// n8n Code node: \"Pack gateway mannequin views\"\n// Mode: Run once for all items — after \"Upload AI view to ImgBB\" (3 items in, 1 item out).\n// ImgBB HTTP replaces json — view_role is recovered from Build/Stamp or item index.\n\nconst ROLE_ORDER = ['front', 'side', 'material'];\n\nfunction urlFrom(item) {\n  const j = item.json || {};\n  return String(\n    j.data?.display_url ||\n      j.data?.url ||\n      j.data?.image?.url ||\n      j.display_url ||\n      j.url ||\n      j.openai_image_url ||\n      '',\n  ).trim();\n}\n\nfunction roleFromTitle(title) {\n  const t = String(title || '').toLowerCase();\n  for (const role of ROLE_ORDER) {\n    if (t.includes(`mannequin-${role}`) || t.includes(`-${role}-`)) return role;\n  }\n  return '';\n}\n\nfunction buildJobs() {\n  try {\n    return $('Build mannequin view jobs').all().map((i) => i.json || {});\n  } catch {\n    return [];\n  }\n}\n\nfunction stampItems() {\n  try {\n    return $('Stamp view binary name').all().map((i) => i.json || {});\n  } catch {\n    return [];\n  }\n}\n\nfunction roleFrom(item, index) {\n  const j = item.json || {};\n  const direct = String(j.view_role || '').trim().toLowerCase();\n  if (direct) return direct;\n\n  const fromTitle = roleFromTitle(j.data?.title || j.title);\n  if (fromTitle) return fromTitle;\n\n  const build = buildJobs();\n  if (build[index]?.view_role) {\n    return String(build[index].view_role).trim().toLowerCase();\n  }\n\n  const stamped = stampItems();\n  if (stamped[index]?.view_role) {\n    return String(stamped[index].view_role).trim().toLowerCase();\n  }\n\n  const key = String(j.generation_key || stamped[index]?.generation_key || build[index]?.generation_key || '');\n  for (const role of ROLE_ORDER) {\n    if (key.includes(`-${role}-`) || key.endsWith(`-${role}`)) return role;\n  }\n\n  if (index >= 0 && index < ROLE_ORDER.length) return ROLE_ORDER[index];\n  return '';\n}\n\nconst uploads = $input.all();\nif (uploads.length < 3) {\n  throw new Error(\n    `Pack gateway mannequin views: expected 3 ImgBB uploads, got ${uploads.length}. ` +\n      'Check OpenAI node mode is \"Run once for each item\" and Build node outputs 3 items.',\n  );\n}\n\nconst byRole = {};\nfor (let index = 0; index < uploads.length; index++) {\n  const item = uploads[index];\n  const role = roleFrom(item, index);\n  const url = urlFrom(item);\n  if (!role) {\n    throw new Error(\n      `Upload item #${index} missing view_role (ImgBB drops upstream fields). ` +\n        'Expected Build order front/side/material. Re-import workflow Pack script from repo.',\n    );\n  }\n  if (!url) throw new Error(`Upload item missing URL for view_role=${role}`);\n  if (byRole[role]) {\n    throw new Error(`Duplicate view_role=${role} in upload batch`);\n  }\n  byRole[role] = url;\n}\n\nconst required = ['front', 'side', 'material'];\nfor (const role of required) {\n  if (!byRole[role]) {\n    throw new Error(`Missing upload for view_role=${role}. Got: ${Object.keys(byRole).join(', ')}`);\n  }\n}\n\nconst urls = required.map((r) => byRole[r]);\nconst unique = new Set(urls);\nif (unique.size !== 3) {\n  throw new Error(\n    'Three views must have three different URLs. Same URL was reused (front copied to side/material). ' +\n      `URLs: ${urls.join(' | ')}`,\n  );\n}\n\nconst frontUrl = byRole.front;\nconst sideUrl = byRole.side;\nconst materialUrl = byRole.material;\n\nreturn [\n  {\n    json: {\n      reused_photoroom: true,\n      portal_ai_views: true,\n      gateway_mannequin_views: true,\n      data: {\n        image: { url: frontUrl },\n        url: frontUrl,\n        display_url: frontUrl,\n      },\n      frontUrl,\n      backUrl: sideUrl,\n      sideUrl,\n      materialUrl,\n      product_image_urls: [\n        { role: 'front', url: frontUrl },\n        { role: 'side', url: sideUrl },\n        { role: 'material', url: materialUrl },\n      ],\n      image_views_status: 'READY',\n    },\n  },\n];\n",
         "mode": "runOnceForAllItems"
       },
       "type": "n8n-nodes-base.code",
@@ -2150,6 +2150,20 @@
       ],
       "id": "pack-mannequin-a4a7b10ffeda",
       "name": "Pack gateway mannequin views"
+    },
+    {
+      "parameters": {
+        "jsCode": "// n8n Code node: \"Merge ImgBB view metadata\"\n// Mode: Run once for each item — after Upload AI view to ImgBB.\n// ImgBB response replaces json; re-attach view_role from Stamp (same item index).\n\nconst imgbb = $input.item.json || {};\nconst idx = typeof $itemIndex === 'number' ? $itemIndex : 0;\n\nlet stamp = {};\ntry {\n  stamp = $('Stamp view binary name').all()[idx]?.json || $('Stamp view binary name').item?.json || {};\n} catch {\n  stamp = {};\n}\n\nlet build = {};\ntry {\n  build = $('Build mannequin view jobs').all()[idx]?.json || {};\n} catch {\n  build = {};\n}\n\nconst order = ['front', 'side', 'material'];\nconst view_role = String(\n  stamp.view_role || build.view_role || imgbb.view_role || order[idx] || '',\n)\n  .trim()\n  .toLowerCase();\nconst generation_key = String(\n  stamp.generation_key || build.generation_key || imgbb.generation_key || '',\n).trim();\n\nif (!view_role) {\n  throw new Error(`Merge ImgBB view metadata: could not resolve view_role for item #${idx}`);\n}\n\nreturn {\n  json: {\n    ...imgbb,\n    view_role,\n    generation_key: generation_key || `item-${idx}-${view_role}`,\n    view_index: idx,\n  },\n};\n",
+        "mode": "runOnceForEachItem"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -270,
+        40
+      ],
+      "id": "merge-imgbb-meta-cc9a07665177",
+      "name": "Merge ImgBB view metadata"
     }
   ],
   "connections": {
@@ -2987,7 +3001,7 @@
       "main": [
         [
           {
-            "node": "Pack gateway mannequin views",
+            "node": "Merge ImgBB view metadata",
             "type": "main",
             "index": 0
           }
@@ -2999,6 +3013,17 @@
         [
           {
             "node": "Resolve product image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge ImgBB view metadata": {
+      "main": [
+        [
+          {
+            "node": "Pack gateway mannequin views",
             "type": "main",
             "index": 0
           }

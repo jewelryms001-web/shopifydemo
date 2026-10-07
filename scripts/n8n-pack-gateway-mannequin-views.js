@@ -1,5 +1,8 @@
 // n8n Code node: "Pack gateway mannequin views"
 // Mode: Run once for all items — after "Upload AI view to ImgBB" (3 items in, 1 item out).
+// ImgBB HTTP replaces json — view_role is recovered from Build/Stamp or item index.
+
+const ROLE_ORDER = ['front', 'side', 'material'];
 
 function urlFrom(item) {
   const j = item.json || {};
@@ -14,8 +17,55 @@ function urlFrom(item) {
   ).trim();
 }
 
-function roleFrom(item) {
-  return String(item.json?.view_role || '').trim().toLowerCase();
+function roleFromTitle(title) {
+  const t = String(title || '').toLowerCase();
+  for (const role of ROLE_ORDER) {
+    if (t.includes(`mannequin-${role}`) || t.includes(`-${role}-`)) return role;
+  }
+  return '';
+}
+
+function buildJobs() {
+  try {
+    return $('Build mannequin view jobs').all().map((i) => i.json || {});
+  } catch {
+    return [];
+  }
+}
+
+function stampItems() {
+  try {
+    return $('Stamp view binary name').all().map((i) => i.json || {});
+  } catch {
+    return [];
+  }
+}
+
+function roleFrom(item, index) {
+  const j = item.json || {};
+  const direct = String(j.view_role || '').trim().toLowerCase();
+  if (direct) return direct;
+
+  const fromTitle = roleFromTitle(j.data?.title || j.title);
+  if (fromTitle) return fromTitle;
+
+  const build = buildJobs();
+  if (build[index]?.view_role) {
+    return String(build[index].view_role).trim().toLowerCase();
+  }
+
+  const stamped = stampItems();
+  if (stamped[index]?.view_role) {
+    return String(stamped[index].view_role).trim().toLowerCase();
+  }
+
+  const key = String(j.generation_key || stamped[index]?.generation_key || build[index]?.generation_key || '');
+  for (const role of ROLE_ORDER) {
+    if (key.includes(`-${role}-`) || key.endsWith(`-${role}`)) return role;
+  }
+
+  if (index >= 0 && index < ROLE_ORDER.length) return ROLE_ORDER[index];
+  return '';
 }
 
 const uploads = $input.all();
@@ -27,10 +77,16 @@ if (uploads.length < 3) {
 }
 
 const byRole = {};
-for (const item of uploads) {
-  const role = roleFrom(item);
+for (let index = 0; index < uploads.length; index++) {
+  const item = uploads[index];
+  const role = roleFrom(item, index);
   const url = urlFrom(item);
-  if (!role) throw new Error('Upload item missing view_role — wire Build → OpenAI → Stamp → ImgBB');
+  if (!role) {
+    throw new Error(
+      `Upload item #${index} missing view_role (ImgBB drops upstream fields). ` +
+        'Expected Build order front/side/material. Re-import workflow Pack script from repo.',
+    );
+  }
   if (!url) throw new Error(`Upload item missing URL for view_role=${role}`);
   if (byRole[role]) {
     throw new Error(`Duplicate view_role=${role} in upload batch`);
