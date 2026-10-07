@@ -57,7 +57,13 @@ Fix: set **Run once for each item** on OpenAI + ImgBB upload nodes.
 
 ## Same front image ×3 on Shopify draft
 
-If the draft shows **three identical front mannequin photos**, the **Download ImgBB for Shopify** node was reusing the Photoroom/cache binary for every list item (when `image_role` was missing). Re-import the workflow after running `python3 scripts/patch-mannequin-shopify-portal-fix.py` — multi-view runs **always HTTP-download** each list item’s `image_url`.
+Your sheet can show **three different Cloudinary URLs** while Shopify still displays three identical photos if n8n reuses one binary across items. Fix (branch `Clouddocs-price-and-ai-views-6a4f`):
+
+1. **List product images** outputs 3 items with distinct `image_url` values.
+2. **Download … for Shopify** sets `upload_via_src: true` for multi-view (no binary).
+3. **Prepare Shopify image upload** + **Upload image to Shopify** send `{ image: { src: \"https://res.cloudinary.com/...\" } }` per item so Shopify pulls each URL itself.
+
+Re-paste `n8n-fetch-product-image-binary.js`, `n8n-prepare-shopify-image-upload.js`, and update the HTTP node body via `python3 scripts/patch-n8n-multi-image-shopify.py` or re-import `PortalShopiProAddV5.10.7.json`.
 
 ## Portal progress bar stuck after draft exists
 

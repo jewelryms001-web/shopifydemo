@@ -10,6 +10,20 @@ function inputRow() {
 const row = inputRow();
 const productId = row.product_id || $('Create a product').first().json.id;
 const imageSrc = String(row.image_src || row.image_url || '').trim();
+const role = String(row.image_role || 'front').replace(/[^\w-]+/g, '-');
+
+if (row.upload_via_src && imageSrc.startsWith('http')) {
+  return {
+    json: {
+      product_id: productId,
+      upload_via_src: true,
+      image_src: imageSrc,
+      image_role: row.image_role || 'front',
+      image_index: row.image_index ?? 0,
+      filename: `product-${role}.png`,
+    },
+  };
+}
 
 const item = $input.item;
 if (!item?.binary?.data) {
@@ -32,7 +46,6 @@ if (!ext) {
   throw new Error(`Downloaded file is not a valid image from ${imageSrc}`);
 }
 
-const role = String(row.image_role || 'front').replace(/[^\w-]+/g, '-');
 const binaryMeta = item.binary.data;
 const filename =
   binaryMeta.fileName ||
@@ -41,6 +54,7 @@ const filename =
 return {
   json: {
     product_id: productId,
+    upload_via_src: false,
     attachment: buffer.toString('base64'),
     filename,
     image_src: imageSrc,

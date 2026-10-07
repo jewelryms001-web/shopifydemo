@@ -1,7 +1,7 @@
-// Injected into n8n "Download ImgBB for Shopify" code node (HTTP GET from Cloudinary/any URL).
+// Injected into n8n "Download ImgBB for Shopify" code node.
 // n8n UI: Mode MUST be "Run once for each item" (after List product images outputs 3 items).
+// Multi-view (3 Cloudinary URLs): passes each URL to Shopify via image.src — no binary download.
 
-// Per-item mode: read current row from $input.item.json ($json is also set on most n8n versions).
 function inputRow() {
   const fromItem = $input.item?.json;
   if (fromItem && typeof fromItem === 'object' && !Array.isArray(fromItem)) return fromItem;
@@ -89,48 +89,52 @@ const multiViewPath = Boolean(
   || (Array.isArray(resolve.product_image_urls) && resolve.product_image_urls.length > 1),
 );
 
+const role = String(row.image_role || 'front').replace(/[^\w-]+/g, '-');
+const baseJson = {
+  product_id: row.product_id || $('Create a product').first().json.id,
+  image_src: itemUrl || imageSrc,
+  image_url: itemUrl || imageSrc,
+  image_role: row.image_role || 'front',
+  image_index: row.image_index ?? 0,
+  image_count: imageCount || undefined,
+  multi_view_path: multiViewPath,
+};
+
+// Gateway / portal 3-view: let Shopify fetch each Cloudinary URL (avoids n8n binary reuse bugs).
+if (multiViewPath && itemUrl.startsWith('http')) {
+  return {
+    json: {
+      ...baseJson,
+      upload_via_src: true,
+      image_fetch_source: 'shopify_src_url',
+    },
+  };
+}
+
 let buffer = null;
 let source = '';
 
-if (multiViewPath) {
-  if (!itemUrl) {
-    throw new Error(
-      `Multi-view Shopify upload requires image_url on list item #${row.image_index ?? '?'} ` +
-        `(role=${row.image_role || 'unknown'}). Re-import List/Download nodes from repo.`,
-    );
-  }
-  buffer = await downloadWithRetries.call(this, itemUrl);
-  source = 'multi_view_http';
-} else {
-  buffer = await bufferFromCache.call(this);
-  source = buffer ? 'cache' : source;
-  if (!buffer) {
-    buffer = await bufferFromSameRunPhotoroom.call(this);
-    source = buffer ? 'photoroom_binary' : source;
-  }
-  if (!buffer) {
-    if (!imageSrc) throw new Error('No image URL for this item');
-    buffer = await downloadWithRetries.call(this, imageSrc);
-    source = itemUrl ? 'hosted_http' : 'hosted_http';
-  }
+buffer = await bufferFromCache.call(this);
+source = buffer ? 'cache' : source;
+if (!buffer) {
+  buffer = await bufferFromSameRunPhotoroom.call(this);
+  source = buffer ? 'photoroom_binary' : source;
+}
+if (!buffer) {
+  if (!imageSrc) throw new Error('No image URL for this item');
+  buffer = await downloadWithRetries.call(this, imageSrc);
+  source = 'hosted_http';
 }
 
 const ext = detectImageExt(buffer) || 'jpg';
-const role = String(row.image_role || 'front').replace(/[^\w-]+/g, '-');
 const binary = await this.helpers.prepareBinaryData(buffer, `product-${role}.${ext}`);
 
-// Per-item mode: return ONE item object (not an array — array causes "json property isn't an object").
 return {
   json: {
-    product_id: row.product_id || $('Create a product').first().json.id,
-    image_src: itemUrl || imageSrc,
-    image_url: itemUrl || imageSrc,
-    image_role: row.image_role || 'front',
-    image_index: row.image_index ?? 0,
-    image_count: imageCount || undefined,
+    ...baseJson,
+    upload_via_src: false,
     image_bytes: buffer.length,
     image_fetch_source: source,
-    multi_view_path: multiViewPath,
   },
   binary: { data: binary },
 };

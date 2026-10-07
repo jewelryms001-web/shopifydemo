@@ -12,6 +12,13 @@ WORKFLOWS = [
     ROOT / "PortalShopiProAddV5.10.7.json",
 ]
 
+SHOPIFY_UPLOAD_JSON_BODY = (
+    "={{ $json.upload_via_src "
+    "? { image: { src: $json.image_src } } "
+    ": { image: { attachment: $json.attachment, filename: $json.filename } } }}"
+)
+
+
 NODES = {
     "List product images for Shopify": {
         "script": "n8n-list-product-images-for-shopify.js",
@@ -39,6 +46,10 @@ def node_by_name(nodes, name: str):
 def patch_workflow(path: Path) -> None:
     data = json.loads(path.read_text(encoding="utf-8"))
     nodes = data["nodes"]
+    upload = node_by_name(nodes, "Upload image to Shopify")
+    if upload:
+        upload.setdefault("parameters", {})
+        upload["parameters"]["jsonBody"] = SHOPIFY_UPLOAD_JSON_BODY
     for node_name, spec in NODES.items():
         node = node_by_name(nodes, node_name)
         if not node:
