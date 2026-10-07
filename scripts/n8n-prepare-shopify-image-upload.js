@@ -21,6 +21,8 @@ if (row.upload_via_src && imageSrc.startsWith('http')) {
       image_role: row.image_role || 'front',
       image_index: row.image_index ?? 0,
       filename: `product-${role}.png`,
+      // Single shape for HTTP node — avoid ternary in JSON Body (n8n 2.42 validates JSON literally).
+      shopify_image_payload: { src: imageSrc },
     },
   };
 }

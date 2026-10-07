@@ -12,11 +12,7 @@ WORKFLOWS = [
     ROOT / "PortalShopiProAddV5.10.7.json",
 ]
 
-SHOPIFY_UPLOAD_JSON_BODY = (
-    "={{ $json.upload_via_src "
-    "? { image: { src: $json.image_src } } "
-    ": { image: { attachment: $json.attachment, filename: $json.filename } } }}"
-)
+SHOPIFY_UPLOAD_JSON_BODY = "={{ { image: $json.shopify_image_payload } }}"
 
 
 NODES = {

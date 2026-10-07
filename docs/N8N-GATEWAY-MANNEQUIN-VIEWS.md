@@ -61,7 +61,11 @@ Your sheet can show **three different Cloudinary URLs** while Shopify still disp
 
 1. **List product images** outputs 3 items with distinct `image_url` values.
 2. **Download … for Shopify** sets `upload_via_src: true` for multi-view (no binary).
-3. **Prepare Shopify image upload** + **Upload image to Shopify** send `{ image: { src: \"https://res.cloudinary.com/...\" } }` per item so Shopify pulls each URL itself.
+3. **Prepare Shopify image upload** sets `shopify_image_payload` (`src` or `attachment`+`filename`). **Upload image to Shopify** JSON body (expression mode **on**):
+
+   `={{ { image: $json.shopify_image_payload } }}`
+
+   Do not use a ternary in the HTTP JSON field — n8n 2.42 treats it as invalid JSON before evaluation.
 
 Re-paste `n8n-fetch-product-image-binary.js`, `n8n-prepare-shopify-image-upload.js`, and update the HTTP node body via `python3 scripts/patch-n8n-multi-image-shopify.py` or re-import `PortalShopiProAddV5.10.7.json`.
 
