@@ -21,6 +21,7 @@ if (Array.isArray(resolve.product_image_urls)) {
 
 addUnique(items, 'front', resolve.frontUrl);
 addUnique(items, 'front', resolve.data?.image?.url || resolve.data?.url || resolve.image_upload_url);
+addUnique(items, 'side', resolve.sideUrl);
 addUnique(items, 'back', resolve.backUrl);
 addUnique(items, 'material', resolve.materialUrl);
 

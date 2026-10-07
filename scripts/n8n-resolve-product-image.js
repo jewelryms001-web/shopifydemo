@@ -18,6 +18,26 @@ if (inbound?.portal_ai_views || inbound?.data?.url || inbound?.data?.image?.url)
 }
 
 if (!payload) {
+  try {
+    const packed = $('Pack gateway mannequin views').first().json;
+    if (packed?.data?.url && packed?.gateway_mannequin_views) {
+      payload = packed;
+      reused = true;
+    }
+  } catch {}
+}
+
+if (!payload) {
+  try {
+    const packed = $('Pack portal AI views').first().json;
+    if (packed?.data?.url) {
+      payload = packed;
+      reused = true;
+    }
+  } catch {}
+}
+
+if (!payload) {
   const uploaded = tryNodeJson('Upload to ImgBB');
   if (uploaded?.data) {
     payload = uploaded;
@@ -67,7 +87,8 @@ try {
 }
 
 const frontUrl = String(payload.frontUrl || url).trim();
-const backUrl = String(payload.backUrl || '').trim();
+const sideUrl = String(payload.sideUrl || '').trim();
+const backUrl = String(payload.backUrl || sideUrl || '').trim();
 const materialUrl = String(payload.materialUrl || '').trim();
 const product_image_urls = [];
 function push(role, u) {
@@ -75,9 +96,16 @@ function push(role, u) {
   if (!s || product_image_urls.some((x) => x.url === s)) return;
   product_image_urls.push({ role, url: s });
 }
-push('front', frontUrl);
-push('back', backUrl);
-push('material', materialUrl);
+if (Array.isArray(payload.product_image_urls) && payload.product_image_urls.length) {
+  for (const entry of payload.product_image_urls) {
+    if (entry?.url) push(entry.role || 'view', entry.url);
+  }
+} else {
+  push('front', frontUrl);
+  push('side', sideUrl);
+  push('back', backUrl);
+  push('material', materialUrl);
+}
 
 return [{
   json: {
