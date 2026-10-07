@@ -4,6 +4,8 @@ ImgBB HTTP nodes are replaced with **Code** nodes that upload via Cloudinary’s
 
 ## n8n variables (required)
 
+On **n8n Cloud**, Code nodes **cannot read `$env`** (`N8N_BLOCK_ENV_ACCESS_IN_NODE`). Credentials must live in **Settings → Variables** only (`$vars`).
+
 In **n8n Cloud → Settings → Variables**, add:
 
 | Variable | Value |
@@ -18,7 +20,7 @@ Optional:
 
 Alternatively set **`CLOUDINARY_CLOUD_NAME`**, **`CLOUDINARY_API_KEY`**, **`CLOUDINARY_API_SECRET`** instead of `CLOUDINARY_URL`.
 
-**Do not commit API secrets to git** — only store them in n8n variables or environment.
+**Do not commit API secrets to git.** On n8n Cloud, do **not** rely on environment variables inside Code nodes — use **Variables** only.
 
 ## Nodes renamed
 

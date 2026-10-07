@@ -15,20 +15,27 @@ function parseCloudinaryUrl(raw) {
   return { apiKey: unwrap(m[1]), apiSecret: unwrap(m[2]), cloudName: unwrap(m[3]) };
 }
 
+function n8nVar(name) {
+  try {
+    const v = $vars[name];
+    if (v !== undefined && v !== null && String(v).trim()) return String(v).trim();
+  } catch {
+    /* n8n Cloud blocks $env in Code nodes — use Settings → Variables only */
+  }
+  return '';
+}
+
 function cloudinaryConfig() {
-  const fromUrl = parseCloudinaryUrl($env.CLOUDINARY_URL || $vars.CLOUDINARY_URL || '');
-  const cloudName = unwrap(
-    $env.CLOUDINARY_CLOUD_NAME || $vars.CLOUDINARY_CLOUD_NAME || fromUrl?.cloudName || '',
-  );
-  const apiKey = unwrap($env.CLOUDINARY_API_KEY || $vars.CLOUDINARY_API_KEY || fromUrl?.apiKey || '');
-  const apiSecret = unwrap(
-    $env.CLOUDINARY_API_SECRET || $vars.CLOUDINARY_API_SECRET || fromUrl?.apiSecret || '',
-  );
-  const folder = String($env.CLOUDINARY_FOLDER || $vars.CLOUDINARY_FOLDER || 'shopify-n8n').trim();
+  const fromUrl = parseCloudinaryUrl(n8nVar('CLOUDINARY_URL'));
+  const cloudName = unwrap(n8nVar('CLOUDINARY_CLOUD_NAME') || fromUrl?.cloudName || '');
+  const apiKey = unwrap(n8nVar('CLOUDINARY_API_KEY') || fromUrl?.apiKey || '');
+  const apiSecret = unwrap(n8nVar('CLOUDINARY_API_SECRET') || fromUrl?.apiSecret || '');
+  const folder = n8nVar('CLOUDINARY_FOLDER') || 'shopify-n8n';
   if (!cloudName || !apiKey || !apiSecret) {
     throw new Error(
-      'Cloudinary not configured — set n8n variable CLOUDINARY_URL ' +
-        '(cloudinary://API_KEY:API_SECRET@CLOUD_NAME) or CLOUDINARY_CLOUD_NAME + API_KEY + API_SECRET',
+      'Cloudinary not configured — n8n Settings → Variables: CLOUDINARY_URL ' +
+        '(cloudinary://API_KEY:API_SECRET@CLOUD_NAME) or CLOUDINARY_CLOUD_NAME + API_KEY + API_SECRET. ' +
+        'Do not use $env in Code nodes on n8n Cloud.',
     );
   }
   return { cloudName, apiKey, apiSecret, folder };
