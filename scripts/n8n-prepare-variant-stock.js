@@ -1,7 +1,8 @@
 // n8n Code node: "Prepare variant stock updates"
 // Mode: Run once for all items — after Get Shopify location.
-// One item per variant that needs stock. Shopify API 2025-01 ignores
-// variant.inventory_quantity; the HTTP node calls inventory_levels/set.
+// That HTTP node reads inventory_levels for the new variant (read_inventory).
+// It must not call /locations.json — that needs read_locations, which this app does not have.
+// Shopify API 2025-01 ignores variant.inventory_quantity; the set node uses inventory_levels/set.
 
 const created = $('Create a product').first().json;
 const plan = $('Build Shopify product').first().json;
@@ -13,25 +14,18 @@ if (variants.length === 0) {
 }
 
 let locationId = null;
-let locationName = '';
 try {
   const locRes = $('Get Shopify location').first().json || {};
-  const list = Array.isArray(locRes.locations) ? locRes.locations : [];
-  const active = list.filter((l) => l && l.active !== false);
-  const preferred =
-    active.find((l) => /^shop location$/i.test(String(l.name || '').trim())) ||
-    active.find((l) => /shop/i.test(String(l.name || ''))) ||
-    active[0] ||
-    list[0];
-  if (preferred && preferred.id) {
-    locationId = preferred.id;
-    locationName = String(preferred.name || '');
-  }
+  const levels = Array.isArray(locRes.inventory_levels) ? locRes.inventory_levels : [];
+  const hit = levels.find((level) => level && level.location_id);
+  if (hit) locationId = hit.location_id;
 } catch (err) {
   throw new Error(`Get Shopify location did not run: ${err.message || err}`);
 }
 if (!locationId) {
-  throw new Error('No active Shopify location. Stock cannot be set.');
+  throw new Error(
+    'No inventory level on the new variant. Shopify did not attach it to a location, so stock cannot be set without read_locations.',
+  );
 }
 
 const bySku = {};
@@ -54,7 +48,6 @@ for (let i = 0; i < variants.length; i++) {
       variant_id: v.id,
       inventory_item_id: inventoryItemId,
       location_id: locationId,
-      location_name: locationName,
       sku: v.sku,
       inventory_quantity: qty,
       multi_variant: plan.multi_variant,

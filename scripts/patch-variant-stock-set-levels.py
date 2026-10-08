@@ -88,9 +88,18 @@ def patch_workflow(path: Path) -> None:
         stock,
         {
             "method": "GET",
-            "url": f"{origin}/admin/api/2025-01/locations.json",
+            "url": f"{origin}/admin/api/2025-01/inventory_levels.json",
             "authentication": "predefinedCredentialType",
             "nodeCredentialType": "shopifyOAuth2Api",
+            "sendQuery": True,
+            "queryParameters": {
+                "parameters": [
+                    {
+                        "name": "inventory_item_ids",
+                        "value": "={{ $('Create a product').item.json.variants[0].inventory_item_id }}",
+                    }
+                ]
+            },
             "options": {"retry": {"maxTries": 3, "waitBetweenTries": 2000}},
         },
         [pos[0] - 520, pos[1]],
