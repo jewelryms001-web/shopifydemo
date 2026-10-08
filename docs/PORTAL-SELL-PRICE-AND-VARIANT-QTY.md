@@ -12,7 +12,7 @@ The Product tab has **Sell price** and **Qty each variant** (default **5**). Run
 
 All scraped variants are created, up to Shopify’s 100-variant cap. Competitor stock on a size is ignored.
 
-Re-import `PortalShopiProAddV5.10.7.json` (or sync **Build Shopify product** from `scripts/n8n-shopify-variants.js`) so n8n stops dividing the sheet quantity by the variant count.
+Re-import `PortalShopiProAddV5.10.7.json` so n8n stops dividing the sheet quantity by the variant count, and so stock is written with `inventory_levels/set` at the shop location. The variant update on API 2025-01 ignores `inventory_quantity`, which left Available at 0 even when the sheet said 5.
 
 ## Still later: a qty box per size
 

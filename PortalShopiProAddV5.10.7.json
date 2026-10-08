@@ -493,13 +493,13 @@
     },
     {
       "parameters": {
-        "method": "PUT",
-        "url": "=https://8kqexi-2j.myshopify.com/admin/api/2025-01/variants/{{ $json.variant_id }}.json",
+        "method": "POST",
+        "url": "https://8kqexi-2j.myshopify.com/admin/api/2025-01/inventory_levels/set.json",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "shopifyOAuth2Api",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"variant\": {\n    \"id\": {{ $json.variant_id }},\n    \"inventory_management\": \"shopify\",\n    \"inventory_quantity\": {{ $json.inventory_quantity }}\n  }\n}",
+        "jsonBody": "={{ { location_id: $('Prepare variant stock updates').item.json.location_id, inventory_item_id: $('Prepare variant stock updates').item.json.inventory_item_id, available: $('Prepare variant stock updates').item.json.inventory_quantity } }}",
         "options": {
           "retry": {
             "maxTries": 5,
@@ -1075,7 +1075,8 @@
     },
     {
       "parameters": {
-        "jsCode": "\nconst created = $('Create a product').first().json;\nconst plan = $('Build Shopify product').first().json;\nconst updates = plan.inventory_updates || [];\nconst variants = created.variants || [];\n\nif (variants.length === 0) {\n  throw new Error('Shopify product has no variants after create');\n}\n\nconst bySku = {};\nfor (const u of updates) bySku[u.sku] = u;\n\nconst items = [];\nfor (let i = 0; i < variants.length; i++) {\n  const v = variants[i];\n  const u = bySku[v.sku] || updates[i] || updates[0] || {};\n  const qty = Number(u.inventory_quantity ?? 0);\n  if (qty <= 0) continue;\n  items.push({\n    json: {\n      variant_id: v.id,\n      sku: v.sku,\n      inventory_quantity: qty,\n      multi_variant: plan.multi_variant,\n      variant_profile: plan.variant_profile,\n      variant_count: plan.variant_count,\n    },\n  });\n}\n\nif (items.length === 0) {\n  return [{ json: { skipped: true, reason: 'no inventory — set stock in sheet or Shopify admin' } }];\n}\nreturn items;\n"
+        "jsCode": "// n8n Code node: \"Prepare variant stock updates\"\n// Mode: Run once for all items — after Get Shopify location.\n// One item per variant that needs stock. Shopify API 2025-01 ignores\n// variant.inventory_quantity; the HTTP node calls inventory_levels/set.\n\nconst created = $('Create a product').first().json;\nconst plan = $('Build Shopify product').first().json;\nconst updates = plan.inventory_updates || [];\nconst variants = created.variants || [];\n\nif (variants.length === 0) {\n  throw new Error('Shopify product has no variants after create');\n}\n\nlet locationId = null;\nlet locationName = '';\ntry {\n  const locRes = $('Get Shopify location').first().json || {};\n  const list = Array.isArray(locRes.locations) ? locRes.locations : [];\n  const active = list.filter((l) => l && l.active !== false);\n  const preferred =\n    active.find((l) => /^shop location$/i.test(String(l.name || '').trim())) ||\n    active.find((l) => /shop/i.test(String(l.name || ''))) ||\n    active[0] ||\n    list[0];\n  if (preferred && preferred.id) {\n    locationId = preferred.id;\n    locationName = String(preferred.name || '');\n  }\n} catch (err) {\n  throw new Error(`Get Shopify location did not run: ${err.message || err}`);\n}\nif (!locationId) {\n  throw new Error('No active Shopify location. Stock cannot be set.');\n}\n\nconst bySku = {};\nfor (const u of updates) {\n  if (u && u.sku) bySku[String(u.sku)] = u;\n}\n\nconst items = [];\nfor (let i = 0; i < variants.length; i++) {\n  const v = variants[i];\n  const u = bySku[String(v.sku || '')] || updates[i] || updates[0] || {};\n  const qty = Number(u.inventory_quantity ?? 0);\n  if (!Number.isFinite(qty) || qty <= 0) continue;\n  const inventoryItemId = v.inventory_item_id;\n  if (!inventoryItemId) {\n    throw new Error(`Variant ${v.sku || v.id} has no inventory_item_id — cannot set stock`);\n  }\n  items.push({\n    json: {\n      variant_id: v.id,\n      inventory_item_id: inventoryItemId,\n      location_id: locationId,\n      location_name: locationName,\n      sku: v.sku,\n      inventory_quantity: qty,\n      multi_variant: plan.multi_variant,\n      variant_profile: plan.variant_profile,\n      variant_count: plan.variant_count,\n    },\n  });\n}\n\nif (items.length === 0) {\n  return [{\n    json: {\n      skipped: true,\n      reason: 'no inventory — Qty each variant is 0',\n      location_id: locationId,\n    },\n  }];\n}\nreturn items;\n",
+        "mode": "runOnceForAllItems"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -2285,6 +2286,63 @@
       ],
       "id": "join-views-0ee37333b392",
       "name": "Join mannequin views"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://8kqexi-2j.myshopify.com/admin/api/2025-01/locations.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "shopifyOAuth2Api",
+        "options": {
+          "retry": {
+            "maxTries": 3,
+            "waitBetweenTries": 2000
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -400,
+        -120
+      ],
+      "id": "cebdb634-c5a0-406a-ab28-df520333102a",
+      "name": "Get Shopify location",
+      "credentials": {
+        "shopifyOAuth2Api": {
+          "name": "Shopify account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://8kqexi-2j.myshopify.com/admin/api/2025-01/inventory_levels/connect.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "shopifyOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { location_id: $json.location_id, inventory_item_id: $json.inventory_item_id } }}",
+        "options": {
+          "retry": {
+            "maxTries": 4,
+            "waitBetweenTries": 2000
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        40,
+        -120
+      ],
+      "id": "9d6aef54-81b8-4508-804e-2ee97022f74e",
+      "name": "Connect variant inventory",
+      "credentials": {
+        "shopifyOAuth2Api": {
+          "name": "Shopify account"
+        }
+      }
     }
   ],
   "connections": {
@@ -2631,14 +2689,14 @@
       "main": [
         [
           {
-            "node": "Set Shopify variant stock",
+            "node": "Connect variant inventory",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Plan Shopify collection",
+            "node": "Wait variant stock pace",
             "type": "main",
             "index": 0
           }
@@ -2857,7 +2915,7 @@
       "main": [
         [
           {
-            "node": "Prepare variant stock updates",
+            "node": "Get Shopify location",
             "type": "main",
             "index": 0
           }
@@ -2926,7 +2984,7 @@
         ],
         [
           {
-            "node": "Prepare variant stock updates",
+            "node": "Get Shopify location",
             "type": "main",
             "index": 0
           }
@@ -2981,14 +3039,14 @@
       "main": [
         [
           {
-            "node": "Has variant stock",
+            "node": "Plan Shopify collection",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Plan Shopify collection",
+            "node": "Has variant stock",
             "type": "main",
             "index": 0
           }
@@ -3219,6 +3277,28 @@
         [
           {
             "node": "Stamp view binary name",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Shopify location": {
+      "main": [
+        [
+          {
+            "node": "Prepare variant stock updates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Connect variant inventory": {
+      "main": [
+        [
+          {
+            "node": "Set Shopify variant stock",
             "type": "main",
             "index": 0
           }
