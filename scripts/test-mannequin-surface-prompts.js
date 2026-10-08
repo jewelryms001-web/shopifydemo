@@ -1,0 +1,55 @@
+#!/usr/bin/env node
+// Locks the cloth rule used by Build mannequin view jobs.
+// Fine two-color stripes must be named. Solid shirts must not be told to keep a print.
+const fs = require('fs');
+const path = require('path');
+
+const src = fs.readFileSync(
+  path.join(__dirname, 'n8n-build-mannequin-view-jobs.js'),
+  'utf8',
+);
+const start = src.indexOf('function colorParts');
+const end = src.indexOf('const spec = surfaceSpec');
+if (start < 0 || end < 0) {
+  console.error('surfaceSpec block not found');
+  process.exit(1);
+}
+const surfaceSpec = new Function(`${src.slice(start, end)}\nreturn surfaceSpec;`)();
+
+function assert(cond, msg) {
+  if (!cond) {
+    console.error('FAIL:', msg);
+    process.exit(1);
+  }
+}
+
+const stripe = surfaceSpec(
+  'Linen Short-Sleeve Button-Down Shirt in Light Blue Stripes',
+  'White / Blue',
+  'clothing',
+);
+assert(stripe.kind === 'stripe', `expected stripe, got ${stripe.kind}`);
+assert(/same direction/.test(stripe.surfaceRule), 'stripe rule must copy direction from the photo');
+assert(!/\bvertical\b/i.test(stripe.surfaceRule), 'stripe rule must not force vertical');
+assert(/White and Blue/.test(stripe.surfaceRule), 'both named colors must be in the rule');
+assert(/plain White shirt/.test(stripe.surfaceRule), 'plain first color is a failed edit');
+assert(/plain Blue shirt/.test(stripe.surfaceRule), 'plain second color is a failed edit');
+assert(/body, sleeves, collar, and pocket/.test(stripe.surfaceRule), 'stripes cover the garment');
+assert(!/\bprint\b/i.test(stripe.surfaceRule), 'stripe rule must not say print');
+assert(/failed edit/.test(stripe.frontSurface) && /failed edit/.test(stripe.sideSurface), 'front and side repeat the failure');
+
+const solid = surfaceSpec('The Oversized Oxford Shirt in Navy', 'Navy', 'clothing');
+assert(solid.kind === 'solid', `expected solid, got ${solid.kind}`);
+assert(/SOLID color/.test(solid.surfaceRule), 'solid rule missing');
+assert(!/STRIPED cloth/.test(solid.surfaceRule), 'solid must not use the stripe rule');
+assert(!/PATTERNED cloth/.test(solid.surfaceRule), 'solid must not use the print rule');
+
+const check = surfaceSpec('Bone Plaid Shirt', 'Bone', 'clothing');
+assert(check.kind === 'check', `expected check, got ${check.kind}`);
+assert(/same grid/.test(check.surfaceRule), 'check rule must keep the grid');
+assert(!/STRIPED cloth/.test(check.surfaceRule), 'check must not use the stripe rule');
+
+const pin = surfaceSpec('Pinstripe Trouser', 'Charcoal', 'clothing');
+assert(pin.kind === 'stripe', `pinstripe should be stripe, got ${pin.kind}`);
+
+console.log('ok: stripe, solid, check, pinstripe');

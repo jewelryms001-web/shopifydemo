@@ -96,56 +96,137 @@ const lock = [
   .filter(Boolean)
   .join('. ');
 
-// High quality obeys the words "pattern" and "print". A solid oxford then grows a
-// windowpane or a dot motif. Only say those words when the listing is actually patterned.
-const patternBlob = `${title} ${color}`.toLowerCase();
-const patterned =
-  /\b(plaids?|checks?|checked|ginghams?|stripes?|striped|prints?|printed|florals?|paisleys?|polka|dots?|camos?|argyles?|houndstooths?|herringbones?|graphics?|motifs?|tartans?|windowpanes?|patterns?)\b/.test(
-    patternBlob,
-  );
+// Title + color only. Vision text is not used to pick the cloth type: a faint
+// pinstripe is often described as "light linen", and the edit then erases it.
+// High and low quality both obey the nouns in the prompt, so say "stripe" only
+// for a striped listing, and never for a solid one.
+function colorParts(raw) {
+  return String(raw || '')
+    .split(/\s*\/\s*|\s+and\s+/i)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
 
-const surfaceRule = patterned
-  ? 'PATTERNED cloth. Keep the same print, the same scale, and the same color order. Do not invent a different pattern and do not turn it into a solid color.'
-  : 'SOLID color cloth. One color only. Do not add a check, stripe, plaid, windowpane, dot, motif, or print. A fine weave is not a pattern. Do not enlarge the weave into lines or shapes.';
+function surfaceSpec(titleText, colorText, productKind) {
+  const blob = `${titleText} ${colorText}`.toLowerCase();
+  const stripe = /\b(pinstripes?|pinstriped|stripes?|striped)\b/.test(blob);
+  const check = /\b(plaids?|checks?|checked|ginghams?|tartans?|windowpanes?)\b/.test(blob);
+  const printed =
+    /\b(prints?|printed|florals?|paisleys?|polka|dots?|camos?|argyles?|houndstooths?|herringbones?|graphics?|motifs?|patterns?)\b/.test(
+      blob,
+    );
+  const parts = colorParts(colorText);
+  const named =
+    parts.length >= 2
+      ? `Named colors that must both stay visible: ${parts.join(' and ')}.`
+      : '';
+  const plainFail =
+    parts.length >= 2
+      ? `A plain ${parts[0]} shirt or a plain ${parts[1]} shirt is a failed edit.`
+      : 'A plain solid shirt is a failed edit.';
+  const stripePanels =
+    productKind === 'clothing'
+      ? 'The stripes continue across the body, sleeves, collar, and pocket.'
+      : 'The stripes continue across every visible surface.';
 
-const clothingRule = patterned
+  if (stripe) {
+    const surfaceRule = [
+      'STRIPED cloth. The lines are the product, not noise and not a weave.',
+      'Copy the same direction, the same thickness, and the same spacing as the attached photo.',
+      'Keep the lines thin. Do not widen them into bold bands and do not fade them out.',
+      'Copy both colors from the attached photo. Do not drop the lighter color and do not drop the darker color.',
+      named,
+      stripePanels,
+      'Do not turn the cloth into a plain white shirt, a plain solid shirt, or a different design.',
+      plainFail,
+    ]
+      .filter(Boolean)
+      .join(' ');
+    return {
+      kind: 'stripe',
+      patterned: true,
+      surfaceRule,
+      frontSurface: `The front keeps those thin stripes at the same direction, thickness, and spacing. ${plainFail}`,
+      sideSurface: `The side keeps those thin stripes continuing around the form at the same spacing. A plain panel is a failed edit. ${plainFail}`,
+    };
+  }
+
+  if (check) {
+    const surfaceRule = [
+      'CHECKED cloth. Keep the same grid, the same square size, and the same color order as the attached photo.',
+      named,
+      'Do not turn the check into stripes and do not turn it into a solid color.',
+      'A plain shirt is a failed edit.',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    return {
+      kind: 'check',
+      patterned: true,
+      surfaceRule,
+      frontSurface: 'The front keeps the same check grid and color order. A plain shirt is a failed edit.',
+      sideSurface: 'The check continues on the side at the same square size. A plain panel is a failed edit.',
+    };
+  }
+
+  if (printed) {
+    const surfaceRule = [
+      'PATTERNED cloth. Keep the same print, the same scale, and the same color order.',
+      named,
+      'Do not invent a different design and do not turn it into a solid color.',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    return {
+      kind: 'print',
+      patterned: true,
+      surfaceRule,
+      frontSurface: 'The print and colors stay identical to the photo.',
+      sideSurface: 'The print continues on the side. Do not replace it with a plain panel.',
+    };
+  }
+
+  return {
+    kind: 'solid',
+    patterned: false,
+    surfaceRule:
+      'SOLID color cloth. One color only. Do not add a check, stripe, plaid, windowpane, dot, motif, or print. A fine weave is not a pattern. Do not enlarge the weave into lines or shapes.',
+    frontSurface: 'The front stays the same solid color as the photo. Do not add stripes.',
+    sideSurface: 'The side stays the same solid color. Do not decorate it.',
+  };
+}
+
+const spec = surfaceSpec(title, color, kind);
+const clothingRule = spec.patterned
   ? CLASS_RULES.clothing
   : 'Clothing: keep the exact garment, color, collar, sleeves, cuffs, buttons, seams, stitching, length, and proportions. The cloth may follow the mannequin pose. Do not turn a solid color into a print.';
 
 const fidelity = [
   'Edit the attached product photo. Change only the display, not the product.',
-  'Keep the same shape, proportions, color, stitching, buttons, zippers, logos, hardware, and accessories.',
-  surfaceRule,
+  'Keep the same shape, proportions, stitching, buttons, zippers, logos, hardware, and accessories.',
   'Do not redesign, recolor, or invent parts that are hidden.',
   kind === 'clothing' ? clothingRule : CLASS_RULES[kind],
   `LOCK: ${lock}.`,
 ].join(' ');
-
-const frontSurface = patterned
-  ? 'The pattern and colors stay identical to the photo.'
-  : 'The front stays the same solid color as the photo.';
-const sideSurface = patterned
-  ? 'The print continues on the side. Do not replace it with a plain panel.'
-  : 'The side stays the same solid color. Do not decorate it.';
 
 const views = [
   {
     view_role: 'front',
     sheet_column: 'Generated Front URL',
     use_source_photo: false,
-    prompt: `${fidelity} Output: headless white mannequin, front view, full product, plain light-grey background, no face, no extra props. Repeat the LOCK. ${frontSurface}`,
+    prompt: `${spec.surfaceRule} ${fidelity} Output: headless white mannequin, front view, full product, plain light-grey background, no face, no extra props. Repeat the LOCK. ${spec.frontSurface} ${spec.surfaceRule}`,
   },
   {
     view_role: 'side',
     sheet_column: 'Generated Back URL',
     use_source_photo: false,
-    prompt: `${fidelity} Output: the same product on the same headless mannequin, strict side profile, plain light-grey background. ${sideSurface} Repeat the LOCK.`,
+    prompt: `${spec.surfaceRule} ${fidelity} Output: the same product on the same headless mannequin, strict side profile, plain light-grey background. Repeat the LOCK. ${spec.sideSurface} ${spec.surfaceRule}`,
   },
   {
     view_role: 'material',
     sheet_column: 'Generated Material URL',
     use_source_photo: true,
-    prompt: `${fidelity} This view is the real photo, not a new drawing. Do not generate a replacement pattern.`,
+    prompt: `${spec.surfaceRule} This view is the real photo, not a new drawing. Do not generate a replacement.`,
   },
 ];
 
