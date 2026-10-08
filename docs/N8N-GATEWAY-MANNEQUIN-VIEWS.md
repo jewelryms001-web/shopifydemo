@@ -39,11 +39,16 @@ Re-import **`PortalShopiProAddV5.10.7.json`** into n8n (or sync your live workfl
 | List product images for Shopify | Run once for **all** items |
 | Download ImgBB for Shopify | Run once for **each** item |
 
-On **Generate mannequin view**:
+On **Generate mannequin view** (this node edits the competitor photo; it does not invent a new product from text alone):
 
 1. Credential: **Use Gateway credits**
-2. Model: cheapest available (e.g. **GPT Image Mini**, low quality, **1024×1024**)
-3. Prompt: `={{ $json.prompt }}` (from Build node — do not paste the front URL here)
+2. Resource **Image**, operation **Edit Image**
+3. Model: **gpt-image-1-mini** (same Gateway model as before)
+4. Prompt: `={{ $json.prompt }}`
+5. Images → binary field **data** (Build mannequin view jobs attaches the competitor photo)
+6. Quality **low**, size **1024×1024**, option **Input fidelity: high**
+
+The prompt keeps the product the same (color, pattern, hardware, logos) and only changes the camera: front mannequin, side mannequin, material close-up. Raise quality from low to medium in this node if the mini model still softens small details.
 
 n8n Variable: **`IMGBB_API_KEY`** (or replace key expression on Upload AI view node).
 

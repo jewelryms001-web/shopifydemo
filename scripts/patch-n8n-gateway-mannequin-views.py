@@ -36,14 +36,18 @@ BUILD_NODE = {
 OPENAI_IMAGE_NODE = {
     "parameters": {
         "resource": "image",
-        "operation": "generate",
-        "model": "gpt-image-1-mini",
-        "prompt": "={{ $json.prompt }}",
-        "options": {
-            "size": "1024x1024",
-            "quality": "low",
-            "responseFormat": "binaryData",
+        "operation": "edit",
+        "modelId": {
+            "__rl": True,
+            "value": "gpt-image-1-mini",
+            "mode": "list",
         },
+        "prompt": "={{ $json.prompt }}",
+        "images": {"values": [{"binaryPropertyName": "data"}]},
+        "n": 1,
+        "size": "1024x1024",
+        "quality": "low",
+        "options": {"inputFidelity": "high", "background": "opaque"},
     },
     "type": "@n8n/n8n-nodes-langchain.openAi",
     "typeVersion": 2.3,
