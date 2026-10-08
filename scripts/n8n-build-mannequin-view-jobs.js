@@ -82,7 +82,7 @@ const row = activeRow();
 const runId = String(row._run_id || row.SKU || Date.now()).slice(0, 48);
 const title = String(row.Title || row['Source Title'] || 'product').trim();
 const category = String(row['Product category'] || row.Type || '').trim();
-const vision = String(visionText()).slice(0, 900);
+const vision = String(visionText());
 const kind = productClass(row);
 
 const color = String(row.Colors || '').trim();
