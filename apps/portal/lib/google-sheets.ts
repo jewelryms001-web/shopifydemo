@@ -226,6 +226,14 @@ function buildRowValues(
     const batchIdx = headers.indexOf('Batch run');
     if (batchIdx >= 0) row[batchIdx] = 'RETRY';
   }
+  // Portal-owned commercial fields. The clear above wipes them so scrape can refill;
+  // put the Run values back so n8n does not replace them with competitor stock.
+  for (const keep of ['Inventory quantity', 'Price'] as const) {
+    const val = String(enrichment[keep] ?? '').trim();
+    if (!val) continue;
+    const idx = headers.indexOf(keep);
+    if (idx >= 0) row[idx] = val;
+  }
   return row;
 }
 
@@ -351,6 +359,10 @@ export async function prepareSheetRowForProductUrl(
     competitorDescription?: string;
     /** Written to Model face ID — portal resolves ImgBB URL at generation time (A2+). */
     modelFaceId?: string;
+    /** Stock on every variant (sheet Inventory quantity). Not a total to split. */
+    inventoryQuantity?: number;
+    /** Sell price on every variant. Omit to leave Price blank (competitor price is the fallback). */
+    sellPrice?: string;
   },
 ) {
   if (!sheetsConfigured()) {
@@ -379,6 +391,14 @@ export async function prepareSheetRowForProductUrl(
       await clearOutputColumnsOnly(grid, slot.index);
     }
     await writeBatchRetryCell(grid, slot.index, grid.values.length);
+    const commerce: Record<string, string> = {};
+    if (opts?.inventoryQuantity !== undefined && Number.isFinite(opts.inventoryQuantity)) {
+      commerce['Inventory quantity'] = String(opts.inventoryQuantity);
+    }
+    if (opts?.sellPrice?.trim()) commerce.Price = opts.sellPrice.trim();
+    if (Object.keys(commerce).length > 0) {
+      await patchSheetRowColumns(productUrl, commerce);
+    }
   } else {
     const existing = await findSheetRowByUrl(productUrl);
     const enrichment = await enrichProductUrl(productUrl, {
@@ -390,6 +410,10 @@ export async function prepareSheetRowForProductUrl(
     const faceId = String(opts?.modelFaceId ?? '').trim();
     if (faceId) enrichment[SHEET_COL_MODEL_FACE_ID] = faceId;
     if (existing?.SKU) enrichment.SKU = existing.SKU;
+    if (opts?.inventoryQuantity !== undefined && Number.isFinite(opts.inventoryQuantity)) {
+      enrichment['Inventory quantity'] = String(opts.inventoryQuantity);
+    }
+    if (opts?.sellPrice?.trim()) enrichment.Price = opts.sellPrice.trim();
     // Fresh portal Run: buildRowValues clears all output columns (incl. Cloudinary URLs).
     // Only ImgBB legacy URLs may be re-injected for n8n Photoroom skip (not Cloudinary).
     const prevImage = resolveGeneratedFrontUrl(existing ?? {});

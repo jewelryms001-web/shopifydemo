@@ -7,6 +7,7 @@ import { triggerN8nProductUrl } from './n8n-webhook';
 import { getPrisma } from './prisma';
 import type { ProductPeek } from './product-peek-types';
 import { sheetRowFingerprint } from './sheet-to-product';
+import { DEFAULT_VARIANT_QTY } from './variant-commerce';
 
 export type BatchDispatchResult = {
   started: { url: string; jobId: string }[];
@@ -50,6 +51,7 @@ export async function dispatchBatchToN8n(
         competitorTitle: item.title_hint?.trim() || peek?.title || undefined,
         competitorDescription: peek?.description || undefined,
         modelFaceId: resolvedFace?.id,
+        inventoryQuantity: DEFAULT_VARIANT_QTY,
       });
       const baselineRow = await findSheetRowByUrl(item.product_url);
       if (baselineRow) {
