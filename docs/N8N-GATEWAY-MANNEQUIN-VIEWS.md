@@ -55,9 +55,16 @@ On **Generate mannequin view** (front and side only — this node edits the comp
 
 Gateway does not show **High** input fidelity for `gpt-image-1-mini`. Leave it on **low**. That setting is what keeps a 3-view run near a few cents. High fidelity and `gpt-image-1` (not mini) cost more and are not required for this path.
 
-The material view does not call the model. It uploads the competitor photo and Cloudinary crops the center, so the check, stripe repeat, and colors are the original pixels. Front and side prompts start with a short **LOCK** line (title, colorway, what the vision step saw).
+The material view does not call the model. It uploads the competitor photo and Cloudinary crops the center, so the check, stripe repeat, and colors are the original pixels.
 
-If the title and color contain a pattern word (check, plaid, stripe, print), the prompt tells the model to keep that print. Otherwise it says **SOLID color** and forbids adding a check, windowpane, or dot. High quality follows those words literally: a shared prompt that always says “pattern” makes a solid oxford grow a plaid.
+Front and side prompts put the cloth rule **first** and **again at the end**, around the LOCK line (title, colorway, what the vision step saw). Cloth type comes from the title and color only. A vision sentence that calls a pinstripe “light linen” must not win.
+
+- **Stripe** (title or color contains stripe or pinstripe): thin lines, same direction, thickness, and spacing as the attached photo. The prompt does not force the lines to be vertical. A slash colorway such as `White / Blue` names both colors and says both must stay visible on the body, sleeves, collar, and pocket. A plain white shirt or a plain blue shirt is a failed edit. Do not widen the lines into bold bands.
+- **Check, plaid, gingham, tartan, or windowpane**: keep the grid, square size, and color order. Do not turn it into stripes or a solid.
+- **Other print words**: keep that print and its scale.
+- **Otherwise**: **SOLID color**. Do not add a check, stripe, windowpane, or dot. A fine weave is not a design.
+
+High and low quality both follow those words. A short “keep the print” line is not enough for fine, low-contrast stripes: the model treats the lines as noise and returns a plain shirt. That is what happened on the Everlane short-sleeve linen (`White / Blue`, light blue stripes): front and side came back plain white while the material crop still showed the real cloth.
 
 n8n Variable: **`IMGBB_API_KEY`** (or replace key expression on Upload AI view node).
 
