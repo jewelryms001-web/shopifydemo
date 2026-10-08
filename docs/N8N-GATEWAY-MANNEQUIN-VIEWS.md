@@ -65,9 +65,11 @@ Your sheet can show **three different Cloudinary URLs** while Shopify still disp
 
    `={{ { image: $json.shopify_image_payload } }}`
 
-   **Upload image to Shopify** is a **Code** node (not HTTP) on current workflows: it uploads **one image at a time** with a 2.5s gap and retries **409 “product is currently being modified”** (parallel uploads caused that error on n8n Cloud).
+   **Upload image to Shopify** must stay an **HTTP Request** node on n8n Cloud (Code nodes cannot call `httpRequestWithAuthentication`). The workflow uses **Batch Shopify images** (size 1) → Download → Prepare → HTTP upload → **Wait after Shopify image** (2.5s) → loop until all 3 URLs are uploaded. HTTP node: **Retry on fail** 5×, 3s wait (409 errors).
 
-   Paste `scripts/n8n-upload-shopify-product-images.js` — mode **Run once for all items** — and attach credential **Shopify account** on the node.
+   JSON body (expression on): `={{ { image: $json.shopify_image_payload } }}`
+
+   Re-import workflow JSON or run `python3 scripts/patch-n8n-multi-image-shopify.py`.
 
 Re-paste `n8n-fetch-product-image-binary.js`, `n8n-prepare-shopify-image-upload.js`, and update the HTTP node body via `python3 scripts/patch-n8n-multi-image-shopify.py` or re-import `PortalShopiProAddV5.10.7.json`.
 

@@ -1,7 +1,16 @@
 // Injected into n8n "Shopify image result" — aggregate all uploads (front + back + material).
 const productId = $('Create a product').first().json.id;
 const resolve = $('Resolve product image').first().json || {};
-const uploads = $input.all().map((i) => i.json);
+let uploads = $input.all().map((i) => i.json);
+if (!uploads.length) {
+  try {
+    uploads = $('Upload image to Shopify')
+      .all()
+      .map((i) => i.json);
+  } catch {
+    uploads = [];
+  }
+}
 
 const shopifyUrls = [];
 for (const u of uploads) {
