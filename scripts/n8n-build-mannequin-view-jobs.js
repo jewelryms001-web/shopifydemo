@@ -96,26 +96,50 @@ const lock = [
   .filter(Boolean)
   .join('. ');
 
+// High quality obeys the words "pattern" and "print". A solid oxford then grows a
+// windowpane or a dot motif. Only say those words when the listing is actually patterned.
+const patternBlob = `${title} ${color}`.toLowerCase();
+const patterned =
+  /\b(plaids?|checks?|checked|ginghams?|stripes?|striped|prints?|printed|florals?|paisleys?|polka|dots?|camos?|argyles?|houndstooths?|herringbones?|graphics?|motifs?|tartans?|windowpanes?|patterns?)\b/.test(
+    patternBlob,
+  );
+
+const surfaceRule = patterned
+  ? 'PATTERNED cloth. Keep the same print, the same scale, and the same color order. Do not invent a different pattern and do not turn it into a solid color.'
+  : 'SOLID color cloth. One color only. Do not add a check, stripe, plaid, windowpane, dot, motif, or print. A fine weave is not a pattern. Do not enlarge the weave into lines or shapes.';
+
+const clothingRule = patterned
+  ? CLASS_RULES.clothing
+  : 'Clothing: keep the exact garment, color, collar, sleeves, cuffs, buttons, seams, stitching, length, and proportions. The cloth may follow the mannequin pose. Do not turn a solid color into a print.';
+
 const fidelity = [
   'Edit the attached product photo. Change only the display, not the product.',
-  'Keep the same shape, proportions, colors, color order, pattern scale, print repeat, texture, stitching, buttons, zippers, logos, hardware, and accessories.',
-  'Do not redesign, recolor, turn a check or print into stripes, blur the pattern, or invent parts that are hidden.',
-  CLASS_RULES[kind],
+  'Keep the same shape, proportions, color, stitching, buttons, zippers, logos, hardware, and accessories.',
+  surfaceRule,
+  'Do not redesign, recolor, or invent parts that are hidden.',
+  kind === 'clothing' ? clothingRule : CLASS_RULES[kind],
   `LOCK: ${lock}.`,
 ].join(' ');
+
+const frontSurface = patterned
+  ? 'The pattern and colors stay identical to the photo.'
+  : 'The front stays the same solid color as the photo.';
+const sideSurface = patterned
+  ? 'The print continues on the side. Do not replace it with a plain panel.'
+  : 'The side stays the same solid color. Do not decorate it.';
 
 const views = [
   {
     view_role: 'front',
     sheet_column: 'Generated Front URL',
     use_source_photo: false,
-    prompt: `${fidelity} Output: headless white mannequin, front view, full product, plain light-grey background, no face, no extra props. Repeat the LOCK. The pattern and colors stay identical to the photo.`,
+    prompt: `${fidelity} Output: headless white mannequin, front view, full product, plain light-grey background, no face, no extra props. Repeat the LOCK. ${frontSurface}`,
   },
   {
     view_role: 'side',
     sheet_column: 'Generated Back URL',
     use_source_photo: false,
-    prompt: `${fidelity} Output: the same product on the same headless mannequin, strict side profile, plain light-grey background. The print continues on the side. Do not replace it with a plain panel. Repeat the LOCK.`,
+    prompt: `${fidelity} Output: the same product on the same headless mannequin, strict side profile, plain light-grey background. ${sideSurface} Repeat the LOCK.`,
   },
   {
     view_role: 'material',

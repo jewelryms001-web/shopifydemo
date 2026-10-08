@@ -55,7 +55,9 @@ On **Generate mannequin view** (front and side only — this node edits the comp
 
 Gateway does not show **High** input fidelity for `gpt-image-1-mini`. Leave it on **low**. That setting is what keeps a 3-view run near a few cents. High fidelity and `gpt-image-1` (not mini) cost more and are not required for this path.
 
-The material view does not call the model. It uploads the competitor photo and Cloudinary crops the center, so the check, stripe repeat, and colors are the original pixels. Front and side prompts start with a short **LOCK** line (title, colorway, what the vision step saw) and tell the model not to turn a check into stripes or a plain side panel.
+The material view does not call the model. It uploads the competitor photo and Cloudinary crops the center, so the check, stripe repeat, and colors are the original pixels. Front and side prompts start with a short **LOCK** line (title, colorway, what the vision step saw).
+
+If the title and color contain a pattern word (check, plaid, stripe, print), the prompt tells the model to keep that print. Otherwise it says **SOLID color** and forbids adding a check, windowpane, or dot. High quality follows those words literally: a shared prompt that always says “pattern” makes a solid oxford grow a plaid.
 
 n8n Variable: **`IMGBB_API_KEY`** (or replace key expression on Upload AI view node).
 
