@@ -125,9 +125,13 @@ function visionCloth(raw) {
 }
 
 function preferCloth(titleKind, visionKind) {
-  if (titleKind && titleKind !== 'solid') return titleKind;
-  if (visionKind) return visionKind;
-  return 'solid';
+  const title = titleKind === 'photo' ? '' : titleKind;
+  const vision = visionKind === 'photo' ? '' : visionKind;
+  if (vision === 'stripe' || vision === 'check') return vision;
+  if (title === 'stripe' || title === 'check') return title;
+  if (vision === 'print' || title === 'print') return 'print';
+  if (vision === 'solid' || title === 'solid') return 'solid';
+  return 'photo';
 }
 
 // High and low quality both obey the nouns in the prompt. Say "stripe" or
@@ -159,7 +163,7 @@ function surfaceSpec(titleText, colorText, productKind, forcedKind, clothNote) {
     !check &&
     (force === 'print' ||
       (force !== 'solid' &&
-        /\b(prints?|printed|florals?|paisleys?|polka|dots?|camos?|argyles?|houndstooths?|herringbones?|graphics?|motifs?|patterns?)\b/.test(
+        /\b(prints?|printed|florals?|paisleys?|polka|dots?|camos?|argyles?|houndstooths?|herringbones?|graphics?|motifs?)\b/.test(
           blob,
         )));
   const parts = colorParts(colorText).filter((p) => !/^(multi|multicolou?r|pattern|print)$/i.test(p));
@@ -236,13 +240,24 @@ function surfaceSpec(titleText, colorText, productKind, forcedKind, clothNote) {
     };
   }
 
+  if (force === 'solid') {
+    return {
+      kind: 'solid',
+      patterned: false,
+      surfaceRule:
+        'SOLID color cloth. One color only. Do not add a check, stripe, plaid, windowpane, dot, motif, or print. A fine weave is not a pattern. Do not enlarge the weave into lines or shapes.',
+      frontSurface: 'The front stays the same solid color as the photo. Do not add stripes.',
+      sideSurface: 'The side stays the same solid color. Do not decorate it.',
+    };
+  }
+
   return {
-    kind: 'solid',
+    kind: 'photo',
     patterned: false,
     surfaceRule:
-      'SOLID color cloth. One color only. Do not add a check, stripe, plaid, windowpane, dot, motif, or print. A fine weave is not a pattern. Do not enlarge the weave into lines or shapes.',
-    frontSurface: 'The front stays the same solid color as the photo. Do not add stripes.',
-    sideSurface: 'The side stays the same solid color. Do not decorate it.',
+      'CLOTH FROM THE ATTACHED PHOTO. Copy that cloth exactly. Do not recolor it. Do not remove lines or a grid that are visible in the photo. Do not add lines or a grid that are not in the photo. Do not replace the cloth with one flat color.',
+    frontSurface: 'The front keeps the cloth from the attached photo. Do not dye it one flat color.',
+    sideSurface: 'The side keeps the same cloth. Do not replace it with one flat color.',
   };
 }
 
@@ -250,7 +265,7 @@ const seenVision = visionCloth(vision);
 const lock = [
   `Product: ${title}`,
   category ? `Category: ${category}` : '',
-  color ? `Colorway: ${color}` : '',
+  'Copy the colors from the attached photo. A color name is not a dye color.',
   seenVision.note ? `Cloth in the photo: ${seenVision.note}` : '',
 ]
   .filter(Boolean)
@@ -262,9 +277,11 @@ const spec = surfaceSpec(title, color, kind, chosenKind, seenVision.note);
 const clothingRule =
   spec.kind === 'stripe'
     ? 'Clothing: keep the exact garment, collar, sleeves, cuffs, buttons, seams, stitching, length, and proportions. The lines stay on the cloth. The cloth may follow the mannequin pose.'
-    : spec.patterned
-      ? CLASS_RULES.clothing
-      : 'Clothing: keep the exact garment, color, collar, sleeves, cuffs, buttons, seams, stitching, length, and proportions. The cloth may follow the mannequin pose. Do not turn a solid color into a print.';
+    : spec.kind === 'solid'
+      ? 'Clothing: keep the exact garment, color, collar, sleeves, cuffs, buttons, seams, stitching, length, and proportions. The cloth may follow the mannequin pose. Do not turn a solid color into a print.'
+      : spec.patterned
+        ? CLASS_RULES.clothing
+        : 'Clothing: keep the exact garment, collar, sleeves, cuffs, buttons, seams, stitching, length, and proportions. Copy the cloth from the attached photo. Do not recolor it.';
 
 const fidelity = [
   'Edit the attached product photo. Change only the display, not the product.',

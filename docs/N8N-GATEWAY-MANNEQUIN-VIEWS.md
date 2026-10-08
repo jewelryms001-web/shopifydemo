@@ -61,7 +61,7 @@ Front and side prompts put the cloth rule **first** and **again at the end**. Th
 
 **Analyze image** must return `surface` (`stripe`, `check`, `print`, or `solid`) and `surface_note`, with detail **high**. Detail low misses fine lines, and a one-word color in the old vision JSON (“white”, “blue”) makes the edit paint a solid shirt. The raw vision JSON is not pasted into the edit. Only `surface_note` is.
 
-A pattern from the photo wins over a title that never names it. A title that already says stripe or plaid is kept. Solid is used only when neither the title nor the vision step saw a pattern. A linen weave is solid. A repeated colored line is a stripe.
+A stripe or check seen in the photo wins. A title that already says stripe or plaid is kept. **Solid is used only when Analyze image returns `surface: solid`.** Otherwise the edit is told to copy the cloth in the attached photo. The color name, including `Skywriting/multi`, is not written into the prompt as a dye color. High quality follows that name and paints a flat blue shirt. The word “pattern” in a title is not a print instruction.
 
 - **Stripe** (title or color contains stripe or pinstripe): thin lines, same direction, thickness, and spacing as the attached photo. The prompt does not force the lines to be vertical. A slash colorway such as `White / Blue` names both colors and says both must stay visible on the body, sleeves, collar, and pocket. A plain white shirt or a plain blue shirt is a failed edit. Do not widen the lines into bold bands.
 - **Check, plaid, gingham, tartan, or windowpane**: keep the grid, square size, and color order. Do not turn it into stripes or a solid.

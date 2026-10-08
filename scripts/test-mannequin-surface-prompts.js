@@ -41,7 +41,11 @@ assert(/body, sleeves, collar, and pocket/.test(stripe.surfaceRule), 'stripes co
 assert(!/\bprint\b/i.test(stripe.surfaceRule), 'stripe rule must not say print');
 assert(/failed edit/.test(stripe.frontSurface) && /failed edit/.test(stripe.sideSurface), 'front and side repeat the failure');
 
-const solid = surfaceSpec('The Oversized Oxford Shirt in Navy', 'Navy', 'clothing');
+const unnamed = surfaceSpec('The Oversized Oxford Shirt in Navy', 'Navy', 'clothing');
+assert(unnamed.kind === 'photo', `a title with no pattern word must copy the photo, got ${unnamed.kind}`);
+assert(!/SOLID color/.test(unnamed.surfaceRule), 'missing vision must not declare the cloth solid');
+assert(!/Navy/.test(unnamed.surfaceRule), 'a color name must not be a dye instruction');
+const solid = surfaceSpec('The Oversized Oxford Shirt in Navy', 'Navy', 'clothing', 'solid');
 assert(solid.kind === 'solid', `expected solid, got ${solid.kind}`);
 assert(/SOLID color/.test(solid.surfaceRule), 'solid rule missing');
 assert(!/STRIPED cloth/.test(solid.surfaceRule), 'solid must not use the stripe rule');
@@ -56,7 +60,7 @@ const pin = surfaceSpec('Pinstripe Trouser', 'Charcoal', 'clothing');
 assert(pin.kind === 'stripe', `pinstripe should be stripe, got ${pin.kind}`);
 
 const linenTitle = surfaceSpec('The Classic Short-Sleeve Shirt in Linen', 'White / Blue', 'clothing');
-assert(linenTitle.kind === 'solid', 'competitor linen title has no stripe word, so title alone is solid');
+assert(linenTitle.kind === 'photo', 'competitor linen title has no stripe word, so it must copy the photo');
 const linenVision = visionCloth(
   '{"surface":"stripe","surface_note":"Thin light blue and white vertical lines, close together, on the body, sleeves, collar, and pocket.","color":"light blue and white"}',
 );
@@ -76,7 +80,15 @@ assert(/White and Blue/.test(linen.surfaceRule), 'forced stripe still names both
 assert(/Thin light blue and white/.test(linen.surfaceRule), 'vision cloth note is in the stripe rule');
 
 const poplinTitle = surfaceSpec('Washed Poplin Shirt', 'Skywriting/multi', 'clothing');
-assert(poplinTitle.kind === 'solid', 'Skywriting/multi is not a pattern word');
+assert(poplinTitle.kind === 'photo', 'Skywriting/multi is not a pattern word');
+assert(!/Skywriting/.test(poplinTitle.surfaceRule), 'Skywriting must not be painted as the cloth');
+const skywritingTitle = surfaceSpec(
+  'Organic Cotton Washed Poplin Shirt in Skywriting Pattern',
+  'Skywriting/multi',
+  'clothing',
+);
+assert(skywritingTitle.kind === 'photo', 'the word pattern must not select a print');
+assert(preferCloth(skywritingTitle.kind, 'check') === 'check', 'vision check beats a Skywriting Pattern title');
 const poplinVision = visionCloth(
   '{"surface":"check","surface_note":"Gray and olive windowpane grid on a light ground."}',
 );
@@ -90,5 +102,6 @@ const oxfordVision = visionCloth('{"surface":"solid","surface_note":"One navy co
 assert(oxfordVision.kind === 'solid', 'navy oxford vision stays solid');
 assert(preferCloth('solid', oxfordVision.kind) === 'solid', 'solid title plus solid vision stays solid');
 assert(preferCloth('stripe', 'solid') === 'stripe', 'a title that says stripe is kept when vision says solid');
+assert(preferCloth('photo', '') === 'photo', 'no vision and no pattern word stays on the photo');
 
 console.log('ok: stripe, solid, check, pinstripe, vision override');
