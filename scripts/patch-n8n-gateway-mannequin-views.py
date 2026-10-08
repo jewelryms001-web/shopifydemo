@@ -24,6 +24,48 @@ def uid(prefix: str) -> str:
     return f"{prefix}-{uuid.uuid4().hex[:12]}"
 
 
+ROUTE_NODE = {
+    "parameters": {
+        "conditions": {
+            "options": {
+                "caseSensitive": True,
+                "leftValue": "",
+                "typeValidation": "loose",
+                "version": 2,
+            },
+            "conditions": [
+                {
+                    "id": "source-photo-material",
+                    "leftValue": "={{ $json.use_source_photo ? 'yes' : 'no' }}",
+                    "rightValue": "yes",
+                    "operator": {
+                        "type": "string",
+                        "operation": "equals",
+                        "name": "filter.operator.equals",
+                    },
+                }
+            ],
+            "combinator": "and",
+        },
+        "looseTypeValidation": True,
+        "options": {},
+    },
+    "type": "n8n-nodes-base.if",
+    "typeVersion": 2.3,
+    "position": [-810, 40],
+    "id": uid("route-material"),
+    "name": "Material uses source photo",
+}
+
+JOIN_NODE = {
+    "parameters": {"mode": "append", "numberInputs": 2},
+    "type": "n8n-nodes-base.merge",
+    "typeVersion": 3.2,
+    "position": [-630, 120],
+    "id": uid("join-views"),
+    "name": "Join mannequin views",
+}
+
 BUILD_NODE = {
     "parameters": {"jsCode": BUILD_JS, "mode": "runOnceForAllItems"},
     "type": "n8n-nodes-base.code",
@@ -47,7 +89,7 @@ OPENAI_IMAGE_NODE = {
         "n": 1,
         "size": "1024x1024",
         "quality": "low",
-        "options": {"inputFidelity": "high", "background": "opaque"},
+        "options": {"inputFidelity": "low", "background": "opaque"},
     },
     "type": "@n8n/n8n-nodes-langchain.openAi",
     "typeVersion": 2.3,
@@ -117,11 +159,13 @@ def ensure_node(nodes, spec):
     return spec
 
 
-def rewire(connections, src, dst, branch=0):
+def rewire(connections, src, dst, branch=0, dst_index=0):
     connections.setdefault(src, {"main": [[]]})
     while len(connections[src]["main"]) <= branch:
         connections[src]["main"].append([])
-    connections[src]["main"][branch] = [{"node": dst, "type": "main", "index": 0}]
+    connections[src]["main"][branch] = [
+        {"node": dst, "type": "main", "index": dst_index}
+    ]
 
 
 def disconnect(connections, src, dst):
@@ -137,7 +181,9 @@ def patch_workflow(path: Path) -> None:
     conn = data["connections"]
 
     ensure_node(nodes, BUILD_NODE)
+    ensure_node(nodes, ROUTE_NODE)
     ensure_node(nodes, OPENAI_IMAGE_NODE)
+    ensure_node(nodes, JOIN_NODE)
     ensure_node(nodes, STAMP_NODE)
     ensure_node(nodes, UPLOAD_AI_NODE)
     ensure_node(nodes, MERGE_NODE)
@@ -149,11 +195,16 @@ def patch_workflow(path: Path) -> None:
         resolve["parameters"]["jsCode"] = RESOLVE_JS
         resolve["parameters"]["mode"] = "runOnceForAllItems"
 
-    # Main image path: Analyze → 3-view gateway (Portal HTTP left disconnected)
+    # Analyze → Build → IF. Material (true) skips OpenAI. Front/side generate, then Join.
     disconnect(conn, "Analyze image", "Portal generate AI views")
+    disconnect(conn, "Build mannequin view jobs", "Generate mannequin view")
+    disconnect(conn, "Generate mannequin view", "Stamp view binary name")
     rewire(conn, "Analyze image", "Build mannequin view jobs", 0)
-    rewire(conn, "Build mannequin view jobs", "Generate mannequin view", 0)
-    rewire(conn, "Generate mannequin view", "Stamp view binary name", 0)
+    rewire(conn, "Build mannequin view jobs", "Material uses source photo", 0)
+    rewire(conn, "Material uses source photo", "Join mannequin views", 0, 0)
+    rewire(conn, "Material uses source photo", "Generate mannequin view", 1, 0)
+    rewire(conn, "Generate mannequin view", "Join mannequin views", 0, 1)
+    rewire(conn, "Join mannequin views", "Stamp view binary name", 0)
     rewire(conn, "Stamp view binary name", "Upload AI view to Cloudinary", 0)
     rewire(conn, "Upload AI view to Cloudinary", "Merge Cloudinary view metadata", 0)
     rewire(conn, "Merge Cloudinary view metadata", "Pack gateway mannequin views", 0)
@@ -162,11 +213,13 @@ def patch_workflow(path: Path) -> None:
     sticky = node_by_name(nodes, "Portal Webhook Setup") or node_by_name(nodes, "Sticky Note")
     note = (
         "\n\n**Gateway mannequin views (3 URLs):** Analyze → Build (3 items) → "
-        "OpenAI Image (**Run once for each item**, Gateway credits, cheap model) → "
-        "Stamp → Upload AI view to Cloudinary (**each item**) → Pack (rejects duplicate URLs) → Resolve. "
+        "Material uses source photo (true = real photo, false = OpenAI) → Join → "
+        "Stamp → Upload AI view to Cloudinary (**each item**) → Pack → Resolve. "
+        "OpenAI is **gpt-image-1-mini**, quality **low**, input fidelity **low** "
+        "(Gateway does not offer high on this model). "
         "**Portal generate AI views** is bypassed — keep Render `PORTAL_AI_VIEWS_PROVIDER=mock`."
     )
-    if sticky and "Gateway mannequin views" not in sticky["parameters"].get("content", ""):
+    if sticky and "use_source_photo" not in sticky["parameters"].get("content", ""):
         sticky["parameters"]["content"] = sticky["parameters"].get("content", "") + note
 
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

@@ -1991,7 +1991,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// n8n Code node: \"Build mannequin view jobs\"\n// Mode: Run once for all items — outputs exactly 3 items (front, side, material).\n// Each item carries the competitor product photo in binary.data so\n// \"Generate mannequin view\" (Edit Image, gpt-image-1-mini) can see it.\n// Do NOT pass one view's Cloudinary URL into the other views.\n\nfunction activeRow() {\n  try {\n    return $('Active product row').first().json || {};\n  } catch {\n    return {};\n  }\n}\n\nfunction visionText() {\n  try {\n    const a = $('Analyze image').first().json;\n    return (\n      a.output?.[0]?.content?.[0]?.text ||\n      a.text ||\n      a.message?.content ||\n      JSON.stringify(a)\n    );\n  } catch {\n    return '';\n  }\n}\n\nfunction sourceBinary() {\n  const names = ['Download image for vision', 'Download image'];\n  for (const name of names) {\n    try {\n      const item = $(name).first();\n      if (item?.binary && Object.keys(item.binary).length) return item.binary;\n    } catch {\n      /* node missing */\n    }\n  }\n  try {\n    const item = $input.first();\n    if (item?.binary && Object.keys(item.binary).length) return item.binary;\n  } catch {\n    /* no input binary */\n  }\n  return null;\n}\n\nfunction productClass(row) {\n  const blob = [\n    row['Product category'],\n    row.Type,\n    row.Title,\n    row['Source Title'],\n    row['Product URL'],\n  ]\n    .join(' ')\n    .toLowerCase();\n  if (/shoe|sneaker|boot|footwear|sandal|trainer/.test(blob)) return 'footwear';\n  if (/\\bbag\\b|handbag|backpack|tote|purse/.test(blob)) return 'bag';\n  if (/watch|jewel|necklace|bracelet|earring|\\bring\\b/.test(blob)) return 'jewelry';\n  if (/cosmetic|perfume|bottle|lipstick|skincare|packaging/.test(blob)) return 'packaging';\n  return 'clothing';\n}\n\nconst CLASS_RULES = {\n  clothing:\n    'Clothing: keep the exact garment, fabric look, color, print, embroidery, neckline, collar, sleeves, cuffs, buttons, seams, stitching, length, proportions, and pattern placement. The cloth may follow the mannequin pose. Do not turn it into another style.',\n  footwear:\n    'Footwear: keep the exact silhouette, upper, sole shape and thickness, colors, laces, straps, buckles, stitching, logo, material, and texture. Do not swap in another shoe.',\n  bag:\n    'Bag: keep the exact shape, proportions, material, texture, color, pattern, logo, handles, straps, buckles, zippers, pockets, and hardware.',\n  jewelry:\n    'Watch, jewelry, or accessory: keep the exact shape, size, color, material, surface, dial, hands, markings, stones, chains, straps, clasps, logos, and engravings. Do not simplify.',\n  packaging:\n    'Cosmetic, bottle, or packaging: keep the exact container, label, logo, typography, colors, graphics, cap, and all visible text. Do not invent replacement text or fake branding.',\n};\n\nconst row = activeRow();\nconst runId = String(row._run_id || row.SKU || Date.now()).slice(0, 48);\nconst title = String(row.Title || row['Source Title'] || 'product').trim();\nconst category = String(row['Product category'] || row.Type || '').trim();\nconst vision = String(visionText()).slice(0, 900);\nconst kind = productClass(row);\n\nconst fidelity = [\n  'The attached photo is the competitor product. It is the highest-priority reference.',\n  'The product must remain the SAME product, not a similar redesign.',\n  'Do not change shape, structure, proportions, color, color mix, pattern, print, texture, material, stitching, logo, branding, buttons, zippers, hardware, or accessories.',\n  'Do not add or remove decoration, replace a part, or invent details that are not visible.',\n  'If a part is hidden in the reference photo, do not guess it.',\n  CLASS_RULES[kind],\n  'New studio photograph only: plain light-grey background, no human face, no extra props.',\n].join(' ');\n\nconst facts = `Product: ${title}. Category: ${category || kind}. Visible facts: ${vision || title}.`;\n\nconst views = [\n  {\n    view_role: 'front',\n    sheet_column: 'Generated Front URL',\n    prompt: `${fidelity} ${facts} Headless white mannequin, front view, full product visible, neutral catalog pose. Camera faces the product. Design stays identical to the reference.`,\n  },\n  {\n    view_role: 'side',\n    sheet_column: 'Generated Back URL',\n    prompt: `${fidelity} ${facts} Same headless mannequin and the same product, strict side profile. Only the camera angle changes. Do not redesign the product for the side view.`,\n  },\n  {\n    view_role: 'material',\n    sheet_column: 'Generated Material URL',\n    prompt: `${fidelity} ${facts} Macro close-up of this product's real surface only: same color, weave, print, or material. No mannequin, no face, no new pattern.`,\n  },\n];\n\nconst src = sourceBinary();\nlet binary;\nif (src) {\n  const key = src.data ? 'data' : Object.keys(src)[0];\n  binary = { data: { ...src[key] } };\n}\n\nreturn views.map((v, index) => ({\n  json: {\n    ...v,\n    view_index: index,\n    view_count: views.length,\n    generation_key: `${runId}-${v.view_role}-${index}`,\n    product_url: String(row['Product URL'] || row.source_product_url || '').trim(),\n    sku: String(row.SKU || '').trim(),\n    product_class: kind,\n    reference_binary: Boolean(binary),\n    source_image_url: '',\n  },\n  ...(binary ? { binary } : {}),\n}));\n",
+        "jsCode": "// n8n Code node: \"Build mannequin view jobs\"\n// Mode: Run once for all items — outputs exactly 3 items (front, side, material).\n// Front and side carry the competitor photo in binary.data for\n// \"Generate mannequin view\" (Edit Image, gpt-image-1-mini, quality low).\n// Material sets use_source_photo so the IF node skips the model and uploads\n// the real photo (Cloudinary center-crop). That keeps checks, colors, and weave.\n// Gateway hides \"Input fidelity: high\" on gpt-image-1-mini — leave it on low.\n// Do NOT pass one view's Cloudinary URL into the other views.\n\nfunction activeRow() {\n  try {\n    return $('Active product row').first().json || {};\n  } catch {\n    return {};\n  }\n}\n\nfunction visionText() {\n  try {\n    const a = $('Analyze image').first().json;\n    return (\n      a.output?.[0]?.content?.[0]?.text ||\n      a.text ||\n      a.message?.content ||\n      JSON.stringify(a)\n    );\n  } catch {\n    return '';\n  }\n}\n\nfunction sourceBinary() {\n  const names = ['Download image for vision', 'Download image'];\n  for (const name of names) {\n    try {\n      const item = $(name).first();\n      if (item?.binary && Object.keys(item.binary).length) return item.binary;\n    } catch {\n      /* node missing */\n    }\n  }\n  try {\n    const item = $input.first();\n    if (item?.binary && Object.keys(item.binary).length) return item.binary;\n  } catch {\n    /* no input binary */\n  }\n  return null;\n}\n\nfunction productClass(row) {\n  const blob = [\n    row['Product category'],\n    row.Type,\n    row.Title,\n    row['Source Title'],\n    row['Product URL'],\n  ]\n    .join(' ')\n    .toLowerCase();\n  if (/shoe|sneaker|boot|footwear|sandal|trainer/.test(blob)) return 'footwear';\n  if (/\\bbag\\b|handbag|backpack|tote|purse/.test(blob)) return 'bag';\n  if (/watch|jewel|necklace|bracelet|earring|\\bring\\b/.test(blob)) return 'jewelry';\n  if (/cosmetic|perfume|bottle|lipstick|skincare|packaging/.test(blob)) return 'packaging';\n  return 'clothing';\n}\n\nconst CLASS_RULES = {\n  clothing:\n    'Clothing: keep the exact garment, fabric look, color, print, embroidery, neckline, collar, sleeves, cuffs, buttons, seams, stitching, length, proportions, and pattern placement. The cloth may follow the mannequin pose. Do not turn it into another style.',\n  footwear:\n    'Footwear: keep the exact silhouette, upper, sole shape and thickness, colors, laces, straps, buckles, stitching, logo, material, and texture. Do not swap in another shoe.',\n  bag:\n    'Bag: keep the exact shape, proportions, material, texture, color, pattern, logo, handles, straps, buckles, zippers, pockets, and hardware.',\n  jewelry:\n    'Watch, jewelry, or accessory: keep the exact shape, size, color, material, surface, dial, hands, markings, stones, chains, straps, clasps, logos, and engravings. Do not simplify.',\n  packaging:\n    'Cosmetic, bottle, or packaging: keep the exact container, label, logo, typography, colors, graphics, cap, and all visible text. Do not invent replacement text or fake branding.',\n};\n\nconst row = activeRow();\nconst runId = String(row._run_id || row.SKU || Date.now()).slice(0, 48);\nconst title = String(row.Title || row['Source Title'] || 'product').trim();\nconst category = String(row['Product category'] || row.Type || '').trim();\nconst vision = String(visionText()).slice(0, 900);\nconst kind = productClass(row);\n\nconst color = String(row.Colors || '').trim();\nconst seen = String(vision || '').replace(/\\s+/g, ' ').trim().slice(0, 240);\nconst lock = [\n  `Product: ${title}`,\n  category ? `Category: ${category}` : '',\n  color ? `Colorway: ${color}` : '',\n  seen ? `Seen in the photo: ${seen}` : '',\n]\n  .filter(Boolean)\n  .join('. ');\n\nconst fidelity = [\n  'Edit the attached product photo. Change only the display, not the product.',\n  'Keep the same shape, proportions, colors, color order, pattern scale, print repeat, texture, stitching, buttons, zippers, logos, hardware, and accessories.',\n  'Do not redesign, recolor, turn a check or print into stripes, blur the pattern, or invent parts that are hidden.',\n  CLASS_RULES[kind],\n  `LOCK: ${lock}.`,\n].join(' ');\n\nconst views = [\n  {\n    view_role: 'front',\n    sheet_column: 'Generated Front URL',\n    use_source_photo: false,\n    prompt: `${fidelity} Output: headless white mannequin, front view, full product, plain light-grey background, no face, no extra props. Repeat the LOCK. The pattern and colors stay identical to the photo.`,\n  },\n  {\n    view_role: 'side',\n    sheet_column: 'Generated Back URL',\n    use_source_photo: false,\n    prompt: `${fidelity} Output: the same product on the same headless mannequin, strict side profile, plain light-grey background. The print continues on the side. Do not replace it with a plain panel. Repeat the LOCK.`,\n  },\n  {\n    view_role: 'material',\n    sheet_column: 'Generated Material URL',\n    use_source_photo: true,\n    prompt: `${fidelity} This view is the real photo, not a new drawing. Do not generate a replacement pattern.`,\n  },\n];\n\nconst src = sourceBinary();\nif (!src) {\n  throw new Error(\n    'Build mannequin view jobs: competitor photo is missing. Download image for vision must run first.',\n  );\n}\nconst binKey = src.data ? 'data' : Object.keys(src)[0];\nconst binary = { data: { ...src[binKey] } };\n\nreturn views.map((v, index) => ({\n  json: {\n    ...v,\n    use_source_photo: v.view_role === 'material',\n    view_index: index,\n    view_count: views.length,\n    generation_key: `${runId}-${v.view_role}-${index}`,\n    product_url: String(row['Product URL'] || row.source_product_url || '').trim(),\n    sku: String(row.SKU || '').trim(),\n    product_class: kind,\n    reference_binary: true,\n    source_image_url: '',\n  },\n  binary,\n}));\n",
         "mode": "runOnceForAllItems"
       },
       "type": "n8n-nodes-base.code",
@@ -2024,7 +2024,7 @@
         "size": "1024x1024",
         "quality": "low",
         "options": {
-          "inputFidelity": "high",
+          "inputFidelity": "low",
           "background": "opaque"
         }
       },
@@ -2046,7 +2046,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// n8n Code node: \"Stamp view binary name\"\n// Mode: Run once for each item — after OpenAI Generate Image.\n// OpenAI often drops Build json — recover view_role by $itemIndex from Build node.\n// In this mode use $input.item only. Do not call the input-all helper (n8n 2.42 rejects it).\n// Read bytes with getBinaryDataBuffer($itemIndex). Index 0 is always the front file.\n\nconst crypto = require('crypto');\n\nconst idx = typeof $itemIndex === 'number' ? $itemIndex : 0;\nlet buildMeta = {};\ntry {\n  buildMeta = $('Build mannequin view jobs').all()[idx]?.json || {};\n} catch {\n  buildMeta = {};\n}\n\nconst role = String($json.view_role || buildMeta.view_role || 'view')\n  .trim()\n  .toLowerCase()\n  .replace(/[^\\w-]+/g, '-');\nconst key = String(\n  $json.generation_key || buildMeta.generation_key || `${role}-${idx}`,\n).slice(0, 80);\n\nconst item = $input.item;\n\nif (!item?.binary || !Object.keys(item.binary).length) {\n  const url = String($json.url || $json.image_url || $json.data?.[0]?.url || '').trim();\n  if (url) {\n    return {\n      json: {\n        ...buildMeta,\n        ...$json,\n        openai_image_url: url,\n        view_role: role,\n        generation_key: key,\n        view_index: idx,\n      },\n    };\n  }\n  throw new Error(`Generate mannequin view (${role}): no binary and no image URL on output`);\n}\n\nconst binKey = item.binary.data ? 'data' : Object.keys(item.binary)[0];\n\nasync function readBuffer() {\n  const tries = [];\n  if (typeof $itemIndex === 'number') tries.push($itemIndex);\n  if (!tries.includes(0)) tries.push(0);\n  let lastErr;\n  for (const i of tries) {\n    try {\n      const buf = await this.helpers.getBinaryDataBuffer(i, binKey);\n      if (buf?.length) return buf;\n    } catch (err) {\n      lastErr = err;\n    }\n  }\n  if (lastErr) throw lastErr;\n  throw new Error(`Stamp view binary (${role}): empty image buffer`);\n}\n\nconst buffer = await readBuffer.call(this);\nconst image_sha256 = crypto.createHash('sha256').update(buffer).digest('hex');\nconst mime =\n  buffer[0] === 0xff && buffer[1] === 0xd8 ? 'image/jpeg' : 'image/png';\nconst fileName = `mannequin-${role}-${key}.png`;\n\nlet binaryOut;\ntry {\n  const prepared = await this.helpers.prepareBinaryData(buffer, fileName, mime);\n  binaryOut = { data: prepared };\n} catch {\n  const meta = { ...item.binary[binKey] };\n  meta.fileName = fileName;\n  meta.fileExtension = 'png';\n  meta.mimeType = meta.mimeType || mime;\n  binaryOut = { [binKey]: meta };\n}\n\nreturn {\n  json: {\n    ...buildMeta,\n    ...$json,\n    view_role: role,\n    generation_key: key,\n    view_index: idx,\n    image_sha256,\n    binary_item_index: idx,\n  },\n  binary: binaryOut,\n};\n",
+        "jsCode": "// n8n Code node: \"Stamp view binary name\"\n// Mode: Run once for each item — after Join mannequin views.\n// OpenAI drops Build json. Material (use_source_photo) still has view_role.\n// Join appends source photo first, then front, then side — do not use raw index for those.\n// In this mode use $input.item only. Do not call the input-all helper (n8n 2.42 rejects it).\n// Read bytes with getBinaryDataBuffer($itemIndex).\n\nconst crypto = require('crypto');\n\nconst idx = typeof $itemIndex === 'number' ? $itemIndex : 0;\n\nfunction buildJobs() {\n  try {\n    return $('Build mannequin view jobs').all().map((item) => item.json || {});\n  } catch {\n    return [];\n  }\n}\n\nfunction buildMetaForItem(json) {\n  const jobs = buildJobs();\n  const incoming = String(json.view_role || '').trim().toLowerCase();\n  if (incoming) {\n    return (\n      jobs.find((job) => String(job.view_role || '').trim().toLowerCase() === incoming) ||\n      {}\n    );\n  }\n  let prev = '';\n  try {\n    prev = String($prevNode?.name || '');\n  } catch {\n    prev = '';\n  }\n  if (prev === 'Generate mannequin view') return jobs[idx] || {};\n  const sourceCount = jobs.filter((job) => job.use_source_photo).length;\n  const generateJobs = jobs.filter((job) => !job.use_source_photo);\n  return generateJobs[idx - sourceCount] || jobs[idx] || {};\n}\n\nconst buildMeta = buildMetaForItem($json);\n\nconst role = String($json.view_role || buildMeta.view_role || 'view')\n  .trim()\n  .toLowerCase()\n  .replace(/[^\\w-]+/g, '-');\nconst key = String(\n  $json.generation_key || buildMeta.generation_key || `${role}-${idx}`,\n).slice(0, 80);\n\nconst item = $input.item;\n\nif (!item?.binary || !Object.keys(item.binary).length) {\n  const url = String($json.url || $json.image_url || $json.data?.[0]?.url || '').trim();\n  if (url) {\n    return {\n      json: {\n        ...buildMeta,\n        ...$json,\n        openai_image_url: url,\n        view_role: role,\n        generation_key: key,\n        view_index: idx,\n      },\n    };\n  }\n  throw new Error(`Generate mannequin view (${role}): no binary and no image URL on output`);\n}\n\nconst binKey = item.binary.data ? 'data' : Object.keys(item.binary)[0];\n\nasync function readBuffer() {\n  const tries = [];\n  if (typeof $itemIndex === 'number') tries.push($itemIndex);\n  if (!tries.includes(0)) tries.push(0);\n  let lastErr;\n  for (const i of tries) {\n    try {\n      const buf = await this.helpers.getBinaryDataBuffer(i, binKey);\n      if (buf?.length) return buf;\n    } catch (err) {\n      lastErr = err;\n    }\n  }\n  if (lastErr) throw lastErr;\n  throw new Error(`Stamp view binary (${role}): empty image buffer`);\n}\n\nconst buffer = await readBuffer.call(this);\nconst image_sha256 = crypto.createHash('sha256').update(buffer).digest('hex');\nconst mime =\n  buffer[0] === 0xff && buffer[1] === 0xd8 ? 'image/jpeg' : 'image/png';\nconst fileName = `mannequin-${role}-${key}.png`;\n\nlet binaryOut;\ntry {\n  const prepared = await this.helpers.prepareBinaryData(buffer, fileName, mime);\n  binaryOut = { data: prepared };\n} catch {\n  const meta = { ...item.binary[binKey] };\n  meta.fileName = fileName;\n  meta.fileExtension = 'png';\n  meta.mimeType = meta.mimeType || mime;\n  binaryOut = { [binKey]: meta };\n}\n\nreturn {\n  json: {\n    ...buildMeta,\n    ...$json,\n    view_role: role,\n    generation_key: key,\n    view_index: idx,\n    image_sha256,\n    binary_item_index: idx,\n  },\n  binary: binaryOut,\n};\n",
         "mode": "runOnceForEachItem"
       },
       "type": "n8n-nodes-base.code",
@@ -2088,7 +2088,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// n8n Code node: \"Merge Cloudinary view metadata\"\n// Mode: Run once for each item — after Upload AI view to Cloudinary.\n// Ensures view_role survives even if upstream json was trimmed.\n\nconst uploaded = $input.item.json || {};\nconst idx = typeof $itemIndex === 'number' ? $itemIndex : 0;\n\nlet stamp = {};\ntry {\n  stamp = $('Stamp view binary name').all()[idx]?.json || $('Stamp view binary name').item?.json || {};\n} catch {\n  stamp = {};\n}\n\nlet build = {};\ntry {\n  build = $('Build mannequin view jobs').all()[idx]?.json || {};\n} catch {\n  build = {};\n}\n\nconst order = ['front', 'side', 'material'];\nconst view_role = String(\n  uploaded.view_role || stamp.view_role || build.view_role || order[idx] || '',\n)\n  .trim()\n  .toLowerCase();\nconst generation_key = String(\n  uploaded.generation_key || stamp.generation_key || build.generation_key || '',\n).trim();\n\nconst url = String(\n  uploaded.secure_url ||\n    uploaded.data?.url ||\n    uploaded.data?.display_url ||\n    uploaded.data?.image?.url ||\n    '',\n).trim();\n\nif (!view_role) {\n  throw new Error(`Merge Cloudinary view metadata: could not resolve view_role for item #${idx}`);\n}\nif (!url) {\n  throw new Error(`Merge Cloudinary view metadata: missing URL for view_role=${view_role}`);\n}\n\nreturn {\n  json: {\n    ...uploaded,\n    view_role,\n    generation_key: generation_key || `item-${idx}-${view_role}`,\n    view_index: idx,\n    secure_url: url,\n    data: {\n      image: { url },\n      url,\n      display_url: url,\n    },\n  },\n};\n",
+        "jsCode": "// n8n Code node: \"Merge Cloudinary view metadata\"\n// Mode: Run once for each item — after Upload AI view to Cloudinary.\n// Ensures view_role survives even if upstream json was trimmed.\n\nconst uploaded = $input.item.json || {};\nconst idx = typeof $itemIndex === 'number' ? $itemIndex : 0;\n\nlet stamp = {};\ntry {\n  stamp = $('Stamp view binary name').all()[idx]?.json || $('Stamp view binary name').item?.json || {};\n} catch {\n  stamp = {};\n}\n\nfunction buildJobs() {\n  try {\n    return $('Build mannequin view jobs').all().map((item) => item.json || {});\n  } catch {\n    return [];\n  }\n}\n\nlet build = {};\ntry {\n  const jobs = buildJobs();\n  const hinted = String(uploaded.view_role || stamp.view_role || '').trim().toLowerCase();\n  build =\n    jobs.find((job) => String(job.view_role || '').trim().toLowerCase() === hinted) ||\n    jobs[idx] ||\n    {};\n} catch {\n  build = {};\n}\n\nfunction fabricCrop(url) {\n  const marker = '/image/upload/';\n  if (!url.includes(marker) || url.includes('/image/upload/c_crop,')) return url;\n  return url.replace(\n    marker,\n    '/image/upload/c_crop,g_center,w_0.45,h_0.45/c_limit,w_1600/',\n  );\n}\n\nconst order = ['front', 'side', 'material'];\nconst view_role = String(\n  uploaded.view_role || stamp.view_role || build.view_role || order[idx] || '',\n)\n  .trim()\n  .toLowerCase();\nconst generation_key = String(\n  uploaded.generation_key || stamp.generation_key || build.generation_key || '',\n).trim();\n\nconst url = String(\n  uploaded.secure_url ||\n    uploaded.data?.url ||\n    uploaded.data?.display_url ||\n    uploaded.data?.image?.url ||\n    '',\n).trim();\n\nif (!view_role) {\n  throw new Error(`Merge Cloudinary view metadata: could not resolve view_role for item #${idx}`);\n}\nif (!url) {\n  throw new Error(`Merge Cloudinary view metadata: missing URL for view_role=${view_role}`);\n}\n\nconst useSource = Boolean(\n  uploaded.use_source_photo || stamp.use_source_photo || build.use_source_photo,\n);\nconst finalUrl = useSource && view_role === 'material' ? fabricCrop(url) : url;\n\nreturn {\n  json: {\n    ...uploaded,\n    view_role,\n    use_source_photo: useSource,\n    generation_key: generation_key || `item-${idx}-${view_role}`,\n    view_index: idx,\n    secure_url: finalUrl,\n    data: {\n      image: { url: finalUrl },\n      url: finalUrl,\n      display_url: finalUrl,\n    },\n  },\n};\n",
         "mode": "runOnceForEachItem"
       },
       "type": "n8n-nodes-base.code",
@@ -2193,6 +2193,55 @@
       ],
       "id": "c0c96a78-43c8-4646-97ec-6cf9c116a1e1",
       "name": "Remember Shopify image upload"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "source-photo-material",
+              "leftValue": "={{ $json.use_source_photo ? 'yes' : 'no' }}",
+              "rightValue": "yes",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -810,
+        40
+      ],
+      "id": "route-material-5dc44c4d6262",
+      "name": "Material uses source photo"
+    },
+    {
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 2
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -630,
+        120
+      ],
+      "id": "join-views-0ee37333b392",
+      "name": "Join mannequin views"
     }
   ],
   "connections": {
@@ -2969,7 +3018,7 @@
       "main": [
         [
           {
-            "node": "Generate mannequin view",
+            "node": "Material uses source photo",
             "type": "main",
             "index": 0
           }
@@ -2980,9 +3029,9 @@
       "main": [
         [
           {
-            "node": "Stamp view binary name",
+            "node": "Join mannequin views",
             "type": "main",
-            "index": 0
+            "index": 1
           }
         ]
       ]
@@ -3076,6 +3125,35 @@
         [
           {
             "node": "Wait after Shopify image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Material uses source photo": {
+      "main": [
+        [
+          {
+            "node": "Join mannequin views",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Generate mannequin view",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Join mannequin views": {
+      "main": [
+        [
+          {
+            "node": "Stamp view binary name",
             "type": "main",
             "index": 0
           }
