@@ -5,6 +5,19 @@ const productId = $('Create a product').first().json.id;
 const resolve = $('Resolve product image').first().json || {};
 const gatewayMannequin = Boolean(resolve.gateway_mannequin_views);
 
+function sheetViewUrls() {
+  try {
+    const row = $('Active product row').first().json || {};
+    return {
+      front: String(row['Generated Front URL'] || '').trim(),
+      side: String(row['Generated Back URL'] || '').trim(),
+      material: String(row['Generated Material URL'] || '').trim(),
+    };
+  } catch {
+    return { front: '', side: '', material: '' };
+  }
+}
+
 function addUnique(list, role, url) {
   const u = String(url || '').trim();
   if (!u || !/^https?:\/\//i.test(u)) return;
