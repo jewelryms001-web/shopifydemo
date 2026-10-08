@@ -78,10 +78,12 @@ if (uploads.length < 3) {
 }
 
 const byRole = {};
+const hashByRole = {};
 for (let index = 0; index < uploads.length; index++) {
   const item = uploads[index];
   const role = roleFrom(item, index);
   const url = urlFrom(item);
+  const hash = String(item.json?.image_sha256 || '').trim();
   if (!role) {
     throw new Error(
       `Upload item #${index} missing view_role. ` +
@@ -91,6 +93,17 @@ for (let index = 0; index < uploads.length; index++) {
   if (!url) throw new Error(`Upload item missing URL for view_role=${role}`);
   if (byRole[role]) {
     throw new Error(`Duplicate view_role=${role} in upload batch`);
+  }
+  if (hash) {
+    const same = Object.entries(hashByRole).find(([, h]) => h === hash);
+    if (same) {
+      throw new Error(
+        `Pack gateway mannequin views: ${role} image bytes match ${same[0]}. ` +
+          'Cloudinary URLs differ, but the file is the same photo (front uploaded three times). ' +
+          'Re-paste Stamp view binary name and Upload AI view to Cloudinary from the repo.',
+      );
+    }
+    hashByRole[role] = hash;
   }
   byRole[role] = url;
 }

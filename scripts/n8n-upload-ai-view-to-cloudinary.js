@@ -1,5 +1,6 @@
 // n8n Code node: "Upload AI view to Cloudinary" (replaces Upload AI view to ImgBB)
 // Mode: Run once for each item — after Stamp view binary name.
+// MUST read getBinaryDataBuffer($itemIndex). Index 0 uploads the front photo for side and material too.
 
 const crypto = require('crypto');
 
@@ -92,17 +93,64 @@ async function uploadBuffer(buffer, nameHint) {
   return { url, public_id: res.public_id || signPayload.public_id };
 }
 
-const item = $input.item;
-const meta = { ...(item.json || {}) };
+const idx = typeof $itemIndex === 'number' ? $itemIndex : 0;
+const item = $input.all()[idx] || $input.item;
+const meta = { ...(item?.json || {}) };
 const role = String(meta.view_role || 'view').toLowerCase();
-const key = String(meta.generation_key || `${role}-${$itemIndex ?? 0}`).slice(0, 60);
+const key = String(meta.generation_key || `${role}-${idx}`).slice(0, 60);
 
-if (!item.binary || !Object.keys(item.binary).length) {
+if (!item?.binary || !Object.keys(item.binary).length) {
   throw new Error(`Upload AI view to Cloudinary (${role}): missing binary from Stamp`);
 }
 
 const binKey = item.binary.data ? 'data' : Object.keys(item.binary)[0];
-const buffer = await this.helpers.getBinaryDataBuffer(0, binKey, [item]);
+
+async function readBuffer() {
+  const tries = [];
+  if (typeof $itemIndex === 'number') tries.push($itemIndex);
+  if (!tries.includes(0)) tries.push(0);
+  let lastErr;
+  for (const i of tries) {
+    try {
+      const buf = await this.helpers.getBinaryDataBuffer(i, binKey);
+      if (buf?.length) return { buf, indexUsed: i };
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  if (lastErr) throw lastErr;
+  throw new Error(`Upload AI view (${role}): empty image buffer`);
+}
+
+const { buf: buffer, indexUsed } = await readBuffer.call(this);
+const image_sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
+
+const batchId = (
+  String(meta.sku || meta._run_id || '').trim() ||
+  String(meta.generation_key || 'run').replace(/-(front|side|material)(-\d+)?$/i, '')
+).slice(0, 64);
+let sd = {};
+try {
+  sd = $getWorkflowStaticData('global');
+} catch {
+  sd = {};
+}
+if (sd.viewHashBatch !== batchId || role === 'front') {
+  sd.viewHashBatch = batchId;
+  sd.viewHashes = {};
+}
+if (!sd.viewHashes || typeof sd.viewHashes !== 'object') sd.viewHashes = {};
+const prior = Object.entries(sd.viewHashes).find(([, hash]) => hash === image_sha256);
+if (prior && prior[0] !== role) {
+  throw new Error(
+    `Upload AI view: ${role} file is byte-identical to ${prior[0]}. ` +
+      'Generate mannequin view has 3 different pictures, but this node read the front binary again. ' +
+      'Re-paste scripts/n8n-upload-ai-view-to-cloudinary.js and scripts/n8n-stamp-view-binary.js ' +
+      '(they must use getBinaryDataBuffer($itemIndex), not 0). Mode: Run once for each item.',
+  );
+}
+sd.viewHashes[role] = image_sha256;
+
 const { url, public_id } = await uploadBuffer.call(this, buffer, `mannequin-${role}-${key}`);
 
 return {
@@ -112,6 +160,8 @@ return {
     secure_url: url,
     public_id,
     view_role: role,
+    image_sha256,
+    binary_item_index: indexUsed,
     data: {
       image: { url },
       url,

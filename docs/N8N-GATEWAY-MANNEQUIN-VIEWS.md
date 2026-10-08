@@ -55,6 +55,10 @@ If **Generate** or **Upload** runs **once for all items**, n8n may upload the **
 
 Fix: set **Run once for each item** on OpenAI + ImgBB upload nodes.
 
+## Same front photo three times on Cloudinary
+
+**Generate mannequin view** can show front, side, and material correctly while **Cloudinary** still stores the front file three times (three different URLs, one picture). Cause: `getBinaryDataBuffer(0)` always reads item 0. **Stamp view binary name** and **Upload AI view to Cloudinary** must use `$itemIndex`. Re-import the workflow or paste `scripts/n8n-stamp-view-binary.js` and `scripts/n8n-upload-ai-view-to-cloudinary.js`. Upload throws if side/material bytes match front.
+
 ## Same front image ×3 on Shopify draft
 
 Your sheet can show **three different Cloudinary URLs** while Shopify still displays three identical photos if n8n reuses one binary across items. Fix (branch `Clouddocs-price-and-ai-views-6a4f`):

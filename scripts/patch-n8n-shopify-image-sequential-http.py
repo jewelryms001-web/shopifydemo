@@ -7,6 +7,7 @@ import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS = ROOT / "scripts"
 WORKFLOWS = [
     ROOT / "ShopifyProductAdd.V2.json",
     ROOT / "PortalShopiProAddV5.10.7.json",
@@ -15,6 +16,9 @@ WORKFLOWS = [
 BATCH_NAME = "Batch Shopify images"
 WAIT_NAME = "Wait after Shopify image"
 UPLOAD_NAME = "Upload image to Shopify"
+REMEMBER_NAME = "Remember Shopify image upload"
+DOWNLOAD_NAME = "Download ImgBB for Shopify"
+RESULT_NAME = "Shopify image result"
 
 
 def node_by_name(nodes, name: str):
@@ -90,17 +94,39 @@ def restore_upload_http_node(nodes) -> None:
     )
 
 
+def ensure_remember(nodes) -> None:
+    upload = node_by_name(nodes, UPLOAD_NAME)
+    pos = upload.get("position", [90, -120]) if upload else [90, -120]
+    js = (SCRIPTS / "n8n-remember-shopify-image-upload.js").read_text(encoding="utf-8")
+    existing = node_by_name(nodes, REMEMBER_NAME)
+    spec = {
+        "parameters": {"jsCode": js, "mode": "runOnceForEachItem"},
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [pos[0] + 200, pos[1]],
+        "id": existing.get("id") if existing else new_id(),
+        "name": REMEMBER_NAME,
+    }
+    if existing:
+        existing.clear()
+        existing.update(spec)
+    else:
+        nodes.append(spec)
+
+
 def rewire(conn: dict) -> None:
+    # n8n Split In Batches v3: output 0 = done, output 1 = loop.
     conn["List product images for Shopify"] = {
         "main": [[{"node": BATCH_NAME, "type": "main", "index": 0}]]
     }
     conn[BATCH_NAME] = {
         "main": [
-            [{"node": "Download ImgBB for Shopify", "type": "main", "index": 0}],
-            [{"node": "Shopify image result", "type": "main", "index": 0}],
+            [{"node": RESULT_NAME, "type": "main", "index": 0}],
+            [{"node": DOWNLOAD_NAME, "type": "main", "index": 0}],
         ]
     }
-    conn[UPLOAD_NAME] = {"main": [[{"node": WAIT_NAME, "type": "main", "index": 0}]]}
+    conn[UPLOAD_NAME] = {"main": [[{"node": REMEMBER_NAME, "type": "main", "index": 0}]]}
+    conn[REMEMBER_NAME] = {"main": [[{"node": WAIT_NAME, "type": "main", "index": 0}]]}
     conn[WAIT_NAME] = {"main": [[{"node": BATCH_NAME, "type": "main", "index": 0}]]}
 
 
@@ -108,6 +134,7 @@ def patch_workflow(path: Path) -> None:
     data = json.loads(path.read_text(encoding="utf-8"))
     ensure_batch_and_wait(data["nodes"])
     restore_upload_http_node(data["nodes"])
+    ensure_remember(data["nodes"])
     rewire(data.setdefault("connections", {}))
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"OK: {path.name}")

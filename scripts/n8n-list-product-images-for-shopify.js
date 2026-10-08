@@ -5,6 +5,14 @@ const productId = $('Create a product').first().json.id;
 const resolve = $('Resolve product image').first().json || {};
 const gatewayMannequin = Boolean(resolve.gateway_mannequin_views);
 
+try {
+  const sd = $getWorkflowStaticData('global');
+  sd.shopifyImageProductId = String(productId);
+  sd.shopifyImageUploads = [];
+} catch {
+  /* static data unavailable */
+}
+
 function sheetViewUrls() {
   try {
     const row = $('Active product row').first().json || {};
@@ -34,12 +42,20 @@ if (Array.isArray(resolve.product_image_urls) && resolve.product_image_urls.leng
   }
 }
 
+const sheetUrls = sheetViewUrls();
+
 if (!gatewayMannequin || !items.length) {
   addUnique(items, 'front', resolve.frontUrl);
   addUnique(items, 'front', resolve.data?.image?.url || resolve.data?.url || resolve.image_upload_url);
   addUnique(items, 'side', resolve.sideUrl);
   addUnique(items, 'back', resolve.backUrl);
   addUnique(items, 'material', resolve.materialUrl);
+}
+
+if (gatewayMannequin) {
+  addUnique(items, 'front', sheetUrls.front);
+  addUnique(items, 'side', sheetUrls.side);
+  addUnique(items, 'material', sheetUrls.material);
 }
 
 if (!items.length) {

@@ -1,29 +1,39 @@
 # Batch Shopify images — wiring (n8n Cloud)
 
-Split In Batches has **two outputs**. If these are swapped, the sheet gets `DONE` and Cloudinary URLs **without any Shopify upload** (portal looks “stuck” or shows wrong images).
+Split In Batches v3 (n8n Cloud 2.42) has two outputs, and the **indexes are easy to swap**:
+
+| Canvas | Output index | Name | Connect to |
+|--------|----------------|------|------------|
+| **Top** | 0 | **done** | **Shopify image result** only |
+| **Bottom** | 1 | **loop** | **Download ImgBB for Shopify** |
+
+If the bottom (loop) output goes to **Shopify image result**, that node runs immediately with the Cloudinary URL and reports `expected 3 Shopify image uploads, got 0`. Upload never runs.
 
 ## Correct wiring
 
 ```
 List product images for Shopify (3 items)
         ↓
-Batch Shopify images  (batch size 1)
+    Batch Shopify images  (batch size 1)
         │
-        ├── LOOP output  ──→  Download ImgBB for Shopify
-        │                      → Prepare Shopify image upload
-        │                      → Upload image to Shopify (HTTP)
-        │                      → Wait after Shopify image (2.5s)
-        │                      └──→ (back into Batch Shopify images)
+        ├── BOTTOM / loop  ──→  Download ImgBB for Shopify
+        │                        → Prepare Shopify image upload
+        │                        → Upload image to Shopify (HTTP)
+        │                        → Remember Shopify image upload
+        │                        → Wait after Shopify image (2.5s)
+        │                        └──→ (back into Batch Shopify images)
         │
-        └── DONE output  ──→  Shopify image result
-                               → Update sheet Shopify URLs
-                               (STOP — do not connect to Wait)
+        └── TOP / done     ──→  Shopify image result
+                                 → Update sheet Shopify URLs
+                                 (STOP — do not connect to Wait)
 ```
 
-## Wrong wiring (what you had)
+## Wrong wiring
 
-- **Loop** → Shopify image result → Update sheet → Wait → Batch  
-  → finishes the row immediately, **Upload never runs**, `Shopify Image URL` stays the **Cloudinary front URL**.
+- **Loop (bottom)** → Shopify image result  
+  → error `got 0` uploads, input is still the Cloudinary `image_url`.
+- **Done** → Download, or Update sheet → Wait  
+  → sheet can show the front Cloudinary URL and `Batch run = DONE` with an empty Shopify media library.
 
 ## How to verify one run
 

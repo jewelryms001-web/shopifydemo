@@ -32,7 +32,13 @@ if (!item?.binary?.data) {
   throw new Error(`No image binary from Download. URL: ${imageSrc}`);
 }
 
-const buffer = await this.helpers.getBinaryDataBuffer(0, 'data', [item]);
+const bufferIndex = typeof $itemIndex === 'number' ? $itemIndex : 0;
+let buffer;
+try {
+  buffer = await this.helpers.getBinaryDataBuffer(bufferIndex, 'data');
+} catch {
+  buffer = await this.helpers.getBinaryDataBuffer(0, 'data');
+}
 
 function detectImageExt(buf) {
   if (!buf?.length) return null;
@@ -63,5 +69,9 @@ return {
     image_role: row.image_role || 'front',
     image_index: row.image_index ?? 0,
     bytes: buffer.length,
+    shopify_image_payload: {
+      attachment: buffer.toString('base64'),
+      filename,
+    },
   },
 };

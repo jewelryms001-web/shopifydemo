@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { Copy, ExternalLink, Tag } from 'lucide-react';
 import type { ProductRecord } from '@/lib/product-types';
 import { resolveVariantBuildPlan, variantBuildSourceLabel } from '@/lib/variant-source';
@@ -15,6 +16,11 @@ type Props = {
 };
 
 export function ShopifyPreviewCard({ product, live, refreshKey = 0, onCopy }: Props) {
+  const [activeView, setActiveView] = useState(0);
+  useEffect(() => {
+    setActiveView(0);
+  }, [product?.sku, product?.generatedFrontUrl, product?.generatedBackUrl, product?.generatedMaterialUrl]);
+
   if (!product) {
     const Bag = pipelineIcon('bag');
     return (
@@ -29,12 +35,25 @@ export function ShopifyPreviewCard({ product, live, refreshKey = 0, onCopy }: Pr
     );
   }
 
-  const rawImage =
-    product.shopifyImageUrl || product.generatedImageUrl || product.productImageUrl;
-  const previewImage =
-    rawImage && refreshKey > 0
-      ? `${rawImage}${rawImage.includes('?') ? '&' : '?'}portalRefresh=${refreshKey}`
-      : rawImage;
+  const withRefresh = (url: string) =>
+    url && refreshKey > 0 ? `${url}${url.includes('?') ? '&' : '?'}portalRefresh=${refreshKey}` : url;
+
+  const viewSlots = [
+    { label: 'Front', url: product.generatedFrontUrl || product.generatedImageUrl || '' },
+    { label: 'Side', url: product.generatedBackUrl || '' },
+    { label: 'Material', url: product.generatedMaterialUrl || '' },
+  ];
+  const multiView = Boolean(product.generatedBackUrl || product.generatedMaterialUrl);
+
+  const selectedGenerated = viewSlots[activeView]?.url || viewSlots.find((slot) => slot.url)?.url || '';
+  const rawImage = multiView
+    ? selectedGenerated
+    : product.shopifyImageUrl || product.generatedImageUrl || product.productImageUrl;
+  const previewImage = withRefresh(rawImage);
+  const sameGenerated =
+    multiView &&
+    viewSlots.every((slot) => slot.url) &&
+    new Set(viewSlots.map((slot) => slot.url)).size === 1;
   const variantPlan = resolveVariantBuildPlan(product);
   const variantCount = product.variantBuildCount ?? variantPlan.shopifyVariantCount;
   const variantSourceLabel = variantBuildSourceLabel(
@@ -64,11 +83,45 @@ export function ShopifyPreviewCard({ product, live, refreshKey = 0, onCopy }: Pr
       </header>
 
       <div className={styles.shopifyAdminBody}>
-        <div className={styles.shopifyMediaTall}>
+        <div className={multiView ? styles.viewGallery : styles.shopifyMediaTall}>
           {previewImage ? (
             <img src={previewImage} alt={product.imageAlt || product.title} className={styles.shopifyImg} />
           ) : (
             <div className={styles.shopifyMediaPlaceholder}>No image</div>
+          )}
+          {multiView && (
+            <>
+              <div className={styles.viewStrip} role="tablist" aria-label="Generated views">
+                {viewSlots.map((slot, index) => (
+                  <button
+                    key={slot.label}
+                    type="button"
+                    role="tab"
+                    aria-selected={index === activeView}
+                    className={[
+                      styles.viewThumb,
+                      index === activeView ? styles.viewThumbActive : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    onClick={() => setActiveView(index)}
+                    disabled={!slot.url}
+                  >
+                    {slot.url ? (
+                      <img src={withRefresh(slot.url)} alt="" />
+                    ) : (
+                      <span className={styles.viewThumbEmpty}>—</span>
+                    )}
+                    <span className={styles.viewThumbLabel}>{slot.label}</span>
+                  </button>
+                ))}
+              </div>
+              {sameGenerated && (
+                <p className={styles.viewSameWarn}>
+                  Front, side, and material URLs are the same image. Re-run after the Cloudinary upload fix.
+                </p>
+              )}
+            </>
           )}
         </div>
 

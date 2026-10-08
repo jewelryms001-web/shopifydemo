@@ -1,6 +1,9 @@
 // n8n Code node: "Stamp view binary name"
 // Mode: Run once for each item — after OpenAI Generate Image.
 // OpenAI often drops Build json — recover view_role by $itemIndex from Build node.
+// Read bytes with getBinaryDataBuffer($itemIndex). Index 0 is always the front file.
+
+const crypto = require('crypto');
 
 const idx = typeof $itemIndex === 'number' ? $itemIndex : 0;
 let buildMeta = {};
@@ -18,9 +21,9 @@ const key = String(
   $json.generation_key || buildMeta.generation_key || `${role}-${idx}`,
 ).slice(0, 80);
 
-const item = $input.item;
+const item = $input.all()[idx] || $input.item;
 
-if (!item.binary || !Object.keys(item.binary).length) {
+if (!item?.binary || !Object.keys(item.binary).length) {
   const url = String($json.url || $json.image_url || $json.data?.[0]?.url || '').trim();
   if (url) {
     return {
@@ -38,10 +41,41 @@ if (!item.binary || !Object.keys(item.binary).length) {
 }
 
 const binKey = item.binary.data ? 'data' : Object.keys(item.binary)[0];
-const meta = { ...item.binary[binKey] };
-meta.fileName = `mannequin-${role}-${key}.png`;
-meta.fileExtension = 'png';
-meta.mimeType = meta.mimeType || 'image/png';
+
+async function readBuffer() {
+  const tries = [];
+  if (typeof $itemIndex === 'number') tries.push($itemIndex);
+  if (!tries.includes(0)) tries.push(0);
+  let lastErr;
+  for (const i of tries) {
+    try {
+      const buf = await this.helpers.getBinaryDataBuffer(i, binKey);
+      if (buf?.length) return buf;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  if (lastErr) throw lastErr;
+  throw new Error(`Stamp view binary (${role}): empty image buffer`);
+}
+
+const buffer = await readBuffer.call(this);
+const image_sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
+const mime =
+  buffer[0] === 0xff && buffer[1] === 0xd8 ? 'image/jpeg' : 'image/png';
+const fileName = `mannequin-${role}-${key}.png`;
+
+let binaryOut;
+try {
+  const prepared = await this.helpers.prepareBinaryData(buffer, fileName, mime);
+  binaryOut = { data: prepared };
+} catch {
+  const meta = { ...item.binary[binKey] };
+  meta.fileName = fileName;
+  meta.fileExtension = 'png';
+  meta.mimeType = meta.mimeType || mime;
+  binaryOut = { [binKey]: meta };
+}
 
 return {
   json: {
@@ -50,8 +84,8 @@ return {
     view_role: role,
     generation_key: key,
     view_index: idx,
+    image_sha256,
+    binary_item_index: idx,
   },
-  binary: {
-    [binKey]: meta,
-  },
+  binary: binaryOut,
 };
