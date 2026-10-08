@@ -362,15 +362,12 @@ export async function prepareSheetRowForProductUrl(
     const faceId = String(opts?.modelFaceId ?? '').trim();
     if (faceId) enrichment[SHEET_COL_MODEL_FACE_ID] = faceId;
     if (existing?.SKU) enrichment.SKU = existing.SKU;
+    // Fresh portal Run: buildRowValues clears all output columns (incl. Cloudinary URLs).
+    // Only ImgBB legacy URLs may be re-injected for n8n Photoroom skip (not Cloudinary).
     const prevImage = resolveGeneratedFrontUrl(existing ?? {});
     if (isReusableImgbbUrl(prevImage)) {
       enrichment[SHEET_COL_GENERATED_IMAGE] = prevImage;
       enrichment['Generated Front URL'] = prevImage;
-    }
-    for (const col of SHEET_IMAGE_VIEW_PRESERVE_ON_RETRY) {
-      if (col === SHEET_COL_GENERATED_IMAGE || col === 'Generated Front URL') continue;
-      const prev = String(existing?.[col] ?? '').trim();
-      if (prev) enrichment[col] = prev;
     }
     const rowValues = buildRowValues(grid.headers, enrichment, true);
     await writeSheetRow(

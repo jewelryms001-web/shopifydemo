@@ -692,6 +692,7 @@ export const SHEET_COLUMNS_TO_CLEAR = [
   'Generated Back URL',
   'Generated Material URL',
   'Image views status',
+  'Generated Image URL',
   'Shopify Image URL',
   'Shopify Product URL',
   'Batch run',
