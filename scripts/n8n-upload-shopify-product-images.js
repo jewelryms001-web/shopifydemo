@@ -1,8 +1,9 @@
 // n8n Code node: "Upload image to Shopify" (replaces HTTP Request for multi-image)
 // Mode: Run once for all items — uploads sequentially with delay + 409 retry.
-// Credentials: same Shopify OAuth2 as the old HTTP node ("Shopify account").
+// Attach credential: Shopify OAuth2 → "Shopify account" on this Code node.
 
 const SHOP_HOST = '8kqexi-2j.myshopify.com';
+const CREDENTIAL_TYPE = 'shopifyOAuth2Api';
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
@@ -11,6 +12,27 @@ function sleep(ms) {
 function is409(err) {
   const msg = String(err?.message || err || '').toLowerCase();
   return msg.includes('409') || msg.includes('currently being modified');
+}
+
+async function shopifyPost(body, productId) {
+  const options = {
+    method: 'POST',
+    url: `https://${SHOP_HOST}/admin/api/2025-01/products/${productId}/images.json`,
+    body,
+    json: true,
+  };
+
+  const helpers = this.helpers;
+  if (helpers.httpRequestWithAuthentication) {
+    return helpers.httpRequestWithAuthentication.call(this, CREDENTIAL_TYPE, options);
+  }
+  if (helpers.requestWithAuthentication) {
+    return helpers.requestWithAuthentication.call(this, CREDENTIAL_TYPE, options);
+  }
+  throw new Error(
+    'Upload Shopify images: authenticated HTTP not available in Code node on this n8n version. ' +
+      'Use HTTP Request node with Split In Batches (size 1) + Wait 2s instead.',
+  );
 }
 
 async function postImage(row, attempt) {
@@ -22,12 +44,7 @@ async function postImage(row, attempt) {
   }
 
   try {
-    return await this.helpers.requestWithAuthentication.call(this, 'shopifyOAuth2Api', {
-      method: 'POST',
-      url: `https://${SHOP_HOST}/admin/api/2025-01/products/${productId}/images.json`,
-      body: { image: payload },
-      json: true,
-    });
+    return await shopifyPost.call(this, { image: payload }, productId);
   } catch (err) {
     if (is409(err) && attempt < 8) {
       await sleep(2000 + attempt * 1500);
