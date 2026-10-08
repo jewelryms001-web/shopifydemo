@@ -1,6 +1,22 @@
 # Portal sell price and per-variant quantity
 
-Future build. Not in the portal or n8n yet.
+## Shipped: one qty and one price for the whole product
+
+The Product tab has **Sell price** and **Qty each variant** (default **5**). Run writes them on the sheet before n8n starts. Image generation is a later step and is not changed by these fields.
+
+| Field | Sheet column | Shopify |
+|---|---|---|
+| Qty each variant | `Inventory quantity` | That stock on **every** scraped variant. Not split. `5` and 6 sizes → six variants at 5. `0` is allowed. |
+| Sell price | `Price` | That price on every variant. Blank leaves `Price` empty, and n8n still uses **Competitor price**. |
+| Batch | `Inventory quantity` = 5 | Same per-variant stock. No sell-price box on the batch tab yet. |
+
+All scraped variants are created, up to Shopify’s 100-variant cap. Competitor stock on a size is ignored.
+
+Re-import `PortalShopiProAddV5.10.7.json` (or sync **Build Shopify product** from `scripts/n8n-shopify-variants.js`) so n8n stops dividing the sheet quantity by the variant count.
+
+## Still later: a qty box per size
+
+The grid below is not built. One number on the Product tab covers every variant.
 
 Competitor price stays a reference. The store price and the stock on each variant come from the portal.
 

@@ -2154,6 +2154,32 @@
   margin-top: 0.65rem;
 }
 
+.commerceFields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.commerceField {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.commerceFields .lookupHint {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .commerceFields {
+    grid-template-columns: 1fr;
+  }
+}
+
 .lookupTextarea {
   font: inherit;
   font-size: 0.82rem;

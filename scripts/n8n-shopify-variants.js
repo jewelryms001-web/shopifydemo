@@ -437,13 +437,26 @@ VARIANTS.resolvePrice = function resolvePrice(row) {
   return '0.00';
 };
 
-VARIANTS.resolveInventory = function resolveInventory(row) {
-  const sheetInv = row['Inventory quantity'] ?? row.validated_inventory ?? row['Variant Inventory Qty'];
-  if (sheetInv !== '' && sheetInv !== null && sheetInv !== undefined) {
-    const n = Number(sheetInv);
-    if (!Number.isNaN(n) && n > 0) return n;
+/**
+ * Stock on every variant. Sheet "Inventory quantity" is that number, not a total to split.
+ * Empty cell → 5. 0 is real (draft with no stock). Competitor variant stock is ignored.
+ */
+VARIANTS.qtyEachVariant = function qtyEachVariant(row) {
+  const raw = row['Inventory quantity'] ?? row['Variant Inventory Qty'];
+  if (raw !== '' && raw !== null && raw !== undefined) {
+    const n = Number(String(raw).replace(/[^0-9.]/g, ''));
+    if (!Number.isNaN(n) && n >= 0) return Math.floor(n);
   }
-  return 10;
+  const validated = row.validated_inventory;
+  if (validated !== '' && validated !== null && validated !== undefined) {
+    const n = Number(validated);
+    if (!Number.isNaN(n) && n > 0) return Math.floor(n);
+  }
+  return 5;
+};
+
+VARIANTS.resolveInventory = function resolveInventory(row) {
+  return VARIANTS.qtyEachVariant(row);
 };
 
 VARIANTS.buildShopifyPayload = function buildShopifyPayload(row, listing) {
@@ -470,7 +483,7 @@ VARIANTS.buildShopifyPayload = function buildShopifyPayload(row, listing) {
   }
 
   const sellPrice = VARIANTS.resolvePrice(row);
-  const totalInv = VARIANTS.resolveInventory(row);
+  const eachQty = VARIANTS.qtyEachVariant(row);
   const baseSku = VARIANTS.isInternalSku(row.validated_sku)
     ? VARIANTS.norm(row.validated_sku)
     : VARIANTS.isInternalSku(row.processing_sku)
@@ -513,7 +526,7 @@ VARIANTS.buildShopifyPayload = function buildShopifyPayload(row, listing) {
           }],
         },
       },
-      inventory_updates: [{ sku: baseSku, inventory_quantity: totalInv }],
+      inventory_updates: [{ sku: baseSku, inventory_quantity: eachQty }],
     };
   }
 
@@ -534,9 +547,6 @@ VARIANTS.buildShopifyPayload = function buildShopifyPayload(row, listing) {
   const valueSets = optionNames.map(() => new Set());
   const shopifyVariants = [];
   const inventoryUpdates = [];
-  const perVariantInv = workingRows.length > 0 && totalInv > 0
-    ? Math.max(1, Math.floor(totalInv / workingRows.length))
-    : 0;
 
   workingRows.forEach((r, i) => {
     const vals = [r.option1, r.option2, r.option3];
@@ -556,15 +566,12 @@ VARIANTS.buildShopifyPayload = function buildShopifyPayload(row, listing) {
     });
 
     shopifyVariants.push(variant);
-    const vInv = r.qty !== null && r.qty !== undefined && r.qty !== ''
-      ? Number(r.qty)
-      : perVariantInv;
     inventoryUpdates.push({
       sku: variant.sku,
       option1: variant.option1,
       option2: variant.option2,
       option3: variant.option3,
-      inventory_quantity: vInv,
+      inventory_quantity: eachQty,
     });
   });
 
