@@ -86,20 +86,52 @@ const vision = String(visionText()).slice(0, 900);
 const kind = productClass(row);
 
 const color = String(row.Colors || '').trim();
-const seen = String(vision || '').replace(/\s+/g, ' ').trim().slice(0, 240);
-const lock = [
-  `Product: ${title}`,
-  category ? `Category: ${category}` : '',
-  color ? `Colorway: ${color}` : '',
-  seen ? `Seen in the photo: ${seen}` : '',
-]
-  .filter(Boolean)
-  .join('. ');
 
-// Title + color only. Vision text is not used to pick the cloth type: a faint
-// pinstripe is often described as "light linen", and the edit then erases it.
-// High and low quality both obey the nouns in the prompt, so say "stripe" only
-// for a striped listing, and never for a solid one.
+// Image edits run before the listing title is rewritten. Everlane titles such as
+// "Washed Poplin Shirt" and "The Classic Short-Sleeve Shirt in Linen" do not say
+// plaid or stripe, so the photo has to name the cloth. Analyze image returns
+// surface + surface_note. A raw vision dump is not pasted into the edit: a
+// one-word color ("blue", "white") makes the model paint a solid shirt.
+function visionCloth(raw) {
+  const text = String(raw || '');
+  let obj = {};
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start >= 0 && end > start) {
+    try {
+      obj = JSON.parse(text.slice(start, end + 1));
+    } catch {
+      obj = {};
+    }
+  }
+  const surface = String(obj.surface || '')
+    .toLowerCase()
+    .trim();
+  const note = String(obj.surface_note || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const facts = Array.isArray(obj.verified_facts) ? obj.verified_facts.join(' ') : '';
+  const blob = `${surface} ${note} ${facts}`.toLowerCase();
+  let cloth = '';
+  if (surface === 'stripe' || surface === 'striped' || surface === 'pinstripe') cloth = 'stripe';
+  else if (surface === 'check' || surface === 'checked' || surface === 'plaid') cloth = 'check';
+  else if (surface === 'print' || surface === 'printed' || surface === 'pattern' || surface === 'patterned')
+    cloth = 'print';
+  else if (surface === 'solid') cloth = 'solid';
+  else if (/\b(pinstripes?|pinstriped|stripes?|striped)\b/.test(blob)) cloth = 'stripe';
+  else if (/\b(plaids?|checks?|checked|ginghams?|tartans?|windowpanes?)\b/.test(blob)) cloth = 'check';
+  else if (/\b(prints?|printed|florals?|paisleys?|polka|dots?)\b/.test(blob)) cloth = 'print';
+  return { kind: cloth, note: note.slice(0, 180) };
+}
+
+function preferCloth(titleKind, visionKind) {
+  if (titleKind && titleKind !== 'solid') return titleKind;
+  if (visionKind) return visionKind;
+  return 'solid';
+}
+
+// High and low quality both obey the nouns in the prompt. Say "stripe" or
+// "check" only when the title or the vision step actually saw that cloth.
 function colorParts(raw) {
   return String(raw || '')
     .split(/\s*\/\s*|\s+and\s+/i)
@@ -107,15 +139,31 @@ function colorParts(raw) {
     .filter(Boolean);
 }
 
-function surfaceSpec(titleText, colorText, productKind) {
+function surfaceSpec(titleText, colorText, productKind, forcedKind, clothNote) {
   const blob = `${titleText} ${colorText}`.toLowerCase();
-  const stripe = /\b(pinstripes?|pinstriped|stripes?|striped)\b/.test(blob);
-  const check = /\b(plaids?|checks?|checked|ginghams?|tartans?|windowpanes?)\b/.test(blob);
+  const force = String(forcedKind || '').toLowerCase();
+  const stripe =
+    force === 'stripe' ||
+    (force !== 'check' &&
+      force !== 'print' &&
+      force !== 'solid' &&
+      /\b(pinstripes?|pinstriped|stripes?|striped)\b/.test(blob));
+  const check =
+    !stripe &&
+    (force === 'check' ||
+      (force !== 'print' &&
+        force !== 'solid' &&
+        /\b(plaids?|checks?|checked|ginghams?|tartans?|windowpanes?)\b/.test(blob)));
   const printed =
-    /\b(prints?|printed|florals?|paisleys?|polka|dots?|camos?|argyles?|houndstooths?|herringbones?|graphics?|motifs?|patterns?)\b/.test(
-      blob,
-    );
-  const parts = colorParts(colorText);
+    !stripe &&
+    !check &&
+    (force === 'print' ||
+      (force !== 'solid' &&
+        /\b(prints?|printed|florals?|paisleys?|polka|dots?|camos?|argyles?|houndstooths?|herringbones?|graphics?|motifs?|patterns?)\b/.test(
+          blob,
+        )));
+  const parts = colorParts(colorText).filter((p) => !/^(multi|multicolou?r|pattern|print)$/i.test(p));
+  const photoNote = String(clothNote || '').trim();
   const named =
     parts.length >= 2
       ? `Named colors that must both stay visible: ${parts.join(' and ')}.`
@@ -138,6 +186,7 @@ function surfaceSpec(titleText, colorText, productKind) {
       named,
       stripePanels,
       'Do not turn the cloth into a plain white shirt, a plain solid shirt, or a different design.',
+      photoNote ? `Cloth in the photo: ${photoNote}` : '',
       plainFail,
     ]
       .filter(Boolean)
@@ -154,7 +203,8 @@ function surfaceSpec(titleText, colorText, productKind) {
   if (check) {
     const surfaceRule = [
       'CHECKED cloth. Keep the same grid, the same square size, and the same color order as the attached photo.',
-      named,
+      parts.length >= 2 ? named : 'Keep every color in the grid. Do not dye the shirt one flat color.',
+      photoNote ? `Cloth in the photo: ${photoNote}` : '',
       'Do not turn the check into stripes and do not turn it into a solid color.',
       'A plain shirt is a failed edit.',
     ]
@@ -196,10 +246,25 @@ function surfaceSpec(titleText, colorText, productKind) {
   };
 }
 
-const spec = surfaceSpec(title, color, kind);
-const clothingRule = spec.patterned
-  ? CLASS_RULES.clothing
-  : 'Clothing: keep the exact garment, color, collar, sleeves, cuffs, buttons, seams, stitching, length, and proportions. The cloth may follow the mannequin pose. Do not turn a solid color into a print.';
+const seenVision = visionCloth(vision);
+const lock = [
+  `Product: ${title}`,
+  category ? `Category: ${category}` : '',
+  color ? `Colorway: ${color}` : '',
+  seenVision.note ? `Cloth in the photo: ${seenVision.note}` : '',
+]
+  .filter(Boolean)
+  .join('. ');
+
+const titleSpec = surfaceSpec(title, color, kind);
+const chosenKind = preferCloth(titleSpec.kind, seenVision.kind);
+const spec = surfaceSpec(title, color, kind, chosenKind, seenVision.note);
+const clothingRule =
+  spec.kind === 'stripe'
+    ? 'Clothing: keep the exact garment, collar, sleeves, cuffs, buttons, seams, stitching, length, and proportions. The lines stay on the cloth. The cloth may follow the mannequin pose.'
+    : spec.patterned
+      ? CLASS_RULES.clothing
+      : 'Clothing: keep the exact garment, color, collar, sleeves, cuffs, buttons, seams, stitching, length, and proportions. The cloth may follow the mannequin pose. Do not turn a solid color into a print.';
 
 const fidelity = [
   'Edit the attached product photo. Change only the display, not the product.',
@@ -214,13 +279,13 @@ const views = [
     view_role: 'front',
     sheet_column: 'Generated Front URL',
     use_source_photo: false,
-    prompt: `${spec.surfaceRule} ${fidelity} Output: headless white mannequin, front view, full product, plain light-grey background, no face, no extra props. Repeat the LOCK. ${spec.frontSurface} ${spec.surfaceRule}`,
+    prompt: `${spec.surfaceRule} ${fidelity} Output: remove the person. Headless white mannequin, front view, full product, plain light-grey background, no face, no extra props. Repeat the LOCK. ${spec.frontSurface} ${spec.surfaceRule}`,
   },
   {
     view_role: 'side',
     sheet_column: 'Generated Back URL',
     use_source_photo: false,
-    prompt: `${spec.surfaceRule} ${fidelity} Output: the same product on the same headless mannequin, strict side profile, plain light-grey background. Repeat the LOCK. ${spec.sideSurface} ${spec.surfaceRule}`,
+    prompt: `${spec.surfaceRule} ${fidelity} Output: remove the person. The same product on a headless mannequin, strict side profile, plain light-grey background, no face. Repeat the LOCK. ${spec.sideSurface} ${spec.surfaceRule}`,
   },
   {
     view_role: 'material',

@@ -57,14 +57,18 @@ Gateway does not show **High** input fidelity for `gpt-image-1-mini`. Leave it o
 
 The material view does not call the model. It uploads the competitor photo and Cloudinary crops the center, so the check, stripe repeat, and colors are the original pixels.
 
-Front and side prompts put the cloth rule **first** and **again at the end**, around the LOCK line (title, colorway, what the vision step saw). Cloth type comes from the title and color only. A vision sentence that calls a pinstripe “light linen” must not win.
+Front and side prompts put the cloth rule **first** and **again at the end**. The edit runs **before** the listing title is rewritten, so the title is still the competitor title. “The Classic Short-Sleeve Shirt in Linen” and “Washed Poplin Shirt” do not say stripe or plaid. Cloth type comes from that title **or** from **Analyze image**.
+
+**Analyze image** must return `surface` (`stripe`, `check`, `print`, or `solid`) and `surface_note`, with detail **high**. Detail low misses fine lines, and a one-word color in the old vision JSON (“white”, “blue”) makes the edit paint a solid shirt. The raw vision JSON is not pasted into the edit. Only `surface_note` is.
+
+A pattern from the photo wins over a title that never names it. A title that already says stripe or plaid is kept. Solid is used only when neither the title nor the vision step saw a pattern. A linen weave is solid. A repeated colored line is a stripe.
 
 - **Stripe** (title or color contains stripe or pinstripe): thin lines, same direction, thickness, and spacing as the attached photo. The prompt does not force the lines to be vertical. A slash colorway such as `White / Blue` names both colors and says both must stay visible on the body, sleeves, collar, and pocket. A plain white shirt or a plain blue shirt is a failed edit. Do not widen the lines into bold bands.
 - **Check, plaid, gingham, tartan, or windowpane**: keep the grid, square size, and color order. Do not turn it into stripes or a solid.
 - **Other print words**: keep that print and its scale.
 - **Otherwise**: **SOLID color**. Do not add a check, stripe, windowpane, or dot. A fine weave is not a design.
 
-High and low quality both follow those words. A short “keep the print” line is not enough for fine, low-contrast stripes: the model treats the lines as noise and returns a plain shirt. That is what happened on the Everlane short-sleeve linen (`White / Blue`, light blue stripes): front and side came back plain white while the material crop still showed the real cloth.
+High and low quality both follow those words. The material view is a center crop of the downloaded product photo, so it stays exact. Front and side are an edit of that same file. On the Everlane linen (`White / Blue`) the front came back plain white and the side came back solid light blue. On the washed poplin check (`Skywriting/multi`) both views came back solid blue. The material crops still showed the real stripe and the real grid, so the download URL was the right photo. The edit had been told the cloth was solid.
 
 n8n Variable: **`IMGBB_API_KEY`** (or replace key expression on Upload AI view node).
 
