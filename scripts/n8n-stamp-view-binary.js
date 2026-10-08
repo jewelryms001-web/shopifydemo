@@ -1,6 +1,7 @@
 // n8n Code node: "Stamp view binary name"
 // Mode: Run once for each item — after OpenAI Generate Image.
 // OpenAI often drops Build json — recover view_role by $itemIndex from Build node.
+// In this mode use $input.item only. Do not call the input-all helper (n8n 2.42 rejects it).
 // Read bytes with getBinaryDataBuffer($itemIndex). Index 0 is always the front file.
 
 const crypto = require('crypto');
@@ -21,7 +22,7 @@ const key = String(
   $json.generation_key || buildMeta.generation_key || `${role}-${idx}`,
 ).slice(0, 80);
 
-const item = $input.all()[idx] || $input.item;
+const item = $input.item;
 
 if (!item?.binary || !Object.keys(item.binary).length) {
   const url = String($json.url || $json.image_url || $json.data?.[0]?.url || '').trim();

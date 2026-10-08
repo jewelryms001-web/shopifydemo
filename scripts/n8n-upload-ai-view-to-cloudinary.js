@@ -1,5 +1,6 @@
 // n8n Code node: "Upload AI view to Cloudinary" (replaces Upload AI view to ImgBB)
 // Mode: Run once for each item — after Stamp view binary name.
+// In this mode use $input.item only. Do not call the input-all helper (n8n 2.42 rejects it).
 // MUST read getBinaryDataBuffer($itemIndex). Index 0 uploads the front photo for side and material too.
 
 const crypto = require('crypto');
@@ -94,7 +95,7 @@ async function uploadBuffer(buffer, nameHint) {
 }
 
 const idx = typeof $itemIndex === 'number' ? $itemIndex : 0;
-const item = $input.all()[idx] || $input.item;
+const item = $input.item;
 const meta = { ...(item?.json || {}) };
 const role = String(meta.view_role || 'view').toLowerCase();
 const key = String(meta.generation_key || `${role}-${idx}`).slice(0, 60);
