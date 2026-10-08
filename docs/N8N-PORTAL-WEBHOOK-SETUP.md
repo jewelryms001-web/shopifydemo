@@ -28,7 +28,7 @@ Product tab → POST /api/jobs/start
 2. Share your spreadsheet with the service account email (**Editor**).
 3. Vercel env:
    - `GOOGLE_SHEETS_ID` — from sheet URL
-   - `GOOGLE_SHEETS_RANGE` — e.g. `Master_Sheetv1!A:BF` (tab name + columns)
+   - `GOOGLE_SHEETS_RANGE` — e.g. `Master_Sheetv1!A:ZZ` (tab name + columns). `A:BF` hides **Batch run**, so the portal stays on Processing after the sheet says DONE.
    - `GOOGLE_SERVICE_ACCOUNT_JSON` — paste full JSON (one line)
 
 Use the **same spreadsheet ID** as in `ShopifyProductAdd.V2.json` unless you use a copy.

@@ -1,18 +1,44 @@
 // n8n Code node: "Stamp view binary name"
-// Mode: Run once for each item — after OpenAI Generate Image.
-// OpenAI often drops Build json — recover view_role by $itemIndex from Build node.
+// Mode: Run once for each item — after Join mannequin views.
+// OpenAI drops Build json. Material (use_source_photo) still has view_role.
+// Join appends source photo first, then front, then side — do not use raw index for those.
 // In this mode use $input.item only. Do not call the input-all helper (n8n 2.42 rejects it).
-// Read bytes with getBinaryDataBuffer($itemIndex). Index 0 is always the front file.
+// Read bytes with getBinaryDataBuffer($itemIndex).
 
 const crypto = require('crypto');
 
 const idx = typeof $itemIndex === 'number' ? $itemIndex : 0;
-let buildMeta = {};
-try {
-  buildMeta = $('Build mannequin view jobs').all()[idx]?.json || {};
-} catch {
-  buildMeta = {};
+
+function buildJobs() {
+  try {
+    return $('Build mannequin view jobs').all().map((item) => item.json || {});
+  } catch {
+    return [];
+  }
 }
+
+function buildMetaForItem(json) {
+  const jobs = buildJobs();
+  const incoming = String(json.view_role || '').trim().toLowerCase();
+  if (incoming) {
+    return (
+      jobs.find((job) => String(job.view_role || '').trim().toLowerCase() === incoming) ||
+      {}
+    );
+  }
+  let prev = '';
+  try {
+    prev = String($prevNode?.name || '');
+  } catch {
+    prev = '';
+  }
+  if (prev === 'Generate mannequin view') return jobs[idx] || {};
+  const sourceCount = jobs.filter((job) => job.use_source_photo).length;
+  const generateJobs = jobs.filter((job) => !job.use_source_photo);
+  return generateJobs[idx - sourceCount] || jobs[idx] || {};
+}
+
+const buildMeta = buildMetaForItem($json);
 
 const role = String($json.view_role || buildMeta.view_role || 'view')
   .trim()

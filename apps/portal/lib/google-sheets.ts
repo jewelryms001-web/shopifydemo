@@ -60,6 +60,34 @@ function columnLetter(index: number) {
   return letters;
 }
 
+function columnIndex(letters: string) {
+  let n = 0;
+  for (const ch of letters.toUpperCase()) {
+    if (ch < 'A' || ch > 'Z') return -1;
+    n = n * 26 + (ch.charCodeAt(0) - 64);
+  }
+  return n;
+}
+
+/**
+ * Image-view columns pushed Batch run / Shopify Image URL / Shopify Product URL
+ * past BF (they now end at BJ). A range of A:BF hides Batch run = DONE, so the
+ * portal poll never finishes. Always read through at least ZZ.
+ */
+export const SHEET_READ_MIN_END_COL = 'ZZ';
+
+export function sheetReadRange(configured: string) {
+  const raw = configured.trim();
+  const match = /^(.*!)([A-Za-z]+):([A-Za-z]+)$/.exec(raw);
+  if (!match) return raw;
+  const end = match[3].toUpperCase();
+  const wide =
+    columnIndex(end) < columnIndex(SHEET_READ_MIN_END_COL)
+      ? SHEET_READ_MIN_END_COL
+      : end;
+  return `${match[1]}${match[2].toUpperCase()}:${wide}`;
+}
+
 type SheetGrid = {
   headers: string[];
   values: string[][];
@@ -75,7 +103,7 @@ export function invalidateSheetGridCache() {
 
 async function loadSheetGrid(): Promise<SheetGrid | null> {
   if (!sheetsConfigured()) return null;
-  const range = process.env.GOOGLE_SHEETS_RANGE!;
+  const range = sheetReadRange(process.env.GOOGLE_SHEETS_RANGE!);
   const tab = range.split('!')[0] || 'Master_Sheetv1';
   const sheets = sheetsClient();
   const res = await sheets.spreadsheets.values.get({

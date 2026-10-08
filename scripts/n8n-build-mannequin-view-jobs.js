@@ -1,7 +1,10 @@
 // n8n Code node: "Build mannequin view jobs"
 // Mode: Run once for all items — outputs exactly 3 items (front, side, material).
-// Each item carries the competitor product photo in binary.data so
-// "Generate mannequin view" (Edit Image, gpt-image-1-mini) can see it.
+// Front and side carry the competitor photo in binary.data for
+// "Generate mannequin view" (Edit Image, gpt-image-1-mini, quality low).
+// Material sets use_source_photo so the IF node skips the model and uploads
+// the real photo (Cloudinary center-crop). That keeps checks, colors, and weave.
+// Gateway hides "Input fidelity: high" on gpt-image-1-mini — leave it on low.
 // Do NOT pass one view's Cloudinary URL into the other views.
 
 function activeRow() {
@@ -82,54 +85,67 @@ const category = String(row['Product category'] || row.Type || '').trim();
 const vision = String(visionText()).slice(0, 900);
 const kind = productClass(row);
 
-const fidelity = [
-  'The attached photo is the competitor product. It is the highest-priority reference.',
-  'The product must remain the SAME product, not a similar redesign.',
-  'Do not change shape, structure, proportions, color, color mix, pattern, print, texture, material, stitching, logo, branding, buttons, zippers, hardware, or accessories.',
-  'Do not add or remove decoration, replace a part, or invent details that are not visible.',
-  'If a part is hidden in the reference photo, do not guess it.',
-  CLASS_RULES[kind],
-  'New studio photograph only: plain light-grey background, no human face, no extra props.',
-].join(' ');
+const color = String(row.Colors || '').trim();
+const seen = String(vision || '').replace(/\s+/g, ' ').trim().slice(0, 240);
+const lock = [
+  `Product: ${title}`,
+  category ? `Category: ${category}` : '',
+  color ? `Colorway: ${color}` : '',
+  seen ? `Seen in the photo: ${seen}` : '',
+]
+  .filter(Boolean)
+  .join('. ');
 
-const facts = `Product: ${title}. Category: ${category || kind}. Visible facts: ${vision || title}.`;
+const fidelity = [
+  'Edit the attached product photo. Change only the display, not the product.',
+  'Keep the same shape, proportions, colors, color order, pattern scale, print repeat, texture, stitching, buttons, zippers, logos, hardware, and accessories.',
+  'Do not redesign, recolor, turn a check or print into stripes, blur the pattern, or invent parts that are hidden.',
+  CLASS_RULES[kind],
+  `LOCK: ${lock}.`,
+].join(' ');
 
 const views = [
   {
     view_role: 'front',
     sheet_column: 'Generated Front URL',
-    prompt: `${fidelity} ${facts} Headless white mannequin, front view, full product visible, neutral catalog pose. Camera faces the product. Design stays identical to the reference.`,
+    use_source_photo: false,
+    prompt: `${fidelity} Output: headless white mannequin, front view, full product, plain light-grey background, no face, no extra props. Repeat the LOCK. The pattern and colors stay identical to the photo.`,
   },
   {
     view_role: 'side',
     sheet_column: 'Generated Back URL',
-    prompt: `${fidelity} ${facts} Same headless mannequin and the same product, strict side profile. Only the camera angle changes. Do not redesign the product for the side view.`,
+    use_source_photo: false,
+    prompt: `${fidelity} Output: the same product on the same headless mannequin, strict side profile, plain light-grey background. The print continues on the side. Do not replace it with a plain panel. Repeat the LOCK.`,
   },
   {
     view_role: 'material',
     sheet_column: 'Generated Material URL',
-    prompt: `${fidelity} ${facts} Macro close-up of this product's real surface only: same color, weave, print, or material. No mannequin, no face, no new pattern.`,
+    use_source_photo: true,
+    prompt: `${fidelity} This view is the real photo, not a new drawing. Do not generate a replacement pattern.`,
   },
 ];
 
 const src = sourceBinary();
-let binary;
-if (src) {
-  const key = src.data ? 'data' : Object.keys(src)[0];
-  binary = { data: { ...src[key] } };
+if (!src) {
+  throw new Error(
+    'Build mannequin view jobs: competitor photo is missing. Download image for vision must run first.',
+  );
 }
+const binKey = src.data ? 'data' : Object.keys(src)[0];
+const binary = { data: { ...src[binKey] } };
 
 return views.map((v, index) => ({
   json: {
     ...v,
+    use_source_photo: v.view_role === 'material',
     view_index: index,
     view_count: views.length,
     generation_key: `${runId}-${v.view_role}-${index}`,
     product_url: String(row['Product URL'] || row.source_product_url || '').trim(),
     sku: String(row.SKU || '').trim(),
     product_class: kind,
-    reference_binary: Boolean(binary),
+    reference_binary: true,
     source_image_url: '',
   },
-  ...(binary ? { binary } : {}),
+  binary,
 }));

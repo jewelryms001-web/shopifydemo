@@ -176,7 +176,7 @@ async function getJobPollResponse(params: Promise<{ id: string }>) {
     polledAt: new Date().toISOString(),
     sheetHint: row
       ? undefined
-      : 'No sheet row found for this URL. On Render, GOOGLE_SHEETS_ID and GOOGLE_SHEETS_RANGE must match n8n (Master_Sheetv1!A:BF).',
+      : 'No sheet row found for this URL. On Render, GOOGLE_SHEETS_ID and GOOGLE_SHEETS_RANGE must match n8n (Master_Sheetv1, columns through Batch run).',
     waitingForShopify: Boolean(row && isSheetRowWaitingForShopify(row)),
     waitingHint:
       row && isSheetRowWaitingForShopify(row)
