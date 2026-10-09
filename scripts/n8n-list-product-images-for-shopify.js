@@ -81,7 +81,7 @@ if (gatewayMannequin) {
     }
     byRole[role] = item.url;
   }
-  const required = ['front', 'side', 'material'];
+  const required = ['front', 'material'];
   for (const role of required) {
     if (!byRole[role]) {
       throw new Error(
@@ -89,20 +89,20 @@ if (gatewayMannequin) {
       );
     }
   }
-  const urls = required.map((r) => byRole[r]);
-  if (new Set(urls).size !== 3) {
+  const roles = byRole.side ? ['front', 'side', 'material'] : ['front', 'material'];
+  const urls = roles.map((r) => byRole[r]);
+  if (new Set(urls).size !== urls.length) {
     throw new Error(
-      'Gateway mannequin requires three distinct image URLs (front, side, material). ' +
-        `Got: ${urls.join(' | ')}`,
+      'Gateway mannequin image URLs must be different files. ' + `Got: ${urls.join(' | ')}`,
     );
   }
-  return required.map((role, image_index) => ({
+  return roles.map((role, image_index) => ({
     json: {
       product_id: productId,
       image_url: byRole[role],
       image_role: role,
       image_index,
-      image_count: 3,
+      image_count: roles.length,
       gateway_mannequin_views: true,
     },
   }));

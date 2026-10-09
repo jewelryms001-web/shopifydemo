@@ -70,10 +70,9 @@ function roleFrom(item, index) {
 }
 
 const uploads = $input.all();
-if (uploads.length < 3) {
+if (uploads.length < 2) {
   throw new Error(
-    `Pack gateway mannequin views: expected 3 ImgBB uploads, got ${uploads.length}. ` +
-      'Check OpenAI node mode is "Run once for each item" and Build node outputs 3 items.',
+    `Pack gateway mannequin views: expected front and material uploads, got ${uploads.length}.`,
   );
 }
 
@@ -91,10 +90,13 @@ for (let index = 0; index < uploads.length; index++) {
     );
   }
   if (!url) throw new Error(`Upload item missing URL for view_role=${role}`);
+  if (role === 'side' && hash && hashByRole.front && hash === hashByRole.front) {
+    continue;
+  }
   if (byRole[role]) {
     throw new Error(`Duplicate view_role=${role} in upload batch`);
   }
-  if (hash) {
+  if (hash && role !== 'side') {
     const same = Object.entries(hashByRole).find(([, h]) => h === hash);
     if (same) {
       throw new Error(
@@ -103,29 +105,25 @@ for (let index = 0; index < uploads.length; index++) {
           'Re-paste Stamp view binary name and Upload AI view to Cloudinary from the repo.',
       );
     }
-    hashByRole[role] = hash;
   }
+  if (hash) hashByRole[role] = hash;
   byRole[role] = url;
 }
 
-const required = ['front', 'side', 'material'];
-for (const role of required) {
-  if (!byRole[role]) {
-    throw new Error(`Missing upload for view_role=${role}. Got: ${Object.keys(byRole).join(', ')}`);
-  }
-}
-
-const urls = required.map((r) => byRole[r]);
-const unique = new Set(urls);
-if (unique.size !== 3) {
+if (!byRole.front || !byRole.material) {
   throw new Error(
-    'Three views must have three different URLs. Same URL was reused (front copied to side/material). ' +
-      `URLs: ${urls.join(' | ')}`,
+    `Missing front or material upload. Got: ${Object.keys(byRole).join(', ') || 'none'}`,
   );
+}
+if (byRole.side && (byRole.side === byRole.front || byRole.side === byRole.material)) {
+  delete byRole.side;
+}
+if (byRole.front === byRole.material) {
+  throw new Error('Front and material URLs are the same file.');
 }
 
 const frontUrl = byRole.front;
-const sideUrl = byRole.side;
+const sideUrl = byRole.side || '';
 const materialUrl = byRole.material;
 
 return [
@@ -143,9 +141,10 @@ return [
       backUrl: sideUrl,
       sideUrl,
       materialUrl,
+      side_view_status: sideUrl ? 'side' : 'omitted',
       product_image_urls: [
         { role: 'front', url: frontUrl },
-        { role: 'side', url: sideUrl },
+        ...(sideUrl ? [{ role: 'side', url: sideUrl }] : []),
         { role: 'material', url: materialUrl },
       ],
       image_views_status: 'READY',
