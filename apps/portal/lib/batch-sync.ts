@@ -3,6 +3,7 @@ import { getBatchWithItems } from './batches-pg';
 import { findSheetRowByUrl, sheetsConfigured } from './google-sheets';
 import { finalizeJobFromSheetRow } from './job-sheet-finalize';
 import { getPrisma } from './prisma';
+import { imageViewsSummary, resolveGeneratedFrontUrl } from './image-views';
 import {
   normalizeSheetCellUrl,
   sheetRowOutcomeForJob,
@@ -16,6 +17,9 @@ export type BatchItemLive = {
   aiScore: string;
   shopifyProductUrl: string;
   imageUrl: string;
+  imageViewsStatus: string;
+  generatedBackUrl: string;
+  generatedMaterialUrl: string;
 };
 
 export type BatchItemView = BatchItemRow & { live: BatchItemLive | null };
@@ -26,13 +30,17 @@ function liveFromRow(row: Record<string, string> | null): BatchItemLive | null {
   const scrapeStatus = String(row['Scrape Status'] || '').trim();
   const qaStatus = String(row['QA Status'] || '').trim();
   if (!title && !scrapeStatus && !qaStatus) return null;
+  const views = imageViewsSummary(row);
   return {
     title,
     scrapeStatus,
     qaStatus,
     aiScore: String(row['AI Score'] || '').trim(),
     shopifyProductUrl: normalizeSheetCellUrl(row['Shopify Product URL'] || ''),
-    imageUrl: String(row['Generated Image URL'] || row['Product image URL'] || '').trim(),
+    imageUrl: resolveGeneratedFrontUrl(row) || String(row['Product image URL'] || '').trim(),
+    imageViewsStatus: views.status,
+    generatedBackUrl: views.backUrl,
+    generatedMaterialUrl: views.materialUrl,
   };
 }
 

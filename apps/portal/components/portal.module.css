@@ -1125,6 +1125,83 @@
   font-size: 0.75rem;
 }
 
+.viewGallery {
+  flex: 0 0 42%;
+  min-width: 0;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+}
+
+.viewGallery .shopifyImg {
+  aspect-ratio: 3 / 4;
+  max-height: 220px;
+  height: auto;
+  flex: 0 0 auto;
+}
+
+.viewStrip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+}
+
+.viewThumb {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 2px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.viewThumb:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.viewThumb img,
+.viewThumbEmpty {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  display: block;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.viewThumbEmpty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+
+.viewThumbActive {
+  border-color: #a78bfa;
+}
+
+.viewThumbLabel {
+  font-size: 0.58rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: center;
+}
+
+.viewSameWarn {
+  margin: 0;
+  padding: 0 6px 6px;
+  font-size: 0.62rem;
+  line-height: 1.35;
+  color: #fbbf24;
+}
+
 .shopifyAdminMeta {
   flex: 1;
   padding: 0.85rem 0.9rem 1rem;
@@ -1938,6 +2015,65 @@
   color: var(--text);
 }
 
+/* Themed selects (Connect, AI views test, analytics) — dark menu + accent focus */
+.portalSelectField {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  min-width: min(100%, 22rem);
+}
+
+.portalSelect {
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: normal;
+  padding: 0.55rem 2rem 0.55rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background-color: rgba(0, 0, 0, 0.28);
+  color: var(--text);
+  color-scheme: dark;
+  cursor: pointer;
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 18px) calc(50% + 2px),
+    calc(100% - 12px) calc(50% + 2px);
+  background-size:
+    6px 6px,
+    6px 6px;
+  background-repeat: no-repeat;
+}
+
+.portalSelect:hover:not(:disabled) {
+  border-color: rgba(124, 108, 255, 0.45);
+  background-color: rgba(0, 0, 0, 0.35);
+}
+
+.portalSelect:focus {
+  outline: none;
+  border-color: var(--accent2);
+  box-shadow: 0 0 0 2px rgba(124, 108, 255, 0.28);
+}
+
+.portalSelect:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.portalSelect option {
+  background: #12121a;
+  color: var(--text);
+}
+
 /* ── Lookups tab ── */
 .lookupLayout {
   display: flex;
@@ -2016,6 +2152,32 @@
   flex-direction: column;
   gap: 0.5rem;
   margin-top: 0.65rem;
+}
+
+.commerceFields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.commerceField {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.commerceFields .lookupHint {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .commerceFields {
+    grid-template-columns: 1fr;
+  }
 }
 
 .lookupTextarea {

@@ -69,6 +69,12 @@ export type ProductRecord = {
   overlapPercent: number | null;
   qaIssues: string;
   urlHandle: string;
+  generatedFrontUrl: string;
+  generatedBackUrl: string;
+  generatedMaterialUrl: string;
+  imageViewsStatus: string;
+  modelFaceId: string;
+  /** Legacy alias — same as front when Photoroom path runs (Track A). */
   generatedImageUrl: string;
   shopifyImageUrl: string;
   shopifyProductUrl: string;
@@ -146,6 +152,11 @@ export const EMPTY_PRODUCT: ProductRecord = {
   overlapPercent: null,
   qaIssues: '',
   urlHandle: '',
+  generatedFrontUrl: '',
+  generatedBackUrl: '',
+  generatedMaterialUrl: '',
+  imageViewsStatus: '',
+  modelFaceId: '',
   generatedImageUrl: '',
   shopifyImageUrl: '',
   shopifyProductUrl: '',

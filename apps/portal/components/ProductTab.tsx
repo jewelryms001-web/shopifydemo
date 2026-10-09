@@ -278,6 +278,8 @@ export function ProductTab() {
   const [lookupPreviewLoading, setLookupPreviewLoading] = useState(false);
   const [competitorTitle, setCompetitorTitle] = useState('');
   const [competitorDescription, setCompetitorDescription] = useState('');
+  const [sellPrice, setSellPrice] = useState('');
+  const [variantQty, setVariantQty] = useState('5');
   /** Last portal peek for the current URL (page title + audience guess), from Check lookups or Run. */
   const [peekSuggestion, setPeekSuggestion] = useState<PeekSuggestion | null>(null);
   const peekUrlRef = useRef<string>('');
@@ -738,6 +740,8 @@ export function ProductTab() {
         body: JSON.stringify({
           url: target,
           audienceGender: audience.audienceGender ?? undefined,
+          variantQty: variantQty.trim() === '' ? '5' : variantQty.trim(),
+          sellPrice: sellPrice.trim() || undefined,
           ...lookupHintPayload(),
         }),
       });
@@ -851,6 +855,42 @@ export function ProductTab() {
               disabled={running}
               suggestion={peekSuggestion}
             />
+          )}
+          {mode === 'n8n' && (
+            <div className={styles.commerceFields}>
+              <label className={styles.commerceField}>
+                <span>Sell price</span>
+                <input
+                  className={styles.lookupInput}
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="Blank = competitor price"
+                  value={sellPrice}
+                  onChange={(e) => setSellPrice(e.target.value)}
+                  disabled={running}
+                  aria-label="Sell price for every variant"
+                />
+              </label>
+              <label className={styles.commerceField}>
+                <span>Qty each variant</span>
+                <input
+                  className={styles.lookupInput}
+                  type="number"
+                  min={0}
+                  max={9999}
+                  step={1}
+                  value={variantQty}
+                  onChange={(e) => setVariantQty(e.target.value)}
+                  disabled={running}
+                  aria-label="Quantity on each scraped variant"
+                />
+              </label>
+              <p className={styles.lookupHint}>
+                Every scraped size and color is created. This qty is the stock on each one (default 5).
+                Sell price, when filled, is the price on each one. The mannequin images still generate
+                on their own after the draft exists.
+              </p>
+            </div>
           )}
           {mode === 'n8n' && (
             <div className={styles.lookupHintFields}>

@@ -61,11 +61,11 @@ def patch_workflow(path: Path) -> None:
     # Prepare → batch (was Prepare → Has)
     conn[PREPARE] = {"main": [[{"node": BATCH_NAME, "type": "main", "index": 0}]]}
 
-    # Batch loop output → Has variant stock
+    # SplitInBatches v3: output 0 = done, output 1 = loop.
     conn[BATCH_NAME] = {
         "main": [
-            [{"node": HAS, "type": "main", "index": 0}],
             [{"node": PLAN, "type": "main", "index": 0}],
+            [{"node": HAS, "type": "main", "index": 0}],
         ]
     }
 

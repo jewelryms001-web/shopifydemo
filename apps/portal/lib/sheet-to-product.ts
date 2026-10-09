@@ -1,3 +1,8 @@
+import {
+  resolveGeneratedFrontUrl,
+  resolveImageViewsStatus,
+  SHEET_COL_GENERATED_IMAGE,
+} from './image-views';
 import type { ProductRecord } from './product-types';
 import { describeTaxonomyGid } from './taxonomy-suggest';
 import { EMPTY_PRODUCT } from './product-types';
@@ -27,6 +32,16 @@ export function mergeProductFromLiveSheet(
   }
   if (!String(out.urlHandle || '').trim() && live.urlHandle) {
     out.urlHandle = live.urlHandle;
+  }
+  for (const key of [
+    'generatedFrontUrl',
+    'generatedBackUrl',
+    'generatedMaterialUrl',
+    'imageViewsStatus',
+    'modelFaceId',
+    'generatedImageUrl',
+  ] as const) {
+    if (!String(out[key] || '').trim() && live[key]) out[key] = live[key];
   }
   if (out.status === 'DRAFT' && live.status) out.status = live.status;
   return out;
@@ -97,7 +112,13 @@ export function mapSheetRowToProduct(
     overlapPercent: num('Overlap %'),
     qaIssues: g('QA Issues'),
     urlHandle: g('URL handle'),
-    generatedImageUrl: g('Generated Image URL'),
+    generatedFrontUrl: g('Generated Front URL') || resolveGeneratedFrontUrl(row as Record<string, string>),
+    generatedBackUrl: g('Generated Back URL'),
+    generatedMaterialUrl: g('Generated Material URL'),
+    imageViewsStatus: resolveImageViewsStatus(row),
+    modelFaceId: g('Model face ID'),
+    generatedImageUrl:
+      g('Generated Image URL') || resolveGeneratedFrontUrl(row),
     shopifyImageUrl: g('Shopify Image URL'),
     shopifyProductUrl: g('Shopify Product URL'),
     taxonomyCategoryGid: (() => {
@@ -160,7 +181,11 @@ export const SHEET_PROGRESS_FINGERPRINT_KEYS = [
   'QA Status',
   'Shopify Product URL',
   'Batch run',
-  'Generated Image URL',
+  'Generated Front URL',
+  'Generated Back URL',
+  'Generated Material URL',
+  'Image views status',
+  SHEET_COL_GENERATED_IMAGE,
 ] as const;
 
 export function sheetRowFingerprint(row: Record<string, string>) {
@@ -240,15 +265,19 @@ export function isSheetRowWaitingForShopify(row: Record<string, string>) {
 }
 
 /**
- * Portal Run is “complete” only when the sheet has a Shopify product URL (or operator DONE).
- * QA PASS alone is not enough — n8n writes Shopify URL after QA/image steps.
+ * Portal Run is terminal when n8n sets Batch run = DONE (not on early draft URL alone).
+ * Gateway mannequin (Image views status READY) also requires a Shopify CDN image URL on the sheet.
  */
 export function isSheetRowComplete(row: Record<string, string>) {
-  const shopifyUrl = normalizeSheetCellUrl(row['Shopify Product URL'] || '');
-  if (shopifyUrl.startsWith('http')) return true;
   const batch = String(row['Batch run'] || '').trim().toUpperCase();
-  if (batch === 'DONE') return true;
-  return false;
+  if (batch !== 'DONE') return false;
+
+  const viewsStatus = String(row['Image views status'] || '').trim().toUpperCase();
+  if (viewsStatus === 'READY') {
+    const shopifyImg = String(row['Shopify Image URL'] || '').trim().toLowerCase();
+    if (!shopifyImg.includes('cdn.shopify.com')) return false;
+  }
+  return true;
 }
 
 /** Enough sheet data to show a live preview while n8n is still running. */

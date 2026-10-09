@@ -229,4 +229,60 @@ const junkScrapeRow = {
 };
 assert(VARIANTS.buildVariantRows(junkScrapeRow).source === 'library', 'junk scrape falls back to library');
 
+// Portal qty is stock on every scraped variant, not a total split across them.
+const everlaneSizes = ['XS', 'S', 'M', 'L', 'XL', 'XXL'].map((size) => ({
+  size,
+  color: 'Bone Plaid',
+  option1: size,
+  price: '69.00',
+  inventory_quantity: 1,
+}));
+const eachPayload = VARIANTS.buildShopifyPayload(
+  {
+    Price: '55.00',
+    'Inventory quantity': 5,
+    SKU: 'MELI-9WFNL4',
+    Colors: 'Bone Plaid',
+    'Scraped variants': JSON.stringify(everlaneSizes),
+  },
+  listing,
+);
+assert(eachPayload.variant_count === 6, `all 6 scraped sizes (got ${eachPayload.variant_count})`);
+assert(eachPayload.variant_source === 'scraped', 'scraped sizes kept');
+assert(
+  eachPayload.inventory_updates.every((u) => u.inventory_quantity === 5),
+  'qty 5 on every variant',
+);
+assert(
+  eachPayload.shopify_payload.product.variants.every((v) => v.price === '55.00'),
+  'one sell price on every variant',
+);
+
+const defaultQty = VARIANTS.buildShopifyPayload(
+  {
+    SKU: 'MELI-9WFNL4',
+    'Scraped variants': JSON.stringify(everlaneSizes.slice(0, 2)),
+    'Competitor price': '69',
+  },
+  listing,
+);
+assert(
+  defaultQty.inventory_updates.every((u) => u.inventory_quantity === 5),
+  'empty inventory defaults to 5 each',
+);
+assert(defaultQty.shopify_payload.product.variants[0].price === '69.00', 'blank sell price uses competitor price');
+
+const zeroQty = VARIANTS.buildShopifyPayload(
+  {
+    'Inventory quantity': 0,
+    SKU: 'MELI-9WFNL4',
+    'Scraped variants': JSON.stringify(everlaneSizes.slice(0, 2)),
+  },
+  listing,
+);
+assert(
+  zeroQty.inventory_updates.every((u) => u.inventory_quantity === 0),
+  'explicit 0 stays 0 on each variant',
+);
+
 console.log('All shopify-variants tests passed');

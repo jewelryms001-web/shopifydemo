@@ -1,6 +1,12 @@
 import { google } from 'googleapis';
 import type { AudienceGender } from './audience-gender';
 import {
+  resolveGeneratedFrontUrl,
+  SHEET_COL_GENERATED_IMAGE,
+  SHEET_COL_MODEL_FACE_ID,
+  SHEET_IMAGE_VIEW_PRESERVE_ON_RETRY,
+} from './image-views';
+import {
   enrichProductUrl,
   SHEET_COLUMNS_PRESERVE_ON_RETRY,
   SHEET_COLUMNS_TO_CLEAR,
@@ -54,6 +60,34 @@ function columnLetter(index: number) {
   return letters;
 }
 
+function columnIndex(letters: string) {
+  let n = 0;
+  for (const ch of letters.toUpperCase()) {
+    if (ch < 'A' || ch > 'Z') return -1;
+    n = n * 26 + (ch.charCodeAt(0) - 64);
+  }
+  return n;
+}
+
+/**
+ * Image-view columns pushed Batch run / Shopify Image URL / Shopify Product URL
+ * past BF (they now end at BJ). A range of A:BF hides Batch run = DONE, so the
+ * portal poll never finishes. Always read through at least ZZ.
+ */
+export const SHEET_READ_MIN_END_COL = 'ZZ';
+
+export function sheetReadRange(configured: string) {
+  const raw = configured.trim();
+  const match = /^(.*!)([A-Za-z]+):([A-Za-z]+)$/.exec(raw);
+  if (!match) return raw;
+  const end = match[3].toUpperCase();
+  const wide =
+    columnIndex(end) < columnIndex(SHEET_READ_MIN_END_COL)
+      ? SHEET_READ_MIN_END_COL
+      : end;
+  return `${match[1]}${match[2].toUpperCase()}:${wide}`;
+}
+
 type SheetGrid = {
   headers: string[];
   values: string[][];
@@ -69,7 +103,7 @@ export function invalidateSheetGridCache() {
 
 async function loadSheetGrid(): Promise<SheetGrid | null> {
   if (!sheetsConfigured()) return null;
-  const range = process.env.GOOGLE_SHEETS_RANGE!;
+  const range = sheetReadRange(process.env.GOOGLE_SHEETS_RANGE!);
   const tab = range.split('!')[0] || 'Master_Sheetv1';
   const sheets = sheetsClient();
   const res = await sheets.spreadsheets.values.get({
@@ -191,6 +225,14 @@ function buildRowValues(
   if (portalRerun) {
     const batchIdx = headers.indexOf('Batch run');
     if (batchIdx >= 0) row[batchIdx] = 'RETRY';
+  }
+  // Portal-owned commercial fields. The clear above wipes them so scrape can refill;
+  // put the Run values back so n8n does not replace them with competitor stock.
+  for (const keep of ['Inventory quantity', 'Price'] as const) {
+    const val = String(enrichment[keep] ?? '').trim();
+    if (!val) continue;
+    const idx = headers.indexOf(keep);
+    if (idx >= 0) row[idx] = val;
   }
   return row;
 }
@@ -315,6 +357,12 @@ export async function prepareSheetRowForProductUrl(
     /** Competitor listing text — improves Type/Collection lookup when URL slug is vague. */
     competitorTitle?: string;
     competitorDescription?: string;
+    /** Written to Model face ID — portal resolves ImgBB URL at generation time (A2+). */
+    modelFaceId?: string;
+    /** Stock on every variant (sheet Inventory quantity). Not a total to split. */
+    inventoryQuantity?: number;
+    /** Sell price on every variant. Omit to leave Price blank (competitor price is the fallback). */
+    sellPrice?: string;
   },
 ) {
   if (!sheetsConfigured()) {
@@ -343,6 +391,14 @@ export async function prepareSheetRowForProductUrl(
       await clearOutputColumnsOnly(grid, slot.index);
     }
     await writeBatchRetryCell(grid, slot.index, grid.values.length);
+    const commerce: Record<string, string> = {};
+    if (opts?.inventoryQuantity !== undefined && Number.isFinite(opts.inventoryQuantity)) {
+      commerce['Inventory quantity'] = String(opts.inventoryQuantity);
+    }
+    if (opts?.sellPrice?.trim()) commerce.Price = opts.sellPrice.trim();
+    if (Object.keys(commerce).length > 0) {
+      await patchSheetRowColumns(productUrl, commerce);
+    }
   } else {
     const existing = await findSheetRowByUrl(productUrl);
     const enrichment = await enrichProductUrl(productUrl, {
@@ -351,10 +407,19 @@ export async function prepareSheetRowForProductUrl(
       description: opts?.competitorDescription?.trim() || undefined,
     });
     if (opts?.audienceLabel?.trim()) enrichment['Target audience'] = opts.audienceLabel.trim();
+    const faceId = String(opts?.modelFaceId ?? '').trim();
+    if (faceId) enrichment[SHEET_COL_MODEL_FACE_ID] = faceId;
     if (existing?.SKU) enrichment.SKU = existing.SKU;
-    const prevImage = String(existing?.['Generated Image URL'] ?? '').trim();
+    if (opts?.inventoryQuantity !== undefined && Number.isFinite(opts.inventoryQuantity)) {
+      enrichment['Inventory quantity'] = String(opts.inventoryQuantity);
+    }
+    if (opts?.sellPrice?.trim()) enrichment.Price = opts.sellPrice.trim();
+    // Fresh portal Run: buildRowValues clears all output columns (incl. Cloudinary URLs).
+    // Only ImgBB legacy URLs may be re-injected for n8n Photoroom skip (not Cloudinary).
+    const prevImage = resolveGeneratedFrontUrl(existing ?? {});
     if (isReusableImgbbUrl(prevImage)) {
-      enrichment['Generated Image URL'] = prevImage;
+      enrichment[SHEET_COL_GENERATED_IMAGE] = prevImage;
+      enrichment['Generated Front URL'] = prevImage;
     }
     const rowValues = buildRowValues(grid.headers, enrichment, true);
     await writeSheetRow(
@@ -393,4 +458,36 @@ export async function fetchSheetRowIfComplete(productUrl: string) {
   const row = await findSheetRowByUrl(productUrl);
   if (!row) return { row: null, complete: false };
   return { row, complete: isSheetRowComplete(row) };
+}
+
+/** Update specific columns on an existing row (e.g. AI view URLs from portal worker). */
+export async function patchSheetRowColumns(
+  productUrl: string,
+  columns: Record<string, string>,
+): Promise<void> {
+  if (!sheetsConfigured()) {
+    throw new Error('Google Sheets env vars not configured on portal');
+  }
+  invalidateSheetGridCache();
+  const grid = await loadSheetGrid();
+  if (!grid) throw new Error('Could not read Google Sheet');
+
+  const slot = rowIndexForUrl(grid, productUrl);
+  if (!slot || slot.isNewSlot) {
+    throw new Error(`No sheet row for URL: ${productUrl}`);
+  }
+
+  const sheets = sheetsClient();
+  const rowNum = slot.index + 1;
+  for (const [col, val] of Object.entries(columns)) {
+    const idx = grid.headers.indexOf(col);
+    if (idx < 0) continue;
+    await sheets.spreadsheets.values.update({
+      spreadsheetId: process.env.GOOGLE_SHEETS_ID!,
+      range: `${grid.tab}!${columnLetter(idx)}${rowNum}`,
+      valueInputOption: 'USER_ENTERED',
+      requestBody: { values: [[val]] },
+    });
+  }
+  invalidateSheetGridCache();
 }

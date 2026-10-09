@@ -368,7 +368,20 @@ function keywordMatches(
       ? url.toLowerCase()
       : where === 'title'
         ? searchText.toLowerCase()
-        : searchText.toLowerCase();
+        : `${searchText} ${url}`.toLowerCase();
+
+  // "short" in lookup tables must not match short-sleeve shirts (Everlane linen-ss-shirt, titles).
+  if (kw === 'short') {
+    if (/short[- ]sleeve/i.test(hay)) return false;
+    if (/\bshirt\b/.test(hay) && !/\bshorts\b/.test(hay) && !hay.includes('/shorts/')) return false;
+    if (/\bshorts\b/.test(hay) || hay.includes('/shorts/')) return true;
+    return /\bshort\b/.test(hay);
+  }
+
+  if (kw.length <= 4) {
+    const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`\\b${escaped}s?\\b`, 'i').test(hay);
+  }
   return hay.includes(kw);
 }
 
@@ -487,7 +500,13 @@ function applyUrlCategoryHints(
         variant_profile: 'clothing_alpha',
         collection_handle: 'mens-shirts',
       };
-    if (u.includes('/linen/') || u.includes('linen-shirt'))
+    if (
+      u.includes('-shirt') ||
+      u.includes('/shirt') ||
+      u.includes('linen-ss') ||
+      u.includes('/linen/') ||
+      u.includes('linen-shirt')
+    )
       return {
         product_type: 'Men > Shirts > Linen',
         variant_profile: 'clothing_alpha',
@@ -589,7 +608,11 @@ function resolvePromptId(
   if (isWomen && (cat.includes('jacket') || cat.includes('coat') || cat.includes('hoodie')))
     return 'womens-outerwear-qa90';
 
-  if (isMen && (cat.includes('short') || u.includes('/shorts/'))) return 'mens-shorts-qa90';
+  const menShorts =
+    u.includes('/shorts/') ||
+    /\bshorts\b/i.test(cat) ||
+    (cat.includes('Shorts') && !/\bshirt\b/i.test(cat));
+  if (isMen && menShorts && !/\bshirt\b/i.test(u)) return 'mens-shorts-qa90';
   if (isMen && (cat.includes('pant') || u.includes('/pants/'))) return 'mens-pants-qa90';
   if (isMen && (cat.includes('jacket') || cat.includes('coat') || u.includes('trucker')))
     return 'mens-knit-qa90';
@@ -665,13 +688,18 @@ export const SHEET_COLUMNS_TO_CLEAR = [
   'Overlap %',
   'QA Issues',
   'URL handle',
+  'Generated Front URL',
+  'Generated Back URL',
+  'Generated Material URL',
+  'Image views status',
+  'Generated Image URL',
   'Shopify Image URL',
   'Shopify Product URL',
   'Batch run',
 ] as const;
 
 /** Kept on portal RETRY so n8n can skip Photoroom + ImgBB re-upload. */
-export const SHEET_COLUMNS_PRESERVE_ON_RETRY = ['Generated Image URL'] as const;
+export { SHEET_IMAGE_VIEW_PRESERVE_ON_RETRY as SHEET_COLUMNS_PRESERVE_ON_RETRY } from './image-views';
 
 /**
  * Compute sheet starter pack + which lookup rules matched (for admin preview).

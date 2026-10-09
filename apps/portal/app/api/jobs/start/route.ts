@@ -9,9 +9,12 @@ import {
   triggerN8nProductUrl,
 } from '@/lib/n8n-webhook';
 import { detectGenderFromUrl, detectUnisexFromUrl, parseAudienceGender } from '@/lib/audience-gender';
+import type { ModelFaceAudience } from '@/lib/model-face-audience';
+import { resolveModelFaceForRun } from '@/lib/model-faces-pg';
 import { processProductFromUrl } from '@/lib/process-product';
 import { insertProduct } from '@/lib/db';
 import { peekProductUrl, type ProductPeek } from '@/lib/product-peek';
+import { parseSellPrice, parseVariantQty } from '@/lib/variant-commerce';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -37,6 +40,12 @@ export async function POST(req: Request) {
     competitorDescription?: string;
     /** Set by the Product tab when the user explicitly wants no page read (typed hints only). */
     skipPeek?: boolean;
+    /** Optional — else default face for run audience (Connect → Model faces). */
+    modelFaceId?: string;
+    /** Stock on every scraped variant. Blank uses the portal default (5). */
+    variantQty?: number | string;
+    /** Optional sell price for every variant. Blank keeps the competitor price. */
+    sellPrice?: string;
   };
   try {
     body = await req.json();
@@ -119,12 +128,30 @@ export async function POST(req: Request) {
       );
     }
 
+    const qtyParsed = parseVariantQty(body.variantQty);
+    if (!qtyParsed.ok) {
+      return NextResponse.json({ error: qtyParsed.error }, { status: 400 });
+    }
+    const priceParsed = parseSellPrice(body.sellPrice);
+    if (!priceParsed.ok) {
+      return NextResponse.json({ error: priceParsed.error }, { status: 400 });
+    }
+
+    const runFaceAudience = audienceGender as ModelFaceAudience;
+    const resolvedFace = await resolveModelFaceForRun({
+      modelFaceId: body.modelFaceId,
+      audience: runFaceAudience,
+    });
+
     const job = await createJob(url, qaUserId);
     startedJobId = job.id;
     await prepareSheetRowForProductUrl(url, {
       audienceGender,
       competitorTitle: typedTitle || (peek?.ok ? peek.title : '') || undefined,
       competitorDescription: typedDescription || (peek?.ok ? peek.description : '') || undefined,
+      modelFaceId: resolvedFace?.id,
+      inventoryQuantity: qtyParsed.qty,
+      sellPrice: priceParsed.price ?? undefined,
     });
     const baselineRow = await findSheetRowByUrl(url);
     if (baselineRow) {
@@ -140,6 +167,8 @@ export async function POST(req: Request) {
       audienceGender,
       audienceSource,
       peek: peekSummary(peek),
+      modelFaceId: resolvedFace?.id ?? null,
+      modelFaceName: resolvedFace?.name ?? null,
       webhookSentAt,
       n8nExecutionsUrl: n8nExecutionsDashboardUrl(),
       note: 'Portal cannot stream n8n live — open Executions in n8n. If Google Sheets trigger is active, each Run may start ~2 executions.',
