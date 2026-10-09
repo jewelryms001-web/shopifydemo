@@ -291,6 +291,17 @@ const fidelity = [
   `LOCK: ${lock}.`,
 ].join(' ');
 
+const sideCamera = [
+  'SIDE VIEW ONLY.',
+  'Remove the person.',
+  'Headless white mannequin turned 90 degrees into a strict side profile.',
+  'Exactly one sleeve is visible.',
+  'The button placket is at the front edge of the body, not down the center of the picture.',
+  'The chest pocket is not facing the camera.',
+  'Two sleeves visible, or a chest pocket facing the camera, is a failed edit.',
+  'Plain light-grey background, no face.',
+].join(' ');
+
 const views = [
   {
     view_role: 'front',
@@ -302,13 +313,20 @@ const views = [
     view_role: 'side',
     sheet_column: 'Generated Back URL',
     use_source_photo: false,
-    prompt: `${spec.surfaceRule} ${fidelity} Output: remove the person. The same product on a headless mannequin, strict side profile, plain light-grey background, no face. Repeat the LOCK. ${spec.sideSurface} ${spec.surfaceRule}`,
+    prompt: `${spec.surfaceRule} ${fidelity} Output: ${sideCamera} Repeat the LOCK. ${spec.sideSurface} ${spec.surfaceRule}`,
+    side_retry_prompt: [
+      spec.surfaceRule,
+      'SIDE VIEW RETRY. The last picture was a front view and is rejected.',
+      'Edit the attached competitor photo. Do not edit the front mannequin picture.',
+      sideCamera,
+      'Copy the cloth from the attached photo. Do not recolor it.',
+    ].join(' '),
   },
   {
     view_role: 'material',
     sheet_column: 'Generated Material URL',
     use_source_photo: true,
-    prompt: `${spec.surfaceRule} This view is the real photo, not a new drawing. Do not generate a replacement.`,
+    prompt: `${spec.surfaceRule} This view is the real competitor photo, cropped. Do not generate a replacement.`,
   },
 ];
 

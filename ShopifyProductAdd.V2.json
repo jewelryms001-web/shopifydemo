@@ -1978,7 +1978,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Injected into n8n \"List product images for Shopify\" — one item per URL (front, back, material).\n// n8n UI: Mode = \"Run once for all items\" (single execution outputs 3 items).\n\nconst productId = $('Create a product').first().json.id;\nconst resolve = $('Resolve product image').first().json || {};\nconst gatewayMannequin = Boolean(resolve.gateway_mannequin_views);\n\ntry {\n  const sd = $getWorkflowStaticData('global');\n  sd.shopifyImageProductId = String(productId);\n  sd.shopifyImageUploads = [];\n} catch {\n  /* static data unavailable */\n}\n\nfunction sheetViewUrls() {\n  try {\n    const row = $('Active product row').first().json || {};\n    return {\n      front: String(row['Generated Front URL'] || '').trim(),\n      side: String(row['Generated Back URL'] || '').trim(),\n      material: String(row['Generated Material URL'] || '').trim(),\n    };\n  } catch {\n    return { front: '', side: '', material: '' };\n  }\n}\n\nfunction addUnique(list, role, url) {\n  const u = String(url || '').trim();\n  if (!u || !/^https?:\\/\\//i.test(u)) return;\n  if (list.some((x) => x.url === u)) return;\n  list.push({ role, url: u });\n}\n\nconst items = [];\n\nif (Array.isArray(resolve.product_image_urls) && resolve.product_image_urls.length) {\n  for (const entry of resolve.product_image_urls) {\n    if (typeof entry === 'string') addUnique(items, 'view', entry);\n    else if (entry?.url) addUnique(items, entry.role || 'view', entry.url);\n  }\n}\n\nconst sheetUrls = sheetViewUrls();\n\nif (!gatewayMannequin || !items.length) {\n  addUnique(items, 'front', resolve.frontUrl);\n  addUnique(items, 'front', resolve.data?.image?.url || resolve.data?.url || resolve.image_upload_url);\n  addUnique(items, 'side', resolve.sideUrl);\n  addUnique(items, 'back', resolve.backUrl);\n  addUnique(items, 'material', resolve.materialUrl);\n}\n\nif (gatewayMannequin) {\n  addUnique(items, 'front', sheetUrls.front);\n  addUnique(items, 'side', sheetUrls.side);\n  addUnique(items, 'material', sheetUrls.material);\n}\n\nif (!items.length) {\n  throw new Error('List product images: no front/back/material URLs on Resolve product image');\n}\n\nif (gatewayMannequin) {\n  const byRole = {};\n  for (const item of items) {\n    const role = String(item.role || '').toLowerCase();\n    if (role === 'back') {\n      byRole.side = byRole.side || item.url;\n      continue;\n    }\n    if (role === 'view') {\n      throw new Error(\n        'Gateway mannequin path requires product_image_urls with roles front, side, material. ' +\n          'Re-import Pack gateway mannequin views from repo.',\n      );\n    }\n    if (byRole[role]) {\n      throw new Error(`List product images: duplicate role ${role}`);\n    }\n    byRole[role] = item.url;\n  }\n  const required = ['front', 'side', 'material'];\n  for (const role of required) {\n    if (!byRole[role]) {\n      throw new Error(\n        `Gateway mannequin missing ${role} URL on Resolve product image. Got roles: ${Object.keys(byRole).join(', ')}`,\n      );\n    }\n  }\n  const urls = required.map((r) => byRole[r]);\n  if (new Set(urls).size !== 3) {\n    throw new Error(\n      'Gateway mannequin requires three distinct image URLs (front, side, material). ' +\n        `Got: ${urls.join(' | ')}`,\n    );\n  }\n  return required.map((role, image_index) => ({\n    json: {\n      product_id: productId,\n      image_url: byRole[role],\n      image_role: role,\n      image_index,\n      image_count: 3,\n      gateway_mannequin_views: true,\n    },\n  }));\n}\n\nreturn items.map((item, image_index) => ({\n  json: {\n    product_id: productId,\n    image_url: item.url,\n    image_role: item.role,\n    image_index,\n    image_count: items.length,\n  },\n}));\n",
+        "jsCode": "// Injected into n8n \"List product images for Shopify\" — one item per URL (front, back, material).\n// n8n UI: Mode = \"Run once for all items\" (single execution outputs 3 items).\n\nconst productId = $('Create a product').first().json.id;\nconst resolve = $('Resolve product image').first().json || {};\nconst gatewayMannequin = Boolean(resolve.gateway_mannequin_views);\n\ntry {\n  const sd = $getWorkflowStaticData('global');\n  sd.shopifyImageProductId = String(productId);\n  sd.shopifyImageUploads = [];\n} catch {\n  /* static data unavailable */\n}\n\nfunction sheetViewUrls() {\n  try {\n    const row = $('Active product row').first().json || {};\n    return {\n      front: String(row['Generated Front URL'] || '').trim(),\n      side: String(row['Generated Back URL'] || '').trim(),\n      material: String(row['Generated Material URL'] || '').trim(),\n    };\n  } catch {\n    return { front: '', side: '', material: '' };\n  }\n}\n\nfunction addUnique(list, role, url) {\n  const u = String(url || '').trim();\n  if (!u || !/^https?:\\/\\//i.test(u)) return;\n  if (list.some((x) => x.url === u)) return;\n  list.push({ role, url: u });\n}\n\nconst items = [];\n\nif (Array.isArray(resolve.product_image_urls) && resolve.product_image_urls.length) {\n  for (const entry of resolve.product_image_urls) {\n    if (typeof entry === 'string') addUnique(items, 'view', entry);\n    else if (entry?.url) addUnique(items, entry.role || 'view', entry.url);\n  }\n}\n\nconst sheetUrls = sheetViewUrls();\n\nif (!gatewayMannequin || !items.length) {\n  addUnique(items, 'front', resolve.frontUrl);\n  addUnique(items, 'front', resolve.data?.image?.url || resolve.data?.url || resolve.image_upload_url);\n  addUnique(items, 'side', resolve.sideUrl);\n  addUnique(items, 'back', resolve.backUrl);\n  addUnique(items, 'material', resolve.materialUrl);\n}\n\nif (gatewayMannequin) {\n  addUnique(items, 'front', sheetUrls.front);\n  addUnique(items, 'side', sheetUrls.side);\n  addUnique(items, 'material', sheetUrls.material);\n}\n\nif (!items.length) {\n  throw new Error('List product images: no front/back/material URLs on Resolve product image');\n}\n\nif (gatewayMannequin) {\n  const byRole = {};\n  for (const item of items) {\n    const role = String(item.role || '').toLowerCase();\n    if (role === 'back') {\n      byRole.side = byRole.side || item.url;\n      continue;\n    }\n    if (role === 'view') {\n      throw new Error(\n        'Gateway mannequin path requires product_image_urls with roles front, side, material. ' +\n          'Re-import Pack gateway mannequin views from repo.',\n      );\n    }\n    if (byRole[role]) {\n      throw new Error(`List product images: duplicate role ${role}`);\n    }\n    byRole[role] = item.url;\n  }\n  const required = ['front', 'material'];\n  for (const role of required) {\n    if (!byRole[role]) {\n      throw new Error(\n        `Gateway mannequin missing ${role} URL on Resolve product image. Got roles: ${Object.keys(byRole).join(', ')}`,\n      );\n    }\n  }\n  const roles = byRole.side ? ['front', 'side', 'material'] : ['front', 'material'];\n  const urls = roles.map((r) => byRole[r]);\n  if (new Set(urls).size !== urls.length) {\n    throw new Error(\n      'Gateway mannequin image URLs must be different files. ' + `Got: ${urls.join(' | ')}`,\n    );\n  }\n  return roles.map((role, image_index) => ({\n    json: {\n      product_id: productId,\n      image_url: byRole[role],\n      image_role: role,\n      image_index,\n      image_count: roles.length,\n      gateway_mannequin_views: true,\n    },\n  }));\n}\n\nreturn items.map((item, image_index) => ({\n  json: {\n    product_id: productId,\n    image_url: item.url,\n    image_role: item.role,\n    image_index,\n    image_count: items.length,\n  },\n}));\n",
         "mode": "runOnceForAllItems"
       },
       "type": "n8n-nodes-base.code",
@@ -1992,7 +1992,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// n8n Code node: \"Build mannequin view jobs\"\n// Mode: Run once for all items — outputs exactly 3 items (front, side, material).\n// Front and side carry the competitor photo in binary.data for\n// \"Generate mannequin view\" (Edit Image, gpt-image-1-mini, quality low).\n// Material sets use_source_photo so the IF node skips the model and uploads\n// the real photo (Cloudinary center-crop). That keeps checks, colors, and weave.\n// Gateway hides \"Input fidelity: high\" on gpt-image-1-mini — leave it on low.\n// Do NOT pass one view's Cloudinary URL into the other views.\n\nfunction activeRow() {\n  try {\n    return $('Active product row').first().json || {};\n  } catch {\n    return {};\n  }\n}\n\nfunction visionText() {\n  try {\n    const a = $('Analyze image').first().json;\n    return (\n      a.output?.[0]?.content?.[0]?.text ||\n      a.text ||\n      a.message?.content ||\n      JSON.stringify(a)\n    );\n  } catch {\n    return '';\n  }\n}\n\nfunction sourceBinary() {\n  const names = ['Download image for vision', 'Download image'];\n  for (const name of names) {\n    try {\n      const item = $(name).first();\n      if (item?.binary && Object.keys(item.binary).length) return item.binary;\n    } catch {\n      /* node missing */\n    }\n  }\n  try {\n    const item = $input.first();\n    if (item?.binary && Object.keys(item.binary).length) return item.binary;\n  } catch {\n    /* no input binary */\n  }\n  return null;\n}\n\nfunction productClass(row) {\n  const blob = [\n    row['Product category'],\n    row.Type,\n    row.Title,\n    row['Source Title'],\n    row['Product URL'],\n  ]\n    .join(' ')\n    .toLowerCase();\n  if (/shoe|sneaker|boot|footwear|sandal|trainer/.test(blob)) return 'footwear';\n  if (/\\bbag\\b|handbag|backpack|tote|purse/.test(blob)) return 'bag';\n  if (/watch|jewel|necklace|bracelet|earring|\\bring\\b/.test(blob)) return 'jewelry';\n  if (/cosmetic|perfume|bottle|lipstick|skincare|packaging/.test(blob)) return 'packaging';\n  return 'clothing';\n}\n\nconst CLASS_RULES = {\n  clothing:\n    'Clothing: keep the exact garment, fabric look, color, print, embroidery, neckline, collar, sleeves, cuffs, buttons, seams, stitching, length, proportions, and pattern placement. The cloth may follow the mannequin pose. Do not turn it into another style.',\n  footwear:\n    'Footwear: keep the exact silhouette, upper, sole shape and thickness, colors, laces, straps, buckles, stitching, logo, material, and texture. Do not swap in another shoe.',\n  bag:\n    'Bag: keep the exact shape, proportions, material, texture, color, pattern, logo, handles, straps, buckles, zippers, pockets, and hardware.',\n  jewelry:\n    'Watch, jewelry, or accessory: keep the exact shape, size, color, material, surface, dial, hands, markings, stones, chains, straps, clasps, logos, and engravings. Do not simplify.',\n  packaging:\n    'Cosmetic, bottle, or packaging: keep the exact container, label, logo, typography, colors, graphics, cap, and all visible text. Do not invent replacement text or fake branding.',\n};\n\nconst row = activeRow();\nconst runId = String(row._run_id || row.SKU || Date.now()).slice(0, 48);\nconst title = String(row.Title || row['Source Title'] || 'product').trim();\nconst category = String(row['Product category'] || row.Type || '').trim();\nconst vision = String(visionText());\nconst kind = productClass(row);\n\nconst color = String(row.Colors || '').trim();\n\n// Image edits run before the listing title is rewritten. Everlane titles such as\n// \"Washed Poplin Shirt\" and \"The Classic Short-Sleeve Shirt in Linen\" do not say\n// plaid or stripe, so the photo has to name the cloth. Analyze image returns\n// surface + surface_note. A raw vision dump is not pasted into the edit: a\n// one-word color (\"blue\", \"white\") makes the model paint a solid shirt.\nfunction visionCloth(raw) {\n  const text = String(raw || '');\n  let obj = {};\n  const start = text.indexOf('{');\n  const end = text.lastIndexOf('}');\n  if (start >= 0 && end > start) {\n    try {\n      obj = JSON.parse(text.slice(start, end + 1));\n    } catch {\n      obj = {};\n    }\n  }\n  const surface = String(obj.surface || '')\n    .toLowerCase()\n    .trim();\n  const note = String(obj.surface_note || '')\n    .replace(/\\s+/g, ' ')\n    .trim();\n  const facts = Array.isArray(obj.verified_facts) ? obj.verified_facts.join(' ') : '';\n  const blob = `${surface} ${note} ${facts}`.toLowerCase();\n  let cloth = '';\n  if (surface === 'stripe' || surface === 'striped' || surface === 'pinstripe') cloth = 'stripe';\n  else if (surface === 'check' || surface === 'checked' || surface === 'plaid') cloth = 'check';\n  else if (surface === 'print' || surface === 'printed' || surface === 'pattern' || surface === 'patterned')\n    cloth = 'print';\n  else if (surface === 'solid') cloth = 'solid';\n  else if (/\\b(pinstripes?|pinstriped|stripes?|striped)\\b/.test(blob)) cloth = 'stripe';\n  else if (/\\b(plaids?|checks?|checked|ginghams?|tartans?|windowpanes?)\\b/.test(blob)) cloth = 'check';\n  else if (/\\b(prints?|printed|florals?|paisleys?|polka|dots?)\\b/.test(blob)) cloth = 'print';\n  return { kind: cloth, note: note.slice(0, 180) };\n}\n\nfunction preferCloth(titleKind, visionKind) {\n  const title = titleKind === 'photo' ? '' : titleKind;\n  const vision = visionKind === 'photo' ? '' : visionKind;\n  if (vision === 'stripe' || vision === 'check') return vision;\n  if (title === 'stripe' || title === 'check') return title;\n  if (vision === 'print' || title === 'print') return 'print';\n  if (vision === 'solid' || title === 'solid') return 'solid';\n  return 'photo';\n}\n\n// High and low quality both obey the nouns in the prompt. Say \"stripe\" or\n// \"check\" only when the title or the vision step actually saw that cloth.\nfunction colorParts(raw) {\n  return String(raw || '')\n    .split(/\\s*\\/\\s*|\\s+and\\s+/i)\n    .map((s) => s.trim())\n    .filter(Boolean);\n}\n\nfunction surfaceSpec(titleText, colorText, productKind, forcedKind, clothNote) {\n  const blob = `${titleText} ${colorText}`.toLowerCase();\n  const force = String(forcedKind || '').toLowerCase();\n  const stripe =\n    force === 'stripe' ||\n    (force !== 'check' &&\n      force !== 'print' &&\n      force !== 'solid' &&\n      /\\b(pinstripes?|pinstriped|stripes?|striped)\\b/.test(blob));\n  const check =\n    !stripe &&\n    (force === 'check' ||\n      (force !== 'print' &&\n        force !== 'solid' &&\n        /\\b(plaids?|checks?|checked|ginghams?|tartans?|windowpanes?)\\b/.test(blob)));\n  const printed =\n    !stripe &&\n    !check &&\n    (force === 'print' ||\n      (force !== 'solid' &&\n        /\\b(prints?|printed|florals?|paisleys?|polka|dots?|camos?|argyles?|houndstooths?|herringbones?|graphics?|motifs?)\\b/.test(\n          blob,\n        )));\n  const parts = colorParts(colorText).filter((p) => !/^(multi|multicolou?r|pattern|print)$/i.test(p));\n  const photoNote = String(clothNote || '').trim();\n  const named =\n    parts.length >= 2\n      ? `Named colors that must both stay visible: ${parts.join(' and ')}.`\n      : '';\n  const plainFail =\n    parts.length >= 2\n      ? `A plain ${parts[0]} shirt or a plain ${parts[1]} shirt is a failed edit.`\n      : 'A plain solid shirt is a failed edit.';\n  const stripePanels =\n    productKind === 'clothing'\n      ? 'The stripes continue across the body, sleeves, collar, and pocket.'\n      : 'The stripes continue across every visible surface.';\n\n  if (stripe) {\n    const surfaceRule = [\n      'STRIPED cloth. The lines are the product, not noise and not a weave.',\n      'Copy the same direction, the same thickness, and the same spacing as the attached photo.',\n      'Keep the lines thin. Do not widen them into bold bands and do not fade them out.',\n      'Copy both colors from the attached photo. Do not drop the lighter color and do not drop the darker color.',\n      named,\n      stripePanels,\n      'Do not turn the cloth into a plain white shirt, a plain solid shirt, or a different design.',\n      photoNote ? `Cloth in the photo: ${photoNote}` : '',\n      plainFail,\n    ]\n      .filter(Boolean)\n      .join(' ');\n    return {\n      kind: 'stripe',\n      patterned: true,\n      surfaceRule,\n      frontSurface: `The front keeps those thin stripes at the same direction, thickness, and spacing. ${plainFail}`,\n      sideSurface: `The side keeps those thin stripes continuing around the form at the same spacing. A plain panel is a failed edit. ${plainFail}`,\n    };\n  }\n\n  if (check) {\n    const surfaceRule = [\n      'CHECKED cloth. Keep the same grid, the same square size, and the same color order as the attached photo.',\n      parts.length >= 2 ? named : 'Keep every color in the grid. Do not dye the shirt one flat color.',\n      photoNote ? `Cloth in the photo: ${photoNote}` : '',\n      'Do not turn the check into stripes and do not turn it into a solid color.',\n      'A plain shirt is a failed edit.',\n    ]\n      .filter(Boolean)\n      .join(' ');\n    return {\n      kind: 'check',\n      patterned: true,\n      surfaceRule,\n      frontSurface: 'The front keeps the same check grid and color order. A plain shirt is a failed edit.',\n      sideSurface: 'The check continues on the side at the same square size. A plain panel is a failed edit.',\n    };\n  }\n\n  if (printed) {\n    const surfaceRule = [\n      'PATTERNED cloth. Keep the same print, the same scale, and the same color order.',\n      named,\n      'Do not invent a different design and do not turn it into a solid color.',\n    ]\n      .filter(Boolean)\n      .join(' ');\n    return {\n      kind: 'print',\n      patterned: true,\n      surfaceRule,\n      frontSurface: 'The print and colors stay identical to the photo.',\n      sideSurface: 'The print continues on the side. Do not replace it with a plain panel.',\n    };\n  }\n\n  if (force === 'solid') {\n    return {\n      kind: 'solid',\n      patterned: false,\n      surfaceRule:\n        'SOLID color cloth. One color only. Do not add a check, stripe, plaid, windowpane, dot, motif, or print. A fine weave is not a pattern. Do not enlarge the weave into lines or shapes.',\n      frontSurface: 'The front stays the same solid color as the photo. Do not add stripes.',\n      sideSurface: 'The side stays the same solid color. Do not decorate it.',\n    };\n  }\n\n  return {\n    kind: 'photo',\n    patterned: false,\n    surfaceRule:\n      'CLOTH FROM THE ATTACHED PHOTO. Copy that cloth exactly. Do not recolor it. Do not remove lines or a grid that are visible in the photo. Do not add lines or a grid that are not in the photo. Do not replace the cloth with one flat color.',\n    frontSurface: 'The front keeps the cloth from the attached photo. Do not dye it one flat color.',\n    sideSurface: 'The side keeps the same cloth. Do not replace it with one flat color.',\n  };\n}\n\nconst seenVision = visionCloth(vision);\nconst lock = [\n  `Product: ${title}`,\n  category ? `Category: ${category}` : '',\n  'Copy the colors from the attached photo. A color name is not a dye color.',\n  seenVision.note ? `Cloth in the photo: ${seenVision.note}` : '',\n]\n  .filter(Boolean)\n  .join('. ');\n\nconst titleSpec = surfaceSpec(title, color, kind);\nconst chosenKind = preferCloth(titleSpec.kind, seenVision.kind);\nconst spec = surfaceSpec(title, color, kind, chosenKind, seenVision.note);\nconst clothingRule =\n  spec.kind === 'stripe'\n    ? 'Clothing: keep the exact garment, collar, sleeves, cuffs, buttons, seams, stitching, length, and proportions. The lines stay on the cloth. The cloth may follow the mannequin pose.'\n    : spec.kind === 'solid'\n      ? 'Clothing: keep the exact garment, color, collar, sleeves, cuffs, buttons, seams, stitching, length, and proportions. The cloth may follow the mannequin pose. Do not turn a solid color into a print.'\n      : spec.patterned\n        ? CLASS_RULES.clothing\n        : 'Clothing: keep the exact garment, collar, sleeves, cuffs, buttons, seams, stitching, length, and proportions. Copy the cloth from the attached photo. Do not recolor it.';\n\nconst fidelity = [\n  'Edit the attached product photo. Change only the display, not the product.',\n  'Keep the same shape, proportions, stitching, buttons, zippers, logos, hardware, and accessories.',\n  'Do not redesign, recolor, or invent parts that are hidden.',\n  kind === 'clothing' ? clothingRule : CLASS_RULES[kind],\n  `LOCK: ${lock}.`,\n].join(' ');\n\nconst views = [\n  {\n    view_role: 'front',\n    sheet_column: 'Generated Front URL',\n    use_source_photo: false,\n    prompt: `${spec.surfaceRule} ${fidelity} Output: remove the person. Headless white mannequin, front view, full product, plain light-grey background, no face, no extra props. Repeat the LOCK. ${spec.frontSurface} ${spec.surfaceRule}`,\n  },\n  {\n    view_role: 'side',\n    sheet_column: 'Generated Back URL',\n    use_source_photo: false,\n    prompt: `${spec.surfaceRule} ${fidelity} Output: remove the person. The same product on a headless mannequin, strict side profile, plain light-grey background, no face. Repeat the LOCK. ${spec.sideSurface} ${spec.surfaceRule}`,\n  },\n  {\n    view_role: 'material',\n    sheet_column: 'Generated Material URL',\n    use_source_photo: true,\n    prompt: `${spec.surfaceRule} This view is the real photo, not a new drawing. Do not generate a replacement.`,\n  },\n];\n\nconst src = sourceBinary();\nif (!src) {\n  throw new Error(\n    'Build mannequin view jobs: competitor photo is missing. Download image for vision must run first.',\n  );\n}\nconst binKey = src.data ? 'data' : Object.keys(src)[0];\nconst binary = { data: { ...src[binKey] } };\n\nreturn views.map((v, index) => ({\n  json: {\n    ...v,\n    use_source_photo: v.view_role === 'material',\n    view_index: index,\n    view_count: views.length,\n    generation_key: `${runId}-${v.view_role}-${index}`,\n    product_url: String(row['Product URL'] || row.source_product_url || '').trim(),\n    sku: String(row.SKU || '').trim(),\n    product_class: kind,\n    reference_binary: true,\n    source_image_url: '',\n  },\n  binary,\n}));\n",
+        "jsCode": "// n8n Code node: \"Build mannequin view jobs\"\n// Mode: Run once for all items — outputs exactly 3 items (front, side, material).\n// Front and side carry the competitor photo in binary.data for\n// \"Generate mannequin view\" (Edit Image, gpt-image-1-mini, quality low).\n// Material sets use_source_photo so the IF node skips the model and uploads\n// the real photo (Cloudinary center-crop). That keeps checks, colors, and weave.\n// Gateway hides \"Input fidelity: high\" on gpt-image-1-mini — leave it on low.\n// Do NOT pass one view's Cloudinary URL into the other views.\n\nfunction activeRow() {\n  try {\n    return $('Active product row').first().json || {};\n  } catch {\n    return {};\n  }\n}\n\nfunction visionText() {\n  try {\n    const a = $('Analyze image').first().json;\n    return (\n      a.output?.[0]?.content?.[0]?.text ||\n      a.text ||\n      a.message?.content ||\n      JSON.stringify(a)\n    );\n  } catch {\n    return '';\n  }\n}\n\nfunction sourceBinary() {\n  const names = ['Download image for vision', 'Download image'];\n  for (const name of names) {\n    try {\n      const item = $(name).first();\n      if (item?.binary && Object.keys(item.binary).length) return item.binary;\n    } catch {\n      /* node missing */\n    }\n  }\n  try {\n    const item = $input.first();\n    if (item?.binary && Object.keys(item.binary).length) return item.binary;\n  } catch {\n    /* no input binary */\n  }\n  return null;\n}\n\nfunction productClass(row) {\n  const blob = [\n    row['Product category'],\n    row.Type,\n    row.Title,\n    row['Source Title'],\n    row['Product URL'],\n  ]\n    .join(' ')\n    .toLowerCase();\n  if (/shoe|sneaker|boot|footwear|sandal|trainer/.test(blob)) return 'footwear';\n  if (/\\bbag\\b|handbag|backpack|tote|purse/.test(blob)) return 'bag';\n  if (/watch|jewel|necklace|bracelet|earring|\\bring\\b/.test(blob)) return 'jewelry';\n  if (/cosmetic|perfume|bottle|lipstick|skincare|packaging/.test(blob)) return 'packaging';\n  return 'clothing';\n}\n\nconst CLASS_RULES = {\n  clothing:\n    'Clothing: keep the exact garment, fabric look, color, print, embroidery, neckline, collar, sleeves, cuffs, buttons, seams, stitching, length, proportions, and pattern placement. The cloth may follow the mannequin pose. Do not turn it into another style.',\n  footwear:\n    'Footwear: keep the exact silhouette, upper, sole shape and thickness, colors, laces, straps, buckles, stitching, logo, material, and texture. Do not swap in another shoe.',\n  bag:\n    'Bag: keep the exact shape, proportions, material, texture, color, pattern, logo, handles, straps, buckles, zippers, pockets, and hardware.',\n  jewelry:\n    'Watch, jewelry, or accessory: keep the exact shape, size, color, material, surface, dial, hands, markings, stones, chains, straps, clasps, logos, and engravings. Do not simplify.',\n  packaging:\n    'Cosmetic, bottle, or packaging: keep the exact container, label, logo, typography, colors, graphics, cap, and all visible text. Do not invent replacement text or fake branding.',\n};\n\nconst row = activeRow();\nconst runId = String(row._run_id || row.SKU || Date.now()).slice(0, 48);\nconst title = String(row.Title || row['Source Title'] || 'product').trim();\nconst category = String(row['Product category'] || row.Type || '').trim();\nconst vision = String(visionText());\nconst kind = productClass(row);\n\nconst color = String(row.Colors || '').trim();\n\n// Image edits run before the listing title is rewritten. Everlane titles such as\n// \"Washed Poplin Shirt\" and \"The Classic Short-Sleeve Shirt in Linen\" do not say\n// plaid or stripe, so the photo has to name the cloth. Analyze image returns\n// surface + surface_note. A raw vision dump is not pasted into the edit: a\n// one-word color (\"blue\", \"white\") makes the model paint a solid shirt.\nfunction visionCloth(raw) {\n  const text = String(raw || '');\n  let obj = {};\n  const start = text.indexOf('{');\n  const end = text.lastIndexOf('}');\n  if (start >= 0 && end > start) {\n    try {\n      obj = JSON.parse(text.slice(start, end + 1));\n    } catch {\n      obj = {};\n    }\n  }\n  const surface = String(obj.surface || '')\n    .toLowerCase()\n    .trim();\n  const note = String(obj.surface_note || '')\n    .replace(/\\s+/g, ' ')\n    .trim();\n  const facts = Array.isArray(obj.verified_facts) ? obj.verified_facts.join(' ') : '';\n  const blob = `${surface} ${note} ${facts}`.toLowerCase();\n  let cloth = '';\n  if (surface === 'stripe' || surface === 'striped' || surface === 'pinstripe') cloth = 'stripe';\n  else if (surface === 'check' || surface === 'checked' || surface === 'plaid') cloth = 'check';\n  else if (surface === 'print' || surface === 'printed' || surface === 'pattern' || surface === 'patterned')\n    cloth = 'print';\n  else if (surface === 'solid') cloth = 'solid';\n  else if (/\\b(pinstripes?|pinstriped|stripes?|striped)\\b/.test(blob)) cloth = 'stripe';\n  else if (/\\b(plaids?|checks?|checked|ginghams?|tartans?|windowpanes?)\\b/.test(blob)) cloth = 'check';\n  else if (/\\b(prints?|printed|florals?|paisleys?|polka|dots?)\\b/.test(blob)) cloth = 'print';\n  return { kind: cloth, note: note.slice(0, 180) };\n}\n\nfunction preferCloth(titleKind, visionKind) {\n  const title = titleKind === 'photo' ? '' : titleKind;\n  const vision = visionKind === 'photo' ? '' : visionKind;\n  if (vision === 'stripe' || vision === 'check') return vision;\n  if (title === 'stripe' || title === 'check') return title;\n  if (vision === 'print' || title === 'print') return 'print';\n  if (vision === 'solid' || title === 'solid') return 'solid';\n  return 'photo';\n}\n\n// High and low quality both obey the nouns in the prompt. Say \"stripe\" or\n// \"check\" only when the title or the vision step actually saw that cloth.\nfunction colorParts(raw) {\n  return String(raw || '')\n    .split(/\\s*\\/\\s*|\\s+and\\s+/i)\n    .map((s) => s.trim())\n    .filter(Boolean);\n}\n\nfunction surfaceSpec(titleText, colorText, productKind, forcedKind, clothNote) {\n  const blob = `${titleText} ${colorText}`.toLowerCase();\n  const force = String(forcedKind || '').toLowerCase();\n  const stripe =\n    force === 'stripe' ||\n    (force !== 'check' &&\n      force !== 'print' &&\n      force !== 'solid' &&\n      /\\b(pinstripes?|pinstriped|stripes?|striped)\\b/.test(blob));\n  const check =\n    !stripe &&\n    (force === 'check' ||\n      (force !== 'print' &&\n        force !== 'solid' &&\n        /\\b(plaids?|checks?|checked|ginghams?|tartans?|windowpanes?)\\b/.test(blob)));\n  const printed =\n    !stripe &&\n    !check &&\n    (force === 'print' ||\n      (force !== 'solid' &&\n        /\\b(prints?|printed|florals?|paisleys?|polka|dots?|camos?|argyles?|houndstooths?|herringbones?|graphics?|motifs?)\\b/.test(\n          blob,\n        )));\n  const parts = colorParts(colorText).filter((p) => !/^(multi|multicolou?r|pattern|print)$/i.test(p));\n  const photoNote = String(clothNote || '').trim();\n  const named =\n    parts.length >= 2\n      ? `Named colors that must both stay visible: ${parts.join(' and ')}.`\n      : '';\n  const plainFail =\n    parts.length >= 2\n      ? `A plain ${parts[0]} shirt or a plain ${parts[1]} shirt is a failed edit.`\n      : 'A plain solid shirt is a failed edit.';\n  const stripePanels =\n    productKind === 'clothing'\n      ? 'The stripes continue across the body, sleeves, collar, and pocket.'\n      : 'The stripes continue across every visible surface.';\n\n  if (stripe) {\n    const surfaceRule = [\n      'STRIPED cloth. The lines are the product, not noise and not a weave.',\n      'Copy the same direction, the same thickness, and the same spacing as the attached photo.',\n      'Keep the lines thin. Do not widen them into bold bands and do not fade them out.',\n      'Copy both colors from the attached photo. Do not drop the lighter color and do not drop the darker color.',\n      named,\n      stripePanels,\n      'Do not turn the cloth into a plain white shirt, a plain solid shirt, or a different design.',\n      photoNote ? `Cloth in the photo: ${photoNote}` : '',\n      plainFail,\n    ]\n      .filter(Boolean)\n      .join(' ');\n    return {\n      kind: 'stripe',\n      patterned: true,\n      surfaceRule,\n      frontSurface: `The front keeps those thin stripes at the same direction, thickness, and spacing. ${plainFail}`,\n      sideSurface: `The side keeps those thin stripes continuing around the form at the same spacing. A plain panel is a failed edit. ${plainFail}`,\n    };\n  }\n\n  if (check) {\n    const surfaceRule = [\n      'CHECKED cloth. Keep the same grid, the same square size, and the same color order as the attached photo.',\n      parts.length >= 2 ? named : 'Keep every color in the grid. Do not dye the shirt one flat color.',\n      photoNote ? `Cloth in the photo: ${photoNote}` : '',\n      'Do not turn the check into stripes and do not turn it into a solid color.',\n      'A plain shirt is a failed edit.',\n    ]\n      .filter(Boolean)\n      .join(' ');\n    return {\n      kind: 'check',\n      patterned: true,\n      surfaceRule,\n      frontSurface: 'The front keeps the same check grid and color order. A plain shirt is a failed edit.',\n      sideSurface: 'The check continues on the side at the same square size. A plain panel is a failed edit.',\n    };\n  }\n\n  if (printed) {\n    const surfaceRule = [\n      'PATTERNED cloth. Keep the same print, the same scale, and the same color order.',\n      named,\n      'Do not invent a different design and do not turn it into a solid color.',\n    ]\n      .filter(Boolean)\n      .join(' ');\n    return {\n      kind: 'print',\n      patterned: true,\n      surfaceRule,\n      frontSurface: 'The print and colors stay identical to the photo.',\n      sideSurface: 'The print continues on the side. Do not replace it with a plain panel.',\n    };\n  }\n\n  if (force === 'solid') {\n    return {\n      kind: 'solid',\n      patterned: false,\n      surfaceRule:\n        'SOLID color cloth. One color only. Do not add a check, stripe, plaid, windowpane, dot, motif, or print. A fine weave is not a pattern. Do not enlarge the weave into lines or shapes.',\n      frontSurface: 'The front stays the same solid color as the photo. Do not add stripes.',\n      sideSurface: 'The side stays the same solid color. Do not decorate it.',\n    };\n  }\n\n  return {\n    kind: 'photo',\n    patterned: false,\n    surfaceRule:\n      'CLOTH FROM THE ATTACHED PHOTO. Copy that cloth exactly. Do not recolor it. Do not remove lines or a grid that are visible in the photo. Do not add lines or a grid that are not in the photo. Do not replace the cloth with one flat color.',\n    frontSurface: 'The front keeps the cloth from the attached photo. Do not dye it one flat color.',\n    sideSurface: 'The side keeps the same cloth. Do not replace it with one flat color.',\n  };\n}\n\nconst seenVision = visionCloth(vision);\nconst lock = [\n  `Product: ${title}`,\n  category ? `Category: ${category}` : '',\n  'Copy the colors from the attached photo. A color name is not a dye color.',\n  seenVision.note ? `Cloth in the photo: ${seenVision.note}` : '',\n]\n  .filter(Boolean)\n  .join('. ');\n\nconst titleSpec = surfaceSpec(title, color, kind);\nconst chosenKind = preferCloth(titleSpec.kind, seenVision.kind);\nconst spec = surfaceSpec(title, color, kind, chosenKind, seenVision.note);\nconst clothingRule =\n  spec.kind === 'stripe'\n    ? 'Clothing: keep the exact garment, collar, sleeves, cuffs, buttons, seams, stitching, length, and proportions. The lines stay on the cloth. The cloth may follow the mannequin pose.'\n    : spec.kind === 'solid'\n      ? 'Clothing: keep the exact garment, color, collar, sleeves, cuffs, buttons, seams, stitching, length, and proportions. The cloth may follow the mannequin pose. Do not turn a solid color into a print.'\n      : spec.patterned\n        ? CLASS_RULES.clothing\n        : 'Clothing: keep the exact garment, collar, sleeves, cuffs, buttons, seams, stitching, length, and proportions. Copy the cloth from the attached photo. Do not recolor it.';\n\nconst fidelity = [\n  'Edit the attached product photo. Change only the display, not the product.',\n  'Keep the same shape, proportions, stitching, buttons, zippers, logos, hardware, and accessories.',\n  'Do not redesign, recolor, or invent parts that are hidden.',\n  kind === 'clothing' ? clothingRule : CLASS_RULES[kind],\n  `LOCK: ${lock}.`,\n].join(' ');\n\nconst sideCamera = [\n  'SIDE VIEW ONLY.',\n  'Remove the person.',\n  'Headless white mannequin turned 90 degrees into a strict side profile.',\n  'Exactly one sleeve is visible.',\n  'The button placket is at the front edge of the body, not down the center of the picture.',\n  'The chest pocket is not facing the camera.',\n  'Two sleeves visible, or a chest pocket facing the camera, is a failed edit.',\n  'Plain light-grey background, no face.',\n].join(' ');\n\nconst views = [\n  {\n    view_role: 'front',\n    sheet_column: 'Generated Front URL',\n    use_source_photo: false,\n    prompt: `${spec.surfaceRule} ${fidelity} Output: remove the person. Headless white mannequin, front view, full product, plain light-grey background, no face, no extra props. Repeat the LOCK. ${spec.frontSurface} ${spec.surfaceRule}`,\n  },\n  {\n    view_role: 'side',\n    sheet_column: 'Generated Back URL',\n    use_source_photo: false,\n    prompt: `${spec.surfaceRule} ${fidelity} Output: ${sideCamera} Repeat the LOCK. ${spec.sideSurface} ${spec.surfaceRule}`,\n    side_retry_prompt: [\n      spec.surfaceRule,\n      'SIDE VIEW RETRY. The last picture was a front view and is rejected.',\n      'Edit the attached competitor photo. Do not edit the front mannequin picture.',\n      sideCamera,\n      'Copy the cloth from the attached photo. Do not recolor it.',\n    ].join(' '),\n  },\n  {\n    view_role: 'material',\n    sheet_column: 'Generated Material URL',\n    use_source_photo: true,\n    prompt: `${spec.surfaceRule} This view is the real competitor photo, cropped. Do not generate a replacement.`,\n  },\n];\n\nconst src = sourceBinary();\nif (!src) {\n  throw new Error(\n    'Build mannequin view jobs: competitor photo is missing. Download image for vision must run first.',\n  );\n}\nconst binKey = src.data ? 'data' : Object.keys(src)[0];\nconst binary = { data: { ...src[binKey] } };\n\nreturn views.map((v, index) => ({\n  json: {\n    ...v,\n    use_source_photo: v.view_role === 'material',\n    view_index: index,\n    view_count: views.length,\n    generation_key: `${runId}-${v.view_role}-${index}`,\n    product_url: String(row['Product URL'] || row.source_product_url || '').trim(),\n    sku: String(row.SKU || '').trim(),\n    product_class: kind,\n    reference_binary: true,\n    source_image_url: '',\n  },\n  binary,\n}));\n",
         "mode": "runOnceForAllItems"
       },
       "type": "n8n-nodes-base.code",
@@ -2075,7 +2075,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// n8n Code node: \"Pack gateway mannequin views\"\n// Mode: Run once for all items — after \"Upload AI view to Cloudinary\" (3 items in, 1 item out).\n// view_role is recovered from Build/Stamp or item index.\n\nconst ROLE_ORDER = ['front', 'side', 'material'];\n\nfunction urlFrom(item) {\n  const j = item.json || {};\n  return String(\n    j.secure_url ||\n      j.data?.display_url ||\n      j.data?.url ||\n      j.data?.image?.url ||\n      j.display_url ||\n      j.url ||\n      j.openai_image_url ||\n      '',\n  ).trim();\n}\n\nfunction roleFromTitle(title) {\n  const t = String(title || '').toLowerCase();\n  for (const role of ROLE_ORDER) {\n    if (t.includes(`mannequin-${role}`) || t.includes(`-${role}-`)) return role;\n  }\n  return '';\n}\n\nfunction buildJobs() {\n  try {\n    return $('Build mannequin view jobs').all().map((i) => i.json || {});\n  } catch {\n    return [];\n  }\n}\n\nfunction stampItems() {\n  try {\n    return $('Stamp view binary name').all().map((i) => i.json || {});\n  } catch {\n    return [];\n  }\n}\n\nfunction roleFrom(item, index) {\n  const j = item.json || {};\n  const direct = String(j.view_role || '').trim().toLowerCase();\n  if (direct) return direct;\n\n  const fromTitle = roleFromTitle(j.data?.title || j.title);\n  if (fromTitle) return fromTitle;\n\n  const build = buildJobs();\n  if (build[index]?.view_role) {\n    return String(build[index].view_role).trim().toLowerCase();\n  }\n\n  const stamped = stampItems();\n  if (stamped[index]?.view_role) {\n    return String(stamped[index].view_role).trim().toLowerCase();\n  }\n\n  const key = String(j.generation_key || stamped[index]?.generation_key || build[index]?.generation_key || '');\n  for (const role of ROLE_ORDER) {\n    if (key.includes(`-${role}-`) || key.endsWith(`-${role}`)) return role;\n  }\n\n  if (index >= 0 && index < ROLE_ORDER.length) return ROLE_ORDER[index];\n  return '';\n}\n\nconst uploads = $input.all();\nif (uploads.length < 3) {\n  throw new Error(\n    `Pack gateway mannequin views: expected 3 ImgBB uploads, got ${uploads.length}. ` +\n      'Check OpenAI node mode is \"Run once for each item\" and Build node outputs 3 items.',\n  );\n}\n\nconst byRole = {};\nconst hashByRole = {};\nfor (let index = 0; index < uploads.length; index++) {\n  const item = uploads[index];\n  const role = roleFrom(item, index);\n  const url = urlFrom(item);\n  const hash = String(item.json?.image_sha256 || '').trim();\n  if (!role) {\n    throw new Error(\n      `Upload item #${index} missing view_role. ` +\n        'Expected Build order front/side/material. Re-import workflow Pack script from repo.',\n    );\n  }\n  if (!url) throw new Error(`Upload item missing URL for view_role=${role}`);\n  if (byRole[role]) {\n    throw new Error(`Duplicate view_role=${role} in upload batch`);\n  }\n  if (hash) {\n    const same = Object.entries(hashByRole).find(([, h]) => h === hash);\n    if (same) {\n      throw new Error(\n        `Pack gateway mannequin views: ${role} image bytes match ${same[0]}. ` +\n          'Cloudinary URLs differ, but the file is the same photo (front uploaded three times). ' +\n          'Re-paste Stamp view binary name and Upload AI view to Cloudinary from the repo.',\n      );\n    }\n    hashByRole[role] = hash;\n  }\n  byRole[role] = url;\n}\n\nconst required = ['front', 'side', 'material'];\nfor (const role of required) {\n  if (!byRole[role]) {\n    throw new Error(`Missing upload for view_role=${role}. Got: ${Object.keys(byRole).join(', ')}`);\n  }\n}\n\nconst urls = required.map((r) => byRole[r]);\nconst unique = new Set(urls);\nif (unique.size !== 3) {\n  throw new Error(\n    'Three views must have three different URLs. Same URL was reused (front copied to side/material). ' +\n      `URLs: ${urls.join(' | ')}`,\n  );\n}\n\nconst frontUrl = byRole.front;\nconst sideUrl = byRole.side;\nconst materialUrl = byRole.material;\n\nreturn [\n  {\n    json: {\n      reused_photoroom: true,\n      portal_ai_views: true,\n      gateway_mannequin_views: true,\n      data: {\n        image: { url: frontUrl },\n        url: frontUrl,\n        display_url: frontUrl,\n      },\n      frontUrl,\n      backUrl: sideUrl,\n      sideUrl,\n      materialUrl,\n      product_image_urls: [\n        { role: 'front', url: frontUrl },\n        { role: 'side', url: sideUrl },\n        { role: 'material', url: materialUrl },\n      ],\n      image_views_status: 'READY',\n    },\n  },\n];\n",
+        "jsCode": "// n8n Code node: \"Pack gateway mannequin views\"\n// Mode: Run once for all items — after \"Upload AI view to Cloudinary\" (3 items in, 1 item out).\n// view_role is recovered from Build/Stamp or item index.\n\nconst ROLE_ORDER = ['front', 'side', 'material'];\n\nfunction urlFrom(item) {\n  const j = item.json || {};\n  return String(\n    j.secure_url ||\n      j.data?.display_url ||\n      j.data?.url ||\n      j.data?.image?.url ||\n      j.display_url ||\n      j.url ||\n      j.openai_image_url ||\n      '',\n  ).trim();\n}\n\nfunction roleFromTitle(title) {\n  const t = String(title || '').toLowerCase();\n  for (const role of ROLE_ORDER) {\n    if (t.includes(`mannequin-${role}`) || t.includes(`-${role}-`)) return role;\n  }\n  return '';\n}\n\nfunction buildJobs() {\n  try {\n    return $('Build mannequin view jobs').all().map((i) => i.json || {});\n  } catch {\n    return [];\n  }\n}\n\nfunction stampItems() {\n  try {\n    return $('Stamp view binary name').all().map((i) => i.json || {});\n  } catch {\n    return [];\n  }\n}\n\nfunction roleFrom(item, index) {\n  const j = item.json || {};\n  const direct = String(j.view_role || '').trim().toLowerCase();\n  if (direct) return direct;\n\n  const fromTitle = roleFromTitle(j.data?.title || j.title);\n  if (fromTitle) return fromTitle;\n\n  const build = buildJobs();\n  if (build[index]?.view_role) {\n    return String(build[index].view_role).trim().toLowerCase();\n  }\n\n  const stamped = stampItems();\n  if (stamped[index]?.view_role) {\n    return String(stamped[index].view_role).trim().toLowerCase();\n  }\n\n  const key = String(j.generation_key || stamped[index]?.generation_key || build[index]?.generation_key || '');\n  for (const role of ROLE_ORDER) {\n    if (key.includes(`-${role}-`) || key.endsWith(`-${role}`)) return role;\n  }\n\n  if (index >= 0 && index < ROLE_ORDER.length) return ROLE_ORDER[index];\n  return '';\n}\n\nconst uploads = $input.all();\nif (uploads.length < 2) {\n  throw new Error(\n    `Pack gateway mannequin views: expected front and material uploads, got ${uploads.length}.`,\n  );\n}\n\nconst byRole = {};\nconst hashByRole = {};\nfor (let index = 0; index < uploads.length; index++) {\n  const item = uploads[index];\n  const role = roleFrom(item, index);\n  const url = urlFrom(item);\n  const hash = String(item.json?.image_sha256 || '').trim();\n  if (!role) {\n    throw new Error(\n      `Upload item #${index} missing view_role. ` +\n        'Expected Build order front/side/material. Re-import workflow Pack script from repo.',\n    );\n  }\n  if (!url) throw new Error(`Upload item missing URL for view_role=${role}`);\n  if (role === 'side' && hash && hashByRole.front && hash === hashByRole.front) {\n    continue;\n  }\n  if (byRole[role]) {\n    throw new Error(`Duplicate view_role=${role} in upload batch`);\n  }\n  if (hash && role !== 'side') {\n    const same = Object.entries(hashByRole).find(([, h]) => h === hash);\n    if (same) {\n      throw new Error(\n        `Pack gateway mannequin views: ${role} image bytes match ${same[0]}. ` +\n          'Cloudinary URLs differ, but the file is the same photo (front uploaded three times). ' +\n          'Re-paste Stamp view binary name and Upload AI view to Cloudinary from the repo.',\n      );\n    }\n  }\n  if (hash) hashByRole[role] = hash;\n  byRole[role] = url;\n}\n\nif (!byRole.front || !byRole.material) {\n  throw new Error(\n    `Missing front or material upload. Got: ${Object.keys(byRole).join(', ') || 'none'}`,\n  );\n}\nif (byRole.side && (byRole.side === byRole.front || byRole.side === byRole.material)) {\n  delete byRole.side;\n}\nif (byRole.front === byRole.material) {\n  throw new Error('Front and material URLs are the same file.');\n}\n\nconst frontUrl = byRole.front;\nconst sideUrl = byRole.side || '';\nconst materialUrl = byRole.material;\n\nreturn [\n  {\n    json: {\n      reused_photoroom: true,\n      portal_ai_views: true,\n      gateway_mannequin_views: true,\n      data: {\n        image: { url: frontUrl },\n        url: frontUrl,\n        display_url: frontUrl,\n      },\n      frontUrl,\n      backUrl: sideUrl,\n      sideUrl,\n      materialUrl,\n      side_view_status: sideUrl ? 'side' : 'omitted',\n      product_image_urls: [\n        { role: 'front', url: frontUrl },\n        ...(sideUrl ? [{ role: 'side', url: sideUrl }] : []),\n        { role: 'material', url: materialUrl },\n      ],\n      image_views_status: 'READY',\n    },\n  },\n];\n",
         "mode": "runOnceForAllItems"
       },
       "type": "n8n-nodes-base.code",
@@ -2309,6 +2309,234 @@
           "name": "Shopify account"
         }
       }
+    },
+    {
+      "parameters": {
+        "jsCode": "// n8n Code node: \"Pick side for angle check\"\n// Mode: Run once for all items — after Stamp view binary name.\n// Sends only the side picture to the angle check. Front and material stay on Stamp.\n\nconst stamped = $('Stamp view binary name').all();\nconst sideIndex = stamped.findIndex(\n  (item) => String(item.json?.view_role || '').toLowerCase() === 'side',\n);\nif (sideIndex < 0) {\n  throw new Error('Pick side for angle check: Stamp has no side item.');\n}\nconst side = stamped[sideIndex];\nif (!side.binary || !Object.keys(side.binary).length) {\n  throw new Error('Pick side for angle check: side item has no binary.');\n}\nconst binKey = side.binary.data ? 'data' : Object.keys(side.binary)[0];\nconst buffer = await this.helpers.getBinaryDataBuffer(0, binKey, [side]);\nconst prepared = await this.helpers.prepareBinaryData(buffer, 'side-angle-check.png', 'image/png');\n\nreturn [\n  {\n    json: {\n      view_role: 'side',\n      generation_key: side.json?.generation_key || 'side',\n    },\n    binary: { data: prepared },\n  },\n];\n",
+        "mode": "runOnceForAllItems"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -480,
+        220
+      ],
+      "id": "side-node-cfe006cedddf",
+      "name": "Pick side for angle check"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o",
+          "mode": "list",
+          "cachedResultName": "GPT-4O"
+        },
+        "resource": "image",
+        "operation": "analyze",
+        "text": "Look only at the camera angle of the garment. Ignore color and pattern.\nReturn JSON only: {\"angle\":\"side\"} or {\"angle\":\"front\"}\nUse side only when the body is in profile: one sleeve is visible and the chest is not facing the camera.\nUse front when both sleeves are visible or the chest pocket faces the camera.",
+        "inputType": "base64",
+        "options": {
+          "simplify": true,
+          "detail": "low"
+        },
+        "binaryPropertyName": "data"
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        -300,
+        220
+      ],
+      "id": "side-angle-29698a034a82",
+      "name": "Check side angle",
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// n8n Code node: \"Decide side retry\"\n// Mode: Run once for all items — after Check side angle.\n// angle \"side\" keeps the picture. Anything else retries once from the competitor photo.\n\nfunction visionText(json) {\n  return (\n    json?.output?.[0]?.content?.[0]?.text ||\n    json?.text ||\n    json?.message?.content ||\n    JSON.stringify(json || {})\n  );\n}\n\nfunction sideAngle(raw) {\n  const text = String(raw || '');\n  const start = text.indexOf('{');\n  const end = text.lastIndexOf('}');\n  let angle = '';\n  if (start >= 0 && end > start) {\n    try {\n      angle = String(JSON.parse(text.slice(start, end + 1)).angle || '').toLowerCase();\n    } catch {\n      angle = '';\n    }\n  }\n  if (angle === 'side' || angle === 'profile') return 'side';\n  if (angle === 'front' || angle === 'back') return 'front';\n  const low = text.toLowerCase();\n  if (/\\bside\\b/.test(low) && !/\\bfront\\b/.test(low)) return 'side';\n  return 'front';\n}\n\nconst raw = visionText($input.first()?.json);\nconst angle = sideAngle(raw);\n\nreturn [\n  {\n    json: {\n      side_angle: angle,\n      side_retry: angle !== 'side',\n    },\n  },\n];\n",
+        "mode": "runOnceForAllItems"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -120,
+        220
+      ],
+      "id": "side-node-9acf6f1d285a",
+      "name": "Decide side retry"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "side-needs-retry",
+              "leftValue": "={{ $json.side_retry ? 'yes' : 'no' }}",
+              "rightValue": "yes",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        40,
+        220
+      ],
+      "id": "side-retry-if-1fb2292acf71",
+      "name": "Side needs retry?"
+    },
+    {
+      "parameters": {
+        "jsCode": "// n8n Code node: \"Release stamped views\"\n// Mode: Run once for all items — false branch of \"Side needs retry?\".\n// The first side picture is a real profile. Upload the three stamped files.\n\nconst stamped = $('Stamp view binary name').all();\nconst out = [];\nfor (const item of stamped) {\n  if (!item.binary || !Object.keys(item.binary).length) {\n    throw new Error(\n      `Release stamped views: missing binary for ${item.json?.view_role || 'view'}.`,\n    );\n  }\n  const binKey = item.binary.data ? 'data' : Object.keys(item.binary)[0];\n  const buffer = await this.helpers.getBinaryDataBuffer(0, binKey, [item]);\n  const role = String(item.json?.view_role || 'view');\n  const prepared = await this.helpers.prepareBinaryData(buffer, `mannequin-${role}.png`, 'image/png');\n  out.push({\n    json: { ...item.json, view_role: role },\n    binary: { data: prepared },\n  });\n}\nreturn out;\n",
+        "mode": "runOnceForAllItems"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        80
+      ],
+      "id": "side-node-9a8e1ca506db",
+      "name": "Release stamped views"
+    },
+    {
+      "parameters": {
+        "jsCode": "// n8n Code node: \"Prepare side retry\"\n// Mode: Run once for all items — true branch of \"Side needs retry?\".\n// The retry edits the competitor photo again. It does not edit the front mannequin file.\n\nconst jobs = $('Build mannequin view jobs').all();\nconst side = jobs.find((item) => String(item.json?.view_role || '').toLowerCase() === 'side');\nif (!side?.binary || !Object.keys(side.binary).length) {\n  throw new Error('Prepare side retry: competitor photo for the side job is missing.');\n}\nconst binKey = side.binary.data ? 'data' : Object.keys(side.binary)[0];\nconst buffer = await this.helpers.getBinaryDataBuffer(0, binKey, [side]);\nconst prepared = await this.helpers.prepareBinaryData(buffer, 'side-retry-source.png', 'image/png');\nconst prompt = String(\n  side.json?.side_retry_prompt ||\n    'SIDE VIEW RETRY. Edit the attached competitor photo into a strict 90-degree side profile. Exactly one sleeve. The chest must not face the camera. A front view is a failed edit.',\n);\n\nreturn [\n  {\n    json: {\n      ...side.json,\n      view_role: 'side',\n      prompt,\n      side_attempt: 1,\n      use_source_photo: false,\n    },\n    binary: { data: prepared },\n  },\n];\n",
+        "mode": "runOnceForAllItems"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        360
+      ],
+      "id": "side-node-c516b609f43c",
+      "name": "Prepare side retry"
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "edit",
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-image-1-mini",
+          "mode": "list"
+        },
+        "prompt": "={{ $json.prompt }}",
+        "images": {
+          "values": [
+            {
+              "binaryPropertyName": "data"
+            }
+          ]
+        },
+        "n": 1,
+        "size": "1024x1024",
+        "quality": "low",
+        "options": {
+          "inputFidelity": "low",
+          "background": "opaque"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        400,
+        360
+      ],
+      "id": "retry-side-1622c403614f",
+      "name": "Retry side view",
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// n8n Code node: \"Normalize side retry\"\n// Mode: Run once for each item — after Retry side view.\n// Puts the retried picture on binary.data so the angle check can read it.\n\nconst item = $input.item;\nif (!item?.binary || !Object.keys(item.binary).length) {\n  throw new Error('Normalize side retry: Retry side view returned no image.');\n}\nconst binKey = item.binary.data ? 'data' : Object.keys(item.binary)[0];\nconst idx = typeof $itemIndex === 'number' ? $itemIndex : 0;\nconst buffer = await this.helpers.getBinaryDataBuffer(idx, binKey);\nconst prepared = await this.helpers.prepareBinaryData(buffer, 'side-retry.png', 'image/png');\n\nreturn {\n  json: {\n    view_role: 'side',\n    side_attempt: 1,\n  },\n  binary: { data: prepared },\n};\n",
+        "mode": "runOnceForEachItem"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        360
+      ],
+      "id": "side-node-397d42133e7e",
+      "name": "Normalize side retry"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o",
+          "mode": "list",
+          "cachedResultName": "GPT-4O"
+        },
+        "resource": "image",
+        "operation": "analyze",
+        "text": "Look only at the camera angle of the garment. Ignore color and pattern.\nReturn JSON only: {\"angle\":\"side\"} or {\"angle\":\"front\"}\nUse side only when the body is in profile: one sleeve is visible and the chest is not facing the camera.\nUse front when both sleeves are visible or the chest pocket faces the camera.",
+        "inputType": "base64",
+        "options": {
+          "simplify": true,
+          "detail": "low"
+        },
+        "binaryPropertyName": "data"
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        720,
+        360
+      ],
+      "id": "side-angle-a3b2cd800da0",
+      "name": "Check retried side angle",
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// n8n Code node: \"Apply side result\"\n// Mode: Run once for all items — after Check retried side angle.\n// A real side profile replaces the first side file.\n// A second front is dropped. Generated Back URL stays empty. The front URL is not copied there.\n\nfunction visionText(json) {\n  return (\n    json?.output?.[0]?.content?.[0]?.text ||\n    json?.text ||\n    json?.message?.content ||\n    JSON.stringify(json || {})\n  );\n}\n\nfunction sideAngle(raw) {\n  const text = String(raw || '');\n  const start = text.indexOf('{');\n  const end = text.lastIndexOf('}');\n  let angle = '';\n  if (start >= 0 && end > start) {\n    try {\n      angle = String(JSON.parse(text.slice(start, end + 1)).angle || '').toLowerCase();\n    } catch {\n      angle = '';\n    }\n  }\n  if (angle === 'side' || angle === 'profile') return 'side';\n  if (angle === 'front' || angle === 'back') return 'front';\n  const low = text.toLowerCase();\n  if (/\\bside\\b/.test(low) && !/\\bfront\\b/.test(low)) return 'side';\n  return 'front';\n}\n\nasync function withBinary(item, fileName) {\n  if (!item?.binary || !Object.keys(item.binary).length) {\n    throw new Error(`Apply side result: missing binary for ${item?.json?.view_role || fileName}.`);\n  }\n  const binKey = item.binary.data ? 'data' : Object.keys(item.binary)[0];\n  const buffer = await this.helpers.getBinaryDataBuffer(0, binKey, [item]);\n  const prepared = await this.helpers.prepareBinaryData(buffer, fileName, 'image/png');\n  return prepared;\n}\n\nconst angle = sideAngle(visionText($('Check retried side angle').first().json));\nconst stamped = $('Stamp view binary name').all();\nconst kept = [];\nfor (const item of stamped) {\n  const role = String(item.json?.view_role || '').toLowerCase();\n  if (role === 'side') continue;\n  const prepared = await withBinary.call(this, item, `mannequin-${role}.png`);\n  kept.push({\n    json: { ...item.json, view_role: role },\n    binary: { data: prepared },\n  });\n}\n\nif (angle === 'side') {\n  const retry = $('Normalize side retry').first();\n  const prepared = await withBinary.call(this, retry, 'mannequin-side-retry.png');\n  const sideJson = stamped.find((item) => String(item.json?.view_role || '').toLowerCase() === 'side');\n  kept.push({\n    json: {\n      ...(sideJson?.json || {}),\n      view_role: 'side',\n      side_attempt: 1,\n      generation_key: `${sideJson?.json?.generation_key || 'side'}-retry`,\n    },\n    binary: { data: prepared },\n  });\n}\n\nreturn kept;\n",
+        "mode": "runOnceForAllItems"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        860,
+        360
+      ],
+      "id": "side-node-5dacc7befd7a",
+      "name": "Apply side result"
     }
   ],
   "connections": {
@@ -3107,7 +3335,7 @@
       "main": [
         [
           {
-            "node": "Upload AI view to Cloudinary",
+            "node": "Pick side for angle check",
             "type": "main",
             "index": 0
           }
@@ -3243,6 +3471,123 @@
         [
           {
             "node": "Set Shopify variant stock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick side for angle check": {
+      "main": [
+        [
+          {
+            "node": "Check side angle",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check side angle": {
+      "main": [
+        [
+          {
+            "node": "Decide side retry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decide side retry": {
+      "main": [
+        [
+          {
+            "node": "Side needs retry?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Side needs retry?": {
+      "main": [
+        [
+          {
+            "node": "Prepare side retry",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Release stamped views",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Release stamped views": {
+      "main": [
+        [
+          {
+            "node": "Upload AI view to Cloudinary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare side retry": {
+      "main": [
+        [
+          {
+            "node": "Retry side view",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry side view": {
+      "main": [
+        [
+          {
+            "node": "Normalize side retry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize side retry": {
+      "main": [
+        [
+          {
+            "node": "Check retried side angle",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check retried side angle": {
+      "main": [
+        [
+          {
+            "node": "Apply side result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply side result": {
+      "main": [
+        [
+          {
+            "node": "Upload AI view to Cloudinary",
             "type": "main",
             "index": 0
           }

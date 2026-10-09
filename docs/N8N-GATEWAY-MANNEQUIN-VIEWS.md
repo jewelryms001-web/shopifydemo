@@ -12,6 +12,12 @@ Analyze image
        false → Generate mannequin view (front + side only, gpt-image-1-mini, quality low)
               → Join
   → Stamp view binary name
+  → Pick side for angle check          (side file only)
+  → Check side angle                   (front profile is rejected)
+       side  → Release stamped views → Upload
+       front → Prepare side retry      (competitor photo again, not the front file)
+              → Retry side view → Check retried side angle
+              → Apply side result       (still a front: Generated Back URL stays empty)
   → Upload AI view to Cloudinary       (Run once for **each** item)
   → Merge Cloudinary view metadata     (material URL is a center crop of the real photo)
   → Pack gateway mannequin views       (1 run — fails if 3 URLs are not unique)
@@ -66,7 +72,11 @@ A stripe or check seen in the photo wins. A title that already says stripe or pl
 - **Stripe** (title or color contains stripe or pinstripe): thin lines, same direction, thickness, and spacing as the attached photo. The prompt does not force the lines to be vertical. A slash colorway such as `White / Blue` names both colors and says both must stay visible on the body, sleeves, collar, and pocket. A plain white shirt or a plain blue shirt is a failed edit. Do not widen the lines into bold bands.
 - **Check, plaid, gingham, tartan, or windowpane**: keep the grid, square size, and color order. Do not turn it into stripes or a solid.
 - **Other print words**: keep that print and its scale.
-- **Otherwise**: **SOLID color**. Do not add a check, stripe, windowpane, or dot. A fine weave is not a design.
+- **Otherwise**: copy the cloth in the attached photo. Solid is used only when Analyze image returns `surface: solid`.
+
+**Generated Back URL** is the side view. The column name is old. After the side file is created, Check side angle asks if it is a profile. A front-facing result is edited once more from the competitor photo. If that retry is still a front, the side file is dropped and Generated Back URL is left empty. The front URL is not copied into that column.
+
+**Generated Material URL** is not drawn by Generate mannequin view. That item skips the model. Cloudinary crops the center of the competitor photo.
 
 High and low quality both follow those words. The material view is a center crop of the downloaded product photo, so it stays exact. Front and side are an edit of that same file. On the Everlane linen (`White / Blue`) the front came back plain white and the side came back solid light blue. On the washed poplin check (`Skywriting/multi`) both views came back solid blue. The material crops still showed the real stripe and the real grid, so the download URL was the right photo. The edit had been told the cloth was solid.
 
