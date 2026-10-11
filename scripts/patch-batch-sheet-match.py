@@ -3,6 +3,13 @@
 import json
 from pathlib import Path
 
+import sys
+
+_SCRIPTS = Path(__file__).resolve().parent
+if str(_SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS))
+from workflow_json_io import write_workflow
+
 WORKFLOW = Path(__file__).resolve().parents[1] / "ShopifyProductAdd.V2.json"
 
 
@@ -26,7 +33,7 @@ def main() -> None:
                 value["Batch run"] = "DONE"
                 cols["value"] = value
                 changed += 1
-    WORKFLOW.write_text(json.dumps(wf, indent=2) + "\n", encoding="utf-8")
+    write_workflow(WORKFLOW, wf)
     print(f"Patched sheet match + Batch run DONE ({changed} changes) -> {WORKFLOW}")
 
 

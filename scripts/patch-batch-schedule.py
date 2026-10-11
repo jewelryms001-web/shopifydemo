@@ -4,8 +4,16 @@ import json
 import uuid
 from pathlib import Path
 
+import sys
+
+_SCRIPTS = Path(__file__).resolve().parent
+if str(_SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS))
+from workflow_json_io import write_workflow
+
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / "ShopifyProductAdd.V2.json"
+PORTAL_WORKFLOW = ROOT / "PortalShopiProAddV5.10.7.json"
 VALIDATE_JS = (ROOT / "scripts/n8n-validate-sheet-row.js").read_text(encoding="utf-8")
 BATCH_ROUTE_JS = (ROOT / "scripts/n8n-batch-route.js").read_text(encoding="utf-8")
 
@@ -165,8 +173,14 @@ def main() -> None:
         "main": [[{"node": "Validate sheet row", "type": "main", "index": 0}]]
     }
 
-    WORKFLOW.write_text(json.dumps(wf, indent=2) + "\n", encoding="utf-8")
+    write_workflow(WORKFLOW, wf)
     print(f"Patched {WORKFLOW}")
+
+    if PORTAL_WORKFLOW.is_file():
+        portal = json.loads(PORTAL_WORKFLOW.read_text(encoding="utf-8"))
+        patch_validate(portal["nodes"])
+        write_workflow(PORTAL_WORKFLOW, portal)
+        print(f"Synced Validate sheet row JS -> {PORTAL_WORKFLOW.name}")
 
 
 if __name__ == "__main__":

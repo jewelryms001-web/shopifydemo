@@ -4,6 +4,13 @@ import json
 import re
 from pathlib import Path
 
+import sys
+
+_SCRIPTS = Path(__file__).resolve().parent
+if str(_SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS))
+from workflow_json_io import write_workflow
+
 ROOT = Path(__file__).resolve().parent.parent
 EXTRACTORS = (ROOT / "scripts" / "n8n-scrape-extractors.js").read_text()
 EXTRACTORS = re.sub(r"\nif \(typeof module.*", "", EXTRACTORS)
@@ -254,7 +261,7 @@ def patch_workflow(path: Path) -> None:
                 if "structured_extract" not in user:
                     vals[1]["content"] = user.rstrip() + AI_USER_SUFFIX
 
-    path.write_text(json.dumps(data, indent=2) + "\n")
+    write_workflow(path, data)
     print("Patched production scrape pipeline into", path)
 
 
