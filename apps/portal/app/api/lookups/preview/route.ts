@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { detectUnisexFromUrl, parseAudienceGender, resolveLookupGender } from '@/lib/audience-gender';
-import { computeProductEnrichment } from '@/lib/lookup-enrich';
+import { buildSheetWritePreview, computeProductEnrichment } from '@/lib/lookup-enrich';
 import { getSessionUserId } from '@/lib/qa-auth';
 import { peekProductUrl, type ProductPeek } from '@/lib/product-peek';
 import type { AudienceChoice } from '@/lib/audience-gender';
@@ -115,31 +115,31 @@ export async function POST(req: Request) {
     audienceGender: lookupGender,
   });
 
-  const sheetStarterKeys = [
-    'Vendor',
-    'Type',
-    'Collection',
-    'Variant preset ID',
-    'Option 1 name',
-    'Option 1 values',
-    'Option 2 name',
-    'Option 2 values',
-    'Prompt ID',
-    'Shopify Category',
-    'Target audience',
-    'Disclosure preset ID',
-    'Disclosures',
-  ] as const;
+  const { sheetWritePreview, missingKeys, missingCriticalKeys } =
+    buildSheetWritePreview(enrichment);
 
-  const starterPack: Record<string, string> = {};
-  for (const k of sheetStarterKeys) {
-    starterPack[k] = enrichment[k] ?? '';
-  }
+  const titleUsed =
+    typedTitle ||
+    (peek?.ok ? peek.title : '') ||
+    '';
+  const descriptionUsed = [typedDescription, peek?.ok ? peek.description : '', peek?.ok ? peek.productType : '']
+    .filter(Boolean)
+    .join(' ');
 
   return NextResponse.json({
     enrichment,
     matched: { ...matched, audienceSource },
-    starterPack,
+    /** @deprecated use sheetWritePreview — kept for older clients */
+    starterPack: sheetWritePreview,
+    sheetWritePreview,
+    missingKeys,
+    missingCriticalKeys,
+    inputsUsed: {
+      title: titleUsed,
+      description: descriptionUsed,
+      titleFromPeek: Boolean(!typedTitle && peek?.ok && peek.title),
+      descriptionFromPeek: Boolean(!typedDescription && peek?.ok && peek.description),
+    },
     audienceGender: lookupGender,
     audienceSource,
     peek: peekSummary(peek),

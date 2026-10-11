@@ -2283,6 +2283,41 @@
   word-break: break-word;
 }
 
+.lookupPreviewSection {
+  margin-top: 0.85rem;
+}
+
+.lookupSectionTitle {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: 0 0 0.35rem;
+}
+
+.lookupDlRowMissing dt,
+.lookupDlRowMissing dd {
+  opacity: 0.85;
+}
+
+.lookupMissing {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.lookupPromptText {
+  display: block;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  max-height: 6rem;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  padding: 0.35rem 0.5rem;
+  background: var(--surface-2, rgba(0, 0, 0, 0.04));
+  border-radius: 4px;
+}
+
 .lookupMatchList {
   list-style: disc;
   margin-left: 1.1rem;

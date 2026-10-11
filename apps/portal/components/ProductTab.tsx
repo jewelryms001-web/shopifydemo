@@ -275,7 +275,16 @@ export function ProductTab() {
   const [audienceChoice, setAudienceChoice] = useState<AudienceChoice>('auto');
   const [lookupPreview, setLookupPreview] = useState<{
     starterPack: Record<string, string>;
+    sheetWritePreview?: Record<string, string>;
     matched: Record<string, unknown>;
+    missingKeys?: string[];
+    missingCriticalKeys?: string[];
+    inputsUsed?: {
+      title?: string;
+      description?: string;
+      titleFromPeek?: boolean;
+      descriptionFromPeek?: boolean;
+    };
   } | null>(null);
   const [lookupPreviewLoading, setLookupPreviewLoading] = useState(false);
   const [competitorTitle, setCompetitorTitle] = useState('');
@@ -692,8 +701,19 @@ export function ProductTab() {
         return;
       }
       setLookupPreview({
-        starterPack: data.starterPack as Record<string, string>,
+        starterPack: (data.sheetWritePreview ?? data.starterPack) as Record<string, string>,
+        sheetWritePreview: data.sheetWritePreview as Record<string, string> | undefined,
         matched: data.matched as Record<string, unknown>,
+        missingKeys: data.missingKeys as string[] | undefined,
+        missingCriticalKeys: data.missingCriticalKeys as string[] | undefined,
+        inputsUsed: data.inputsUsed as
+          | {
+              title?: string;
+              description?: string;
+              titleFromPeek?: boolean;
+              descriptionFromPeek?: boolean;
+            }
+          | undefined,
       });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Lookup preview failed');
@@ -955,7 +975,7 @@ export function ProductTab() {
               className={styles.textToolBtn}
               onClick={() => void checkLookupsBeforeRun()}
               disabled={running || lookupPreviewLoading || !url.trim()}
-              title="See Type, Collection, and Shopify taxonomy (name + GID) before Run"
+              title="See full portal lookup pack (vendor, prompts, taxonomy) before Run"
             >
               <Search size={14} aria-hidden />
               {lookupPreviewLoading ? 'Checking lookups…' : 'Check lookups before Run'}
@@ -963,8 +983,11 @@ export function ProductTab() {
           )}
           {lookupPreview && (
             <LookupPreviewResult
-              starterPack={lookupPreview.starterPack}
-              matched={lookupPreview.matched}
+              starterPack={lookupPreview.sheetWritePreview ?? lookupPreview.starterPack}
+              matched={lookupPreview.matched as Parameters<typeof LookupPreviewResult>[0]['matched']}
+              missingKeys={lookupPreview.missingKeys}
+              missingCriticalKeys={lookupPreview.missingCriticalKeys}
+              inputsUsed={lookupPreview.inputsUsed}
               title="Lookup preview (same as sheet starter pack on Run)"
             />
           )}
