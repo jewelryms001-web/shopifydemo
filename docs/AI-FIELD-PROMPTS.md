@@ -34,9 +34,17 @@ Scraped title/description are **reference facts only**. AI must **paraphrase** b
 
 The **AI write listing** node reads `ai_field_prompts` from **Active product row**.
 
+### Portal-first runs (main path)
+
+On **Run**, the portal should write **Prompt ID** and all **Prompt *** columns (`Prompt Title`, …) from the same lookup library as the **Lookups** tab (`sheet-prompt-library.csv` / DB `prompt_library`).
+
+If only **Prompt ID** is on the sheet and **Prompt Title** is empty (common with `PORTAL_SHEET_PREP=url-only` or broken sheet formulas), n8n **Active product row** fills prompts from embedded **PromptLibrary** using **Prompt ID**, then falls back to `generic-fashion-qa90` / `default`.
+
+Unknown product types should get **`generic-fashion-qa90`** until you add a dedicated row in **Lookups → prompt_library**.
+
 ### Where to edit in n8n
 
-1. **Active product row** — builds `ai_field_prompts` from sheet + defaults
+1. **Active product row** — builds `ai_field_prompts` from sheet columns, **Prompt ID → library**, then defaults
 2. **AI write listing** — user message lists each key + its prompt
 
 To change **defaults for all products**, edit the Code in **Active product row** (`defaults` object).

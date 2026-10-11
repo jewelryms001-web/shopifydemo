@@ -83,6 +83,45 @@ export const LOOKUP_DATASET_IDS = [
 
 export type LookupDatasetId = (typeof LOOKUP_DATASET_IDS)[number];
 
+/** Written to Google Sheet on portal Run (enrich + url-only lookup patch). */
+export const PORTAL_LOOKUP_WRITE_KEYS = [
+  'Vendor',
+  'Product category',
+  'Type',
+  'Variant profile',
+  'Variant preset ID',
+  'Option 1 name',
+  'Option 1 values',
+  'Option 2 name',
+  'Option 2 values',
+  'Option 3 name',
+  'Option 3 values',
+  'Collection',
+  'Target audience',
+  'Shopify Category',
+  'Disclosure preset ID',
+  'Disclosures',
+  'Prompt ID',
+  'Prompt Title',
+  'Prompt Description',
+  'Prompt Tags',
+  'Prompt SEO title',
+  'Prompt SEO description',
+  'Prompt Image alt',
+  'Prompt Category',
+] as const;
+
+export function pickLookupWriteColumns(
+  enrichment: Record<string, string>,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const k of PORTAL_LOOKUP_WRITE_KEYS) {
+    const v = String(enrichment[k] ?? '').trim();
+    if (v) out[k] = v;
+  }
+  return out;
+}
+
 export function getLookupCacheSource() {
   return cacheSource;
 }
