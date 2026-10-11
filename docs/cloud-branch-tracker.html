@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cloud branch tracker — features, notes, accuracy</title>
+  <style>
+    :root {
+      --bg: #0c0c10;
+      --panel: #14141c;
+      --text: #ececf1;
+      --muted: #9ca3af;
+      --border: rgba(255,255,255,0.08);
+      --accent: #c8f542;
+      --w5: #f87171;
+      --w4: #fb923c;
+      --w3: #fbbf24;
+      --w2: #34d399;
+      --w1: #60a5fa;
+      --radius: 12px;
+      --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    header {
+      padding: 1.5rem clamp(1rem, 4vw, 2.5rem);
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, #12121a, var(--bg));
+    }
+    header h1 { font-size: 1.35rem; margin: 0 0 0.35rem; letter-spacing: -0.02em; }
+    header p { margin: 0; color: var(--muted); font-size: 0.92rem; max-width: 72ch; }
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center;
+      padding: 1rem clamp(1rem, 4vw, 2.5rem);
+      border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; background: rgba(12,12,16,0.92);
+      backdrop-filter: blur(10px); z-index: 10;
+    }
+    .toolbar label { font-size: 0.85rem; color: var(--muted); }
+    .toolbar input, .toolbar select {
+      background: var(--panel); border: 1px solid var(--border);
+      color: var(--text); padding: 0.45rem 0.65rem; border-radius: 8px;
+      font-size: 0.88rem;
+    }
+    .toolbar input { min-width: 220px; flex: 1; max-width: 360px; }
+    .legend {
+      display: flex; flex-wrap: wrap; gap: 0.5rem; font-size: 0.78rem;
+    }
+    .legend span {
+      padding: 0.2rem 0.55rem; border-radius: 999px; border: 1px solid var(--border);
+    }
+    .w5 { background: rgba(248,113,113,0.15); color: #fecaca; }
+    .w4 { background: rgba(251,146,60,0.15); color: #fed7aa; }
+    .w3 { background: rgba(251,191,36,0.12); color: #fde68a; }
+    .w2 { background: rgba(52,211,153,0.12); color: #a7f3d0; }
+    .w1 { background: rgba(96,165,250,0.12); color: #bfdbfe; }
+    main { padding: 1rem clamp(1rem, 4vw, 2.5rem) 3rem; }
+    .weight-section { margin-bottom: 2rem; }
+    .weight-section h2 {
+      font-size: 1rem; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--muted); margin: 0 0 0.75rem;
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .weight-section h2 .badge {
+      font-size: 0.75rem; padding: 0.15rem 0.5rem; border-radius: 6px;
+    }
+    .cards { display: grid; gap: 0.85rem; }
+    @media (min-width: 900px) {
+      .cards { grid-template-columns: repeat(2, 1fr); }
+    }
+    article.card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 1rem 1.1rem;
+    }
+    article.card[data-hidden="true"] { display: none; }
+    .card-head { display: flex; justify-content: space-between; gap: 0.5rem; align-items: flex-start; }
+    .branch {
+      font-family: ui-monospace, "Cascadia Code", monospace;
+      font-size: 0.82rem; word-break: break-all; color: var(--accent);
+    }
+    .status {
+      font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em;
+      padding: 0.2rem 0.45rem; border-radius: 6px; white-space: nowrap;
+      background: rgba(255,255,255,0.06); color: var(--muted);
+    }
+    .status.merged { color: #86efac; background: rgba(52,211,153,0.12); }
+    .status.open { color: #fde68a; background: rgba(251,191,36,0.12); }
+    .title { font-weight: 600; margin: 0.5rem 0 0.35rem; font-size: 0.95rem; }
+    ul { margin: 0.35rem 0 0; padding-left: 1.15rem; font-size: 0.88rem; }
+    li { margin: 0.25rem 0; }
+    .accuracy {
+      margin-top: 0.65rem; padding-top: 0.65rem; border-top: 1px dashed var(--border);
+      font-size: 0.85rem;
+    }
+    .accuracy strong { color: var(--text); }
+    .accuracy .tag {
+      display: inline-block; margin-right: 0.35rem; margin-top: 0.25rem;
+      font-size: 0.75rem; padding: 0.1rem 0.4rem; border-radius: 4px;
+      background: rgba(255,255,255,0.06);
+    }
+    .tag.ok { color: #86efac; }
+    .tag.warn { color: #fde68a; }
+    .tag.fail { color: #fca5a5; }
+    footer {
+      padding: 1rem clamp(1rem, 4vw, 2.5rem);
+      border-top: 1px solid var(--border); color: var(--muted); font-size: 0.8rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Cloud agent branch tracker</h1>
+    <p>
+      Notes, shipped features, and accuracy signals grouped by <strong>branch name</strong>,
+      sorted by <strong>weight</strong> (5 = core product / revenue path → 1 = plan &amp; polish).
+      Update this file when a Cloud/Clouddocs branch lands or when QA proves accuracy on a retailer.
+    </p>
+  </header>
+
+  <div class="toolbar">
+    <label for="q">Search branch</label>
+    <input id="q" type="search" placeholder="e.g. ai-views, vendor, batch…" autocomplete="off">
+    <label for="w">Min weight</label>
+    <select id="w">
+      <option value="1">All (1–5)</option>
+      <option value="2">≥ 2</option>
+      <option value="3">≥ 3</option>
+      <option value="4">≥ 4</option>
+      <option value="5">5 only</option>
+    </select>
+    <div class="legend">
+      <span class="w5">5 Core</span>
+      <span class="w4">4 Platform</span>
+      <span class="w3">3 UX / data</span>
+      <span class="w2">2 Reliability</span>
+      <span class="w1">1 Plan / doc</span>
+    </div>
+  </div>
+
+  <main id="root"></main>
+
+  <footer>
+    File: <code>docs/cloud-branch-tracker.html</code> · Anchor branch:
+    <code>Clouddocs-price-and-ai-views-6a4f</code> · Repo: Showrav88/shopifydemo
+  </footer>
+
+  <script>
+    /** @typedef {{ branch: string, weight: number, status: string, title: string, features: string[], notes: string[], accuracy: { label: string, level: 'ok'|'warn'|'fail' }[] }} Entry */
+
+    /** @type {Entry[]} */
+    const ENTRIES = [
+      {
+        branch: 'Clouddocs-price-and-ai-views-6a4f',
+        weight: 5,
+        status: 'merged',
+        title: 'AI product views — multi-provider, Cloudinary, n8n 3-image Shopify',
+        features: [
+          'Portal generate AI views (Cloudflare img2img + Gemini vision)',
+          'Cloudinary storage on Render (ImgBB fallback)',
+          'Sheet columns: Front / Back / Material URLs + Image views status',
+          'n8n: List → Download → Prepare → Upload ×3 (per-item Code mode)',
+          'Connect tab live provider tests',
+        ],
+        notes: [
+          'Primary doc: docs/AI-PRODUCT-VIEWS-PLAN.md',
+          'Run once for each item on Download/Prepare; return { json } not [{ json }]',
+          'Portal path skips Photoroom when skipPhotoroom + Cloudinary URLs',
+        ],
+        accuracy: [
+          { label: 'Everlane / shopify.json scrape', level: 'ok' },
+          { label: '3 Shopify CDN images on product', level: 'ok' },
+          { label: 'QA copyright (oxford/shirts)', level: 'warn' },
+          { label: 'Free Cloudflare Runway img2img', level: 'fail' },
+        ],
+      },
+      {
+        branch: 'Cloudproduct-views-gen-6a4f',
+        weight: 5,
+        status: 'merged',
+        title: 'OpenAI 3-view generation + n8n portal hook',
+        features: ['Early 3-view worker', 'Portal webhook to generate views', 'Sheet write-back for URLs'],
+        notes: ['Superseded in part by Cloudflare + Cloudinary on Clouddocs branch'],
+        accuracy: [{ label: 'End-to-end on pilot tenant', level: 'warn' }],
+      },
+      {
+        branch: 'Cloudmodel-faces-imgbb-6a4f',
+        weight: 5,
+        status: 'merged',
+        title: 'Model faces CRUD + Model face ID on run',
+        features: ['Postgres model faces', 'ImgBB upload from portal', 'Sheet Model face ID on prep'],
+        notes: ['Front face required; ¾/side/material optional in UI'],
+        accuracy: [{ label: 'Face lock in generated front', level: 'warn' }],
+      },
+      {
+        branch: 'Cloudvercel-n8n-sheet-6a4f',
+        weight: 5,
+        status: 'open',
+        title: 'Portal ↔ n8n ↔ Google Sheet orchestration',
+        features: ['Sheet prep on Run (RETRY)', 'Webhook per URL', 'Poll sheet from portal'],
+        notes: ['Base env: PORTAL_PUBLIC_URL, PORTAL_WEBHOOK_SECRET'],
+        accuracy: [{ label: 'Single-URL Run stability', level: 'ok' }],
+      },
+      {
+        branch: 'Cloudproduct-tab-ui-6a4f',
+        weight: 4,
+        status: 'merged',
+        title: 'Vendor on sheet + Force browser on Product tab',
+        features: [
+          'n8n writes Vendor on Update sheet scraped',
+          'Portal vendor fallback from domain lookup map',
+          'Force browser YES/NO/Auto dropdown on Run',
+        ],
+        notes: ['Re-import workflow JSON after merge to main'],
+        accuracy: [
+          { label: 'everlane.com → Vendor Everlane on sheet', level: 'warn' },
+          { label: 'Lookup preview vs sheet parity', level: 'ok' },
+        ],
+      },
+      {
+        branch: 'Cloudbatch-peek-gender-6a4f',
+        weight: 4,
+        status: 'merged',
+        title: 'Batch peek, audience, Run batch → n8n',
+        features: ['Peek before batch', 'Unisex URL handling', 'Sequential webhook dispatch'],
+        notes: ['Check URLs grid before GO'],
+        accuracy: [{ label: 'Audience auto-pick when confident', level: 'ok' }],
+      },
+      {
+        branch: 'Cloudbatch-schema-validator-6a4f',
+        weight: 4,
+        status: 'merged',
+        title: 'Batch CSV schema + 30-URL validator',
+        features: ['Template CSV', 'Portal validation API', 'Duplicate URL safety'],
+        notes: ['docs/BATCH-UPLOAD-AND-MULTI-TENANT-PLAN.md'],
+        accuracy: [{ label: 'Invalid row rejection', level: 'ok' }],
+      },
+      {
+        branch: 'Cloudportal-history-analytics-tabs-6a4f',
+        weight: 4,
+        status: 'merged',
+        title: 'History & Analytics main tabs',
+        features: ['Postgres run snapshots', 'By-vendor analytics', 'QA auth gate'],
+        notes: ['Backfill from sheet API'],
+        accuracy: [{ label: 'Analytics with empty history', level: 'warn' }],
+      },
+      {
+        branch: 'Cloudfix-portal-scrape-sync-6a4f',
+        weight: 4,
+        status: 'merged',
+        title: 'Portal workflow JSON sync with production scrape',
+        features: ['patch-production-scrape.py', 'Extractor parity portal ↔ n8n'],
+        notes: ['CI dry-sync on workflow JSON'],
+        accuracy: [{ label: 'Fashion Nova variants', level: 'warn' }],
+      },
+      {
+        branch: 'Cloudfix-fashionnova-scrape-price-variants-6a4f',
+        weight: 4,
+        status: 'merged',
+        title: 'Fashion Nova price + variant matrix',
+        features: ['Shopify embed extractor', 'Competitor price on sheet'],
+        notes: [],
+        accuracy: [{ label: 'FN variant count vs live site', level: 'ok' }],
+      },
+      {
+        branch: 'Cloudfix-rest-variant-cap-6a4f',
+        weight: 4,
+        status: 'merged',
+        title: 'Shopify REST 100-variant cap',
+        features: ['Cap + warn in variant builder', 'uk-jeans presets'],
+        notes: [],
+        accuracy: [{ label: '>100 variant products', level: 'warn' }],
+      },
+      {
+        branch: 'Cloudaudience-gender-ui-6a4f',
+        weight: 3,
+        status: 'merged',
+        title: 'Audience picker (Men / Women / Kids / Unisex)',
+        features: ['Product tab picker', 'URL + page inference'],
+        notes: ['Unisex collection requires manual pick'],
+        accuracy: [{ label: 'Everlane /mens/ paths', level: 'ok' }],
+      },
+      {
+        branch: 'Cloudtaxonomy-suggest-preview-6a4f',
+        weight: 3,
+        status: 'merged',
+        title: 'Shopify taxonomy GID suggest + preview',
+        features: ['Taxonomy index', 'Lookup preview shows GID + path'],
+        notes: ['docs/SHOPIFY-TAXONOMY.md'],
+        accuracy: [{ label: 'Shirts vs polo GID', level: 'warn' }],
+      },
+      {
+        branch: 'Cloudfix-everlane-oxford-qa-6a4f',
+        weight: 3,
+        status: 'merged',
+        title: 'Everlane oxford QA / overlap tuning',
+        features: ['Prompt + overlap thresholds'],
+        notes: [],
+        accuracy: [{ label: 'Oxford QA PASS ≥90', level: 'warn' }],
+      },
+      {
+        branch: 'Cloudprompt-womens-jeans-qa95-6a4f',
+        weight: 3,
+        status: 'merged',
+        title: 'womens-jeans-qa90 prompt strength',
+        features: ['Prompt library row', 'Copyright QA'],
+        notes: [],
+        accuracy: [{ label: 'Jeans overlap %', level: 'ok' }],
+      },
+      {
+        branch: 'Cloudvariant-provenance-labels-6a4f',
+        weight: 3,
+        status: 'merged',
+        title: 'Portal preset vs scrape variant labels',
+        features: ['Variant build source on sheet', 'UI field groups'],
+        notes: [],
+        accuracy: [{ label: 'Source=scrape when matrix present', level: 'ok' }],
+      },
+      {
+        branch: 'Cloudfix-poll-502-after-pass-6a4f',
+        weight: 2,
+        status: 'merged',
+        title: 'Job poll 502 after QA pass',
+        features: ['Async finalize', 'Reconcile endpoint'],
+        notes: [],
+        accuracy: [{ label: 'Complete after PASS on Render', level: 'ok' }],
+      },
+      {
+        branch: 'Cloudfix-delete-run-ui-reconcile-6a4f',
+        weight: 2,
+        status: 'merged',
+        title: 'Delete run + History reconcile',
+        features: ['Stop waiting', 'Clear tab cache'],
+        notes: [],
+        accuracy: [{ label: 'History after Stop', level: 'ok' }],
+      },
+      {
+        branch: 'Cloudceo-deck-portal-costs-6a4f',
+        weight: 1,
+        status: 'merged',
+        title: 'CEO deck — portal costs & narrative',
+        features: ['Slide HTML', 'Hosting $ estimates'],
+        notes: ['Competitive positioning vs Matrixify / CSV tools'],
+        accuracy: [{ label: 'N/A (marketing)', level: 'ok' }],
+      },
+      {
+        branch: 'Cloudplan-batch-upload-multitenant-6a4f',
+        weight: 1,
+        status: 'merged',
+        title: 'Plan: batch + multi-tenant',
+        features: ['Written plan only'],
+        notes: ['Future: tenant isolation, 30×3 image cost'],
+        accuracy: [{ label: 'Plan doc', level: 'ok' }],
+      },
+      {
+        branch: 'Clouddev-bug-list-portal-6a4f',
+        weight: 1,
+        status: 'merged',
+        title: 'Dev bug list in portal',
+        features: ['Internal bug CRUD tab'],
+        notes: ['QA testers only'],
+        accuracy: [{ label: 'N/A', level: 'ok' }],
+      },
+    ];
+
+    const WEIGHT_META = {
+      5: { label: 'Weight 5 — Core pipeline', cls: 'w5', hint: 'AI views, sheet run, Shopify draft, model faces' },
+      4: { label: 'Weight 4 — Platform', cls: 'w4', hint: 'Batch, history, scrape engine, vendor sheet' },
+      3: { label: 'Weight 3 — UX & catalog quality', cls: 'w3', hint: 'Audience, taxonomy, QA prompts, variants' },
+      2: { label: 'Weight 2 — Reliability', cls: 'w2', hint: 'Poll, reconcile, 429, empty JSON' },
+      1: { label: 'Weight 1 — Plans & narrative', cls: 'w1', hint: 'Docs, CEO deck, roadmaps' },
+    };
+
+    function render() {
+      const q = document.getElementById('q').value.trim().toLowerCase();
+      const minW = Number(document.getElementById('w').value);
+      const root = document.getElementById('root');
+      root.innerHTML = '';
+
+      for (let w = 5; w >= 1; w--) {
+        if (w < minW) continue;
+        const meta = WEIGHT_META[w];
+        const items = ENTRIES.filter((e) => e.weight === w).sort((a, b) => a.branch.localeCompare(b.branch));
+        const section = document.createElement('section');
+        section.className = 'weight-section';
+        section.dataset.weight = String(w);
+        section.innerHTML = `<h2><span class="badge ${meta.cls}">${meta.label}</span> ${meta.hint}</h2>`;
+        const cards = document.createElement('div');
+        cards.className = 'cards';
+
+        for (const e of items) {
+          const hay = [e.branch, e.title, ...e.features, ...e.notes].join(' ').toLowerCase();
+          const hidden = (q && !hay.includes(q));
+          const art = document.createElement('article');
+          art.className = 'card';
+          art.dataset.hidden = hidden ? 'true' : 'false';
+          art.dataset.weight = String(e.weight);
+          art.innerHTML = `
+            <div class="card-head">
+              <div class="branch">${e.branch}</div>
+              <span class="status ${e.status}">${e.status}</span>
+            </div>
+            <p class="title">${e.title}</p>
+            <ul>${e.features.map((f) => `<li>${f}</li>`).join('')}</ul>
+            ${e.notes.length ? `<ul>${e.notes.map((n) => `<li><em>${n}</em></li>`).join('')}</ul>` : ''}
+            <div class="accuracy">
+              <strong>Accuracy / QA</strong><br>
+              ${e.accuracy.map((a) => `<span class="tag ${a.level}">${a.label}</span>`).join('')}
+            </div>
+          `;
+          cards.appendChild(art);
+        }
+        if (cards.children.length) {
+          section.appendChild(cards);
+          root.appendChild(section);
+        }
+      }
+    }
+
+    document.getElementById('q').addEventListener('input', render);
+    document.getElementById('w').addEventListener('change', render);
+    render();
+  </script>
+</body>
+</html>
