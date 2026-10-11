@@ -6,6 +6,13 @@ import json
 import uuid
 from pathlib import Path
 
+import sys
+
+_SCRIPTS = Path(__file__).resolve().parent
+if str(_SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS))
+from workflow_json_io import write_workflow
+
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOWS = [
     ROOT / "ShopifyProductAdd.V2.json",
@@ -79,7 +86,7 @@ def patch_workflow(path: Path) -> None:
     conn[STOCK_HTTP] = {"main": [[{"node": WAIT_NAME, "type": "main", "index": 0}]]}
     conn[WAIT_NAME] = {"main": [[{"node": BATCH_NAME, "type": "main", "index": 0}]]}
 
-    path.write_text(json.dumps(data, indent=2) + "\n")
+    write_workflow(path, data)
     print(f"Patched variant stock rate limit into {path.name}")
 
 
