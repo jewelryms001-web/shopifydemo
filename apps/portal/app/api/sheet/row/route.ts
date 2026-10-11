@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { findSheetRowByUrl } from '@/lib/google-sheets';
+import { resolveVendorFromUrl } from '@/lib/lookup-enrich';
 import { imageViewsSummary, resolveGeneratedFrontUrl } from '@/lib/image-views';
 import {
   isSheetRowComplete,
@@ -48,7 +49,7 @@ export async function GET(req: Request) {
       imageViewsStatus: views.status,
       modelFaceId: views.modelFaceId,
       shopifyProductUrl: shopify,
-      vendor: row['Vendor'] || '',
+      vendor: product.vendor || resolveVendorFromUrl(url),
     };
 
     return NextResponse.json({

@@ -7,6 +7,7 @@ import type { ProductRecord } from './product-types';
 import { describeTaxonomyGid } from './taxonomy-suggest';
 import { EMPTY_PRODUCT } from './product-types';
 import { enrichProductVariantProvenance } from './variant-source';
+import { resolveVendorFromUrl } from './lookup-enrich';
 
 /** Map Google Sheet header row → ProductRecord (same columns as sheet-products.csv). */
 /** Fill gaps in a saved snapshot from the live sheet (e.g. Shopify URL written after early snapshot). */
@@ -44,6 +45,7 @@ export function mergeProductFromLiveSheet(
     if (!String(out[key] || '').trim() && live[key]) out[key] = live[key];
   }
   if (out.status === 'DRAFT' && live.status) out.status = live.status;
+  if (!String(out.vendor || '').trim() && live.vendor) out.vendor = live.vendor;
   return out;
 }
 
@@ -59,11 +61,17 @@ export function mapSheetRowToProduct(
     return Number.isFinite(n) ? n : null;
   };
 
+  const urlForRow = g('Product URL') || productUrl;
+  let vendor = g('Vendor');
+  if (!vendor && urlForRow.startsWith('http')) {
+    vendor = resolveVendorFromUrl(urlForRow);
+  }
+
   const out: ProductRecord = {
     ...EMPTY_PRODUCT,
-    productUrl: g('Product URL') || productUrl,
+    productUrl: urlForRow,
     forceBrowser: /^true|yes|1$/i.test(g('Force browser')),
-    vendor: g('Vendor'),
+    vendor,
     productCategory: g('Type') || g('Product category') || g('Type (Product category)'),
     variantProfile: g('Variant profile') || EMPTY_PRODUCT.variantProfile,
     variantPresetId: g('Variant preset ID') || EMPTY_PRODUCT.variantPresetId,

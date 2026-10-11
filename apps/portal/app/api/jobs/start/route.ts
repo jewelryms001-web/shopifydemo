@@ -46,6 +46,8 @@ export async function POST(req: Request) {
     variantQty?: number | string;
     /** Optional sell price for every variant. Blank keeps the competitor price. */
     sellPrice?: string;
+    /** Browserless scrape: auto (n8n rules), yes, or no. */
+    forceBrowser?: 'auto' | 'yes' | 'no';
   };
   try {
     body = await req.json();
@@ -145,6 +147,11 @@ export async function POST(req: Request) {
 
     const job = await createJob(url, qaUserId);
     startedJobId = job.id;
+    const forceBrowser =
+      body.forceBrowser === 'yes' || body.forceBrowser === 'no' || body.forceBrowser === 'auto'
+        ? body.forceBrowser
+        : 'auto';
+
     await prepareSheetRowForProductUrl(url, {
       audienceGender,
       competitorTitle: typedTitle || (peek?.ok ? peek.title : '') || undefined,
@@ -152,6 +159,8 @@ export async function POST(req: Request) {
       modelFaceId: resolvedFace?.id,
       inventoryQuantity: qtyParsed.qty,
       sellPrice: priceParsed.price ?? undefined,
+      forceBrowser,
+      pageVendor: peek?.vendor?.trim() || undefined,
     });
     const baselineRow = await findSheetRowByUrl(url);
     if (baselineRow) {

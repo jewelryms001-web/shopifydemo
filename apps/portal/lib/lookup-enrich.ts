@@ -30,6 +30,8 @@ let cache: {
 let cacheSource: 'db' | 'csv' = 'csv';
 
 export type LookupEnrichOpts = {
+  /** Shopify product.json vendor when domain map has no row. */
+  pageVendor?: string;
   /** Used when keyword rules use match_where=title (e.g. after partial scrape). */
   title?: string;
   description?: string;
@@ -421,6 +423,11 @@ function resolveVendor(url: string) {
   return resolveVendorMatch(url)?.vendor || '';
 }
 
+/** Domain map vendor name when sheet / scrape left Vendor blank (sync, for UI + sheet prep). */
+export function resolveVendorFromUrl(productUrl: string): string {
+  return resolveVendor(productUrl);
+}
+
 function buildSearchText(url: string, opts?: LookupEnrichOpts) {
   return [url, opts?.title, opts?.description].filter(Boolean).join(' ').trim();
 }
@@ -750,7 +757,10 @@ export async function computeProductEnrichment(
   }
 
   const vendorMatch = resolveVendorMatch(url);
-  const vendor = vendorMatch?.vendor || '';
+  const vendor =
+    vendorMatch?.vendor ||
+    String(opts?.pageVendor || '').trim() ||
+    '';
   const variant = resolveVariantPreset(variantProfile, productCategory, url);
   const promptId = resolvePromptId(productCategory, url, lookupGender);
   const prompts = promptFields(promptId);

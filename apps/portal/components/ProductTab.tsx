@@ -163,6 +163,7 @@ const FIELD_GROUPS: FieldGroup[] = [
     title: 'Source',
     fields: [
       { key: 'productUrl', label: 'Product URL' },
+      { key: 'forceBrowser', label: 'Force browser' },
       { key: 'vendor', label: 'Vendor' },
       { key: 'productCategory', label: 'Product category' },
       { key: 'sourceTitle', label: 'Source title' },
@@ -230,6 +231,7 @@ const FIELD_GROUPS: FieldGroup[] = [
 function formatValue(product: ProductRecord, key: keyof ProductRecord) {
   const v = product[key];
   if (v === null || v === undefined || v === '') return '—';
+  if (key === 'forceBrowser') return v ? 'Yes' : 'No (auto)';
   return String(v);
 }
 
@@ -280,6 +282,7 @@ export function ProductTab() {
   const [competitorDescription, setCompetitorDescription] = useState('');
   const [sellPrice, setSellPrice] = useState('');
   const [variantQty, setVariantQty] = useState('5');
+  const [forceBrowserChoice, setForceBrowserChoice] = useState<'auto' | 'yes' | 'no'>('auto');
   /** Last portal peek for the current URL (page title + audience guess), from Check lookups or Run. */
   const [peekSuggestion, setPeekSuggestion] = useState<PeekSuggestion | null>(null);
   const peekUrlRef = useRef<string>('');
@@ -742,6 +745,7 @@ export function ProductTab() {
           audienceGender: audience.audienceGender ?? undefined,
           variantQty: variantQty.trim() === '' ? '5' : variantQty.trim(),
           sellPrice: sellPrice.trim() || undefined,
+          forceBrowser: forceBrowserChoice,
           ...lookupHintPayload(),
         }),
       });
@@ -884,6 +888,22 @@ export function ProductTab() {
                   disabled={running}
                   aria-label="Quantity on each scraped variant"
                 />
+              </label>
+              <label className={styles.commerceField}>
+                <span>Force browser</span>
+                <select
+                  className={styles.lookupInput}
+                  value={forceBrowserChoice}
+                  onChange={(e) =>
+                    setForceBrowserChoice(e.target.value as 'auto' | 'yes' | 'no')
+                  }
+                  disabled={running}
+                  aria-label="Force Browserless scrape"
+                >
+                  <option value="auto">Auto (n8n rules)</option>
+                  <option value="yes">Yes — Browserless</option>
+                  <option value="no">No — HTTP / Shopify JSON</option>
+                </select>
               </label>
               <p className={styles.lookupHint}>
                 Every scraped size and color is created. This qty is the stock on each one (default 5).

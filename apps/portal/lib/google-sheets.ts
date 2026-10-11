@@ -8,6 +8,7 @@ import {
 } from './image-views';
 import {
   enrichProductUrl,
+  resolveVendorFromUrl,
   SHEET_COLUMNS_PRESERVE_ON_RETRY,
   SHEET_COLUMNS_TO_CLEAR,
 } from './lookup-enrich';
@@ -363,6 +364,10 @@ export async function prepareSheetRowForProductUrl(
     inventoryQuantity?: number;
     /** Sell price on every variant. Omit to leave Price blank (competitor price is the fallback). */
     sellPrice?: string;
+    /** Sheet column Force browser: yes → Browserless, no → clear, auto → leave blank (n8n heuristics). */
+    forceBrowser?: 'auto' | 'yes' | 'no';
+    /** Shopify vendor from portal peek when domain map is empty. */
+    pageVendor?: string;
   },
 ) {
   if (!sheetsConfigured()) {
@@ -385,6 +390,9 @@ export async function prepareSheetRowForProductUrl(
     throw new Error('Could not find a row slot for Product URL on the sheet');
   }
 
+  const forceBrowserCell =
+    opts?.forceBrowser === 'yes' ? 'YES' : opts?.forceBrowser === 'no' ? 'NO' : '';
+
   if (prepMode === 'url-only') {
     await writeProductUrlCell(grid, slot.index, productUrl, grid.values.length);
     if (!slot.isNewSlot) {
@@ -392,6 +400,9 @@ export async function prepareSheetRowForProductUrl(
     }
     await writeBatchRetryCell(grid, slot.index, grid.values.length);
     const commerce: Record<string, string> = {};
+    const lookupVendor = resolveVendorFromUrl(productUrl);
+    if (lookupVendor) commerce.Vendor = lookupVendor;
+    if (forceBrowserCell) commerce['Force browser'] = forceBrowserCell;
     if (opts?.inventoryQuantity !== undefined && Number.isFinite(opts.inventoryQuantity)) {
       commerce['Inventory quantity'] = String(opts.inventoryQuantity);
     }
@@ -405,6 +416,7 @@ export async function prepareSheetRowForProductUrl(
       audienceGender: opts?.audienceGender,
       title: opts?.competitorTitle?.trim() || undefined,
       description: opts?.competitorDescription?.trim() || undefined,
+      pageVendor: opts?.pageVendor?.trim() || undefined,
     });
     if (opts?.audienceLabel?.trim()) enrichment['Target audience'] = opts.audienceLabel.trim();
     const faceId = String(opts?.modelFaceId ?? '').trim();
@@ -414,6 +426,10 @@ export async function prepareSheetRowForProductUrl(
       enrichment['Inventory quantity'] = String(opts.inventoryQuantity);
     }
     if (opts?.sellPrice?.trim()) enrichment.Price = opts.sellPrice.trim();
+    if (!String(enrichment.Vendor || '').trim()) {
+      enrichment.Vendor = resolveVendorFromUrl(productUrl);
+    }
+    if (forceBrowserCell) enrichment['Force browser'] = forceBrowserCell;
     // Fresh portal Run: buildRowValues clears all output columns (incl. Cloudinary URLs).
     // Only ImgBB legacy URLs may be re-injected for n8n Photoroom skip (not Cloudinary).
     const prevImage = resolveGeneratedFrontUrl(existing ?? {});

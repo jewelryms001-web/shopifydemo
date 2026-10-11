@@ -6,6 +6,7 @@ import {
   isPortalCancelledJob,
   scheduleFinalizeJobFromSheetRow,
 } from '@/lib/job-sheet-finalize';
+import { resolveVendorFromUrl } from '@/lib/lookup-enrich';
 import {
   isSheetRowPreviewable,
   isSheetRowWaitingForShopify,
@@ -35,7 +36,9 @@ function buildSheetPreview(row: Record<string, string>) {
     imageViewsStatus: views.status,
     modelFaceId: views.modelFaceId,
     shopifyProductUrl: normalizeSheetCellUrl(row['Shopify Product URL'] || ''),
-    vendor: row['Vendor'] || '',
+    vendor:
+      String(row['Vendor'] || '').trim() ||
+      resolveVendorFromUrl(row['Product URL'] || ''),
   };
 }
 
