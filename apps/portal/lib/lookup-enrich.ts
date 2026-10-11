@@ -83,33 +83,12 @@ export const LOOKUP_DATASET_IDS = [
 
 export type LookupDatasetId = (typeof LOOKUP_DATASET_IDS)[number];
 
-/** Written to Google Sheet on portal Run (enrich + url-only lookup patch). */
-export const PORTAL_LOOKUP_WRITE_KEYS = [
-  'Vendor',
-  'Product category',
-  'Type',
-  'Variant profile',
-  'Variant preset ID',
-  'Option 1 name',
-  'Option 1 values',
-  'Option 2 name',
-  'Option 2 values',
-  'Option 3 name',
-  'Option 3 values',
-  'Collection',
-  'Target audience',
-  'Shopify Category',
-  'Disclosure preset ID',
-  'Disclosures',
-  'Prompt ID',
-  'Prompt Title',
-  'Prompt Description',
-  'Prompt Tags',
-  'Prompt SEO title',
-  'Prompt SEO description',
-  'Prompt Image alt',
-  'Prompt Category',
-] as const;
+export {
+  PORTAL_LOOKUP_CRITICAL_KEYS,
+  PORTAL_LOOKUP_WRITE_KEYS,
+} from './lookup-preview-fields';
+
+import { PORTAL_LOOKUP_CRITICAL_KEYS, PORTAL_LOOKUP_WRITE_KEYS } from './lookup-preview-fields';
 
 export function pickLookupWriteColumns(
   enrichment: Record<string, string>,
@@ -120,6 +99,25 @@ export function pickLookupWriteColumns(
     if (v) out[k] = v;
   }
   return out;
+}
+
+/** Full sheet lookup write preview — includes empty keys so gaps are visible. */
+export function buildSheetWritePreview(enrichment: Record<string, string>): {
+  sheetWritePreview: Record<string, string>;
+  missingKeys: string[];
+  missingCriticalKeys: string[];
+} {
+  const sheetWritePreview: Record<string, string> = {};
+  const missingKeys: string[] = [];
+  for (const k of PORTAL_LOOKUP_WRITE_KEYS) {
+    const v = String(enrichment[k] ?? enrichment[k === 'Product category' ? 'Type' : ''] ?? '').trim();
+    sheetWritePreview[k] = v;
+    if (!v) missingKeys.push(k);
+  }
+  const missingCriticalKeys = PORTAL_LOOKUP_CRITICAL_KEYS.filter(
+    (k) => !String(sheetWritePreview[k] ?? '').trim(),
+  );
+  return { sheetWritePreview, missingKeys, missingCriticalKeys };
 }
 
 export function getLookupCacheSource() {

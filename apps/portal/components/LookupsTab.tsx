@@ -32,8 +32,18 @@ type PreviewResponse = {
     detectedFromUrl: string | null;
     audienceSource: string;
     genderAmbiguous: boolean;
+    searchText?: string;
   };
   starterPack: Record<string, string>;
+  sheetWritePreview: Record<string, string>;
+  missingKeys: string[];
+  missingCriticalKeys: string[];
+  inputsUsed?: {
+    title?: string;
+    description?: string;
+    titleFromPeek?: boolean;
+    descriptionFromPeek?: boolean;
+  };
 };
 
 function objectToKeywordRows(obj: Record<string, string>) {
@@ -270,7 +280,13 @@ export function LookupsTab() {
 
         {preview && (
           <>
-            <LookupPreviewResult starterPack={preview.starterPack} matched={preview.matched} />
+            <LookupPreviewResult
+              starterPack={preview.sheetWritePreview ?? preview.starterPack}
+              matched={preview.matched}
+              missingKeys={preview.missingKeys}
+              missingCriticalKeys={preview.missingCriticalKeys}
+              inputsUsed={preview.inputsUsed}
+            />
             <h3 className={styles.lookupSubheading}>Rules that matched</h3>
             <ul className={styles.lookupMatchList}>
               <li>
