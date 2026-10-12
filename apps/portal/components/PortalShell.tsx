@@ -60,38 +60,40 @@ function PortalShellInner({ activeTab }: Props) {
         <QaAuthBar />
       </header>
 
-      <nav className={styles.tabs} aria-label="Main">
-        {navLink(
-          'product',
-          'Product',
-          <Package size={16} aria-hidden />,
-        )}
-        {navLink(
-          'batch',
-          'Batch',
-          <Layers size={16} aria-hidden />,
-        )}
-        {navLink(
-          'lookups',
-          'Lookups',
-          <SlidersHorizontal size={16} aria-hidden />,
-        )}
-        {navLink(
-          'credentials',
-          'Connect',
-          <KeyRound size={16} aria-hidden />,
-        )}
-        {navLink(
-          'history',
-          'History',
-          <Clock size={16} aria-hidden />,
-        )}
-        {navLink(
-          'analytics',
-          'Analytics',
-          <BarChart3 size={16} aria-hidden />,
-        )}
-      </nav>
+      <div className={styles.tabsStickyWrap}>
+        <nav className={styles.tabs} aria-label="Main">
+          {navLink(
+            'product',
+            'Product',
+            <Package size={16} aria-hidden />,
+          )}
+          {navLink(
+            'batch',
+            'Batch',
+            <Layers size={16} aria-hidden />,
+          )}
+          {navLink(
+            'lookups',
+            'Lookups',
+            <SlidersHorizontal size={16} aria-hidden />,
+          )}
+          {navLink(
+            'credentials',
+            'Connect',
+            <KeyRound size={16} aria-hidden />,
+          )}
+          {navLink(
+            'history',
+            'History',
+            <Clock size={16} aria-hidden />,
+          )}
+          {navLink(
+            'analytics',
+            'Analytics',
+            <BarChart3 size={16} aria-hidden />,
+          )}
+        </nav>
+      </div>
 
       <main className={styles.main}>
         {tab === 'product' && <ProductTab />}

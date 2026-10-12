@@ -22,7 +22,7 @@ export async function POST(_req: Request, { params }: Params) {
   await updateJobStatus(
     id,
     'failed',
-    'Cancelled in portal — n8n may still be running. Use Refresh sheet when the row updates, or fix the failed node in n8n and RETRY.',
+    'Cancelled in portal — the engine may still be running. Use Refresh sheet when the row updates, then RETRY if needed.',
   );
 
   return NextResponse.json({

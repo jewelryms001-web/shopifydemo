@@ -5,6 +5,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ProductRecord } from '@/lib/product-types';
 import { readJsonResponse } from '@/lib/fetch-json';
 import { PIPELINE_STEPS } from '@/lib/demo-payload';
+import {
+  formatElapsedMs,
+  progressPercentFromDoneSteps,
+  slowRunNudge,
+  stageMessageFromSheet,
+  TYPICAL_RUN_HINT,
+} from '@/lib/run-progress-ui';
 import { pipelineIcon } from '@/lib/pipeline-icons';
 import {
   clearActiveJob,
@@ -266,7 +273,9 @@ export function ProductTab() {
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<'n8n' | 'demo' | 'loading'>('loading');
   const [statusHint, setStatusHint] = useState<string | null>(null);
-  const [n8nExecUrl, setN8nExecUrl] = useState<string | null>(null);
+  const [productPane, setProductPane] = useState<'run' | 'setup' | 'result'>('run');
+  const [runStartedAt, setRunStartedAt] = useState<number | null>(null);
+  const [elapsedMs, setElapsedMs] = useState(0);
   const [previewRefreshKey, setPreviewRefreshKey] = useState(0);
   const [hasSavedRun, setHasSavedRun] = useState(false);
   const [sheetRefreshing, setSheetRefreshing] = useState(false);
@@ -326,6 +335,18 @@ export function ProductTab() {
   }, [running]);
 
   useEffect(() => {
+    if (!running || runStartedAt == null) return;
+    const tick = () => setElapsedMs(Date.now() - runStartedAt);
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [running, runStartedAt]);
+
+  useEffect(() => {
+    if (product && !running) setProductPane('result');
+  }, [product, running]);
+
+  useEffect(() => {
     const snap = readRunSnapshot();
     if (snap?.product) {
       setProduct(snap.product);
@@ -368,50 +389,32 @@ export function ProductTab() {
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, []);
 
-  const applyPollPayload = useCallback(
-    (data: Record<string, unknown>, n8nExecutionsUrl?: string, attempt = 0) => {
-      const hint = data.sheetPreview as SheetPreview | null;
-      const fromSheet = (data.sheetProduct || data.partialProduct) as
-        | ProductRecord
-        | undefined;
-      if (fromSheet) setProduct(fromSheet);
+  const applyPollPayload = useCallback((data: Record<string, unknown>, attempt = 0) => {
+    const hint = data.sheetPreview as SheetPreview | null;
+    const fromSheet = (data.sheetProduct || data.partialProduct) as ProductRecord | undefined;
+    if (fromSheet) setProduct(fromSheet);
 
-      const progress = applySheetProgress(hint, true);
-      setDoneSteps(progress.done);
-      setActiveStep(progress.active);
+    const progress = applySheetProgress(hint, true);
+    setDoneSteps(progress.done);
+    setActiveStep(progress.active);
 
-      if (data.qaFailedForJob || data.sheetOutcome === 'qa_failed') {
-        setStatusHint('QA failed on sheet — finishing Run…');
-      } else if (data.staleCompleteHint && !data.completeForJob) {
-        setStatusHint(String(data.staleCompleteHint));
-      } else if (data.waitingHint && !hint?.scrapeStatus && !hint?.title) {
-        setStatusHint(
-          n8nExecutionsUrl
-            ? `${data.waitingHint} → ${n8nExecutionsUrl}`
-            : String(data.waitingHint),
-        );
-      } else if (data.sheetHint && data.sheetRowFound === false) {
-        setStatusHint(String(data.sheetHint));
-      } else if (data.waitingForShopify && data.waitingHint) {
-        setStatusHint(String(data.waitingHint));
-      } else if (hint?.shopifyProductUrl?.startsWith('http')) {
-        setStatusHint('Shopify URL on sheet — waiting for Run to finish…');
-      } else if (hint?.title) {
-        setStatusHint(`Sheet: ${hint.title.slice(0, 48)}…`);
-      } else if (hint?.scrapeStatus) {
-        setStatusHint(`Sheet scrape: ${hint.scrapeStatus}`);
-      } else if (hint?.vendor) {
-        setStatusHint(`Sheet row found (${hint.vendor}) — waiting for scrape…`);
-      } else if (attempt === 0) {
-        setStatusHint(
-          'n8n triggered — portal auto-polls sheet every 3s (use Refresh sheet if cells look stuck)',
-        );
-      } else {
-        setStatusHint('Waiting for Google Sheet (n8n may still be running)…');
-      }
-    },
-    [],
-  );
+    const stage = stageMessageFromSheet(hint);
+    if (data.qaFailedForJob || data.sheetOutcome === 'qa_failed') {
+      setStatusHint('Quality check failed — finishing run…');
+    } else if (data.staleCompleteHint && !data.completeForJob) {
+      setStatusHint(String(data.staleCompleteHint).replace(/\bn8n\b/gi, 'engine'));
+    } else if (data.sheetHint && data.sheetRowFound === false) {
+      setStatusHint(String(data.sheetHint).replace(/\bn8n\b/gi, 'engine'));
+    } else if (data.waitingHint && !hint?.scrapeStatus && !hint?.title) {
+      setStatusHint(String(data.waitingHint).replace(/\bn8n\b/gi, 'engine'));
+    } else if (data.waitingForShopify && data.waitingHint) {
+      setStatusHint(String(data.waitingHint).replace(/\bn8n\b/gi, 'engine'));
+    } else if (attempt === 0) {
+      setStatusHint('Engine started — syncing sheet every few seconds (Refresh sheet if cells look stuck).');
+    } else {
+      setStatusHint(stage);
+    }
+  }, []);
 
   const stopRunWaiting = useCallback(async () => {
     pollCancelledRef.current = true;
@@ -429,10 +432,11 @@ export function ProductTab() {
     clearActiveJob();
     currentPollingJobIdRef.current = null;
     setRunning(false);
-    setN8nExecUrl(null);
+    setRunStartedAt(null);
+    setElapsedMs(0);
     setActiveStep(-1);
     setStatusHint(
-      'Stopped waiting in this tab — n8n may still be running. When n8n finishes, use Refresh sheet to load the row and sync History (Postgres).',
+      'Stopped waiting in this tab — the engine may still be running. When the sheet row updates, use Refresh sheet and check History.',
     );
   }, []);
 
@@ -456,7 +460,7 @@ export function ProductTab() {
   }
 
   const pollJob = useCallback(
-    async (jobId: string, n8nExecutionsUrl?: string) => {
+    async (jobId: string) => {
       currentPollingJobIdRef.current = jobId;
       const maxAttempts = 240;
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -511,7 +515,7 @@ export function ProductTab() {
           }
           throw new Error(String(data.error || 'Workflow failed'));
         }
-        applyPollPayload(data, n8nExecutionsUrl, attempt);
+        applyPollPayload(data, attempt);
         if (pollCancelledRef.current) {
           clearActiveJob();
           return null;
@@ -520,7 +524,7 @@ export function ProductTab() {
       }
       clearActiveJob();
       throw new Error(
-        'Timed out waiting for Shopify URL (12 min). Refresh sheet — if QA is PASS but no Shopify URL, open n8n and check “Download ImgBB for Shopify”. Wait 5+ min after ImgBB errors before RETRY; keep Generated Image URL on the row.',
+        'Timed out waiting for Shopify URL (12 min). Use Refresh sheet — if QA is PASS but no Shopify URL yet, wait a few minutes and RETRY; keep Generated Image URL on the row.',
       );
     },
     [applyPollPayload, url],
@@ -542,9 +546,11 @@ export function ProductTab() {
       setRunning(true);
       setError(null);
       setUrl(active.url);
+      setRunStartedAt(new Date(active.startedAt).getTime());
       setDoneSteps(new Set(['queue']));
       setActiveStep(1);
-      setStatusHint('Resuming poll after page refresh…');
+      setProductPane('run');
+      setStatusHint('Resuming — syncing with the processing engine…');
       try {
         const p = await pollJob(active.jobId);
         if (!cancelled && p) setProduct(p);
@@ -605,7 +611,7 @@ export function ProductTab() {
             setHasSavedRun(true);
             hint =
               rec.status === 'complete'
-                ? `${hint} — run synced to History (n8n finished after Stop waiting).`
+                ? `${hint} — run synced to History (engine finished after Stop waiting).`
                 : `${hint} — QA outcome saved to History.`;
           }
         } catch {
@@ -635,6 +641,7 @@ export function ProductTab() {
     }
     setProduct(snap.product);
     setUrl(snap.url);
+    setProductPane('result');
     setDoneSteps(new Set(PIPELINE_STEPS.map((s) => s.id)));
     setActiveStep(-1);
     setStatusHint(`Restored Run from ${new Date(snap.savedAt).toLocaleString()}`);
@@ -700,6 +707,7 @@ export function ProductTab() {
         setError(String(data.error || 'Lookup preview failed'));
         return;
       }
+      setProductPane('setup');
       setLookupPreview({
         starterPack: (data.sheetWritePreview ?? data.starterPack) as Record<string, string>,
         sheetWritePreview: data.sheetWritePreview as Record<string, string> | undefined,
@@ -749,10 +757,12 @@ export function ProductTab() {
     setDoneSteps(new Set());
     setActiveStep(0);
     setProduct(null);
-    setN8nExecUrl(null);
+    setRunStartedAt(Date.now());
+    setElapsedMs(0);
+    setProductPane('run');
     setStatusHint(
       audience.ambiguous && mode === 'n8n'
-        ? 'Reading the competitor page to decide Men / Women / Kids before starting n8n…'
+        ? 'Reading the competitor page to decide Men / Women / Kids before starting the engine…'
         : null,
     );
 
@@ -803,18 +813,12 @@ export function ProductTab() {
         const when = data.webhookSentAt
           ? new Date(String(data.webhookSentAt)).toLocaleTimeString()
           : 'just now';
-        const execUrl = data.n8nExecutionsUrl as string | undefined;
         const audienceNote =
           data.audienceSource === 'page' && data.audienceGender
             ? ` · audience ${String(data.audienceGender)} guessed from page title`
             : '';
-        setStatusHint(
-          execUrl
-            ? `n8n webhook sent at ${when} — sheet auto-updates every 3s${audienceNote}`
-            : `n8n webhook sent at ${when} — polling sheet every 3s${audienceNote}`,
-        );
-        if (execUrl) setN8nExecUrl(execUrl);
-        const finished = await pollJob(String(data.jobId), execUrl);
+        setStatusHint(`Engine started at ${when} — syncing sheet every few seconds${audienceNote}`);
+        const finished = await pollJob(String(data.jobId));
         if (finished) setProduct(finished);
       }
     } catch (e) {
@@ -823,14 +827,55 @@ export function ProductTab() {
       }
     }
     setRunning(false);
+    setRunStartedAt(null);
+    setElapsedMs(0);
     if (!pollCancelledRef.current) setStatusHint(null);
     currentPollingJobIdRef.current = null;
   }
 
+  const progressPct = progressPercentFromDoneSteps(doneSteps, running);
+  const slowNudge = running ? slowRunNudge(elapsedMs) : null;
+
   return (
     <div className={styles.productLayout}>
       <div className={styles.productMain}>
+        <div className={styles.productSubTabs} role="tablist" aria-label="Product sections">
+          {(
+            [
+              ['run', 'Run'],
+              ['setup', 'Setup & lookups'],
+              ['result', product ? 'Result' : 'Result (empty)'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={productPane === id}
+              className={productPane === id ? styles.productSubTabActive : styles.productSubTab}
+              onClick={() => setProductPane(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {running && (
+          <div className={styles.runStickyBar} aria-live="polite">
+            <div className={styles.runStickyTop}>
+              <span className={styles.runElapsed}>{formatElapsedMs(elapsedMs)}</span>
+              <p className={styles.runStageLine}>{statusHint || stageMessageFromSheet(null)}</p>
+            </div>
+            <div className={styles.progressBarTrack} aria-hidden>
+              <div className={styles.progressBarFill} style={{ width: `${progressPct}%` }} />
+            </div>
+            {slowNudge ? <p className={styles.runNudge}>{slowNudge}</p> : null}
+          </div>
+        )}
+
+        {productPane === 'run' && (
         <section className={styles.urlPanel}>
+          <p className={styles.runExpectation}>{TYPICAL_RUN_HINT}</p>
           <label className={styles.urlLabel} htmlFor="product-url">
             Competitor product URL
           </label>
@@ -880,7 +925,132 @@ export function ProductTab() {
               suggestion={peekSuggestion}
             />
           )}
-          {mode === 'n8n' && (
+          <div className={styles.demoTop}>
+            <button
+              type="button"
+              className={styles.runBtn}
+              onClick={runPipeline}
+              disabled={running}
+            >
+              {running ? (
+                <span className={styles.runBtnInner}>
+                  <span className={styles.spinner} aria-hidden />
+                  Processing…
+                </span>
+              ) : (
+                <span className={styles.runBtnInner}>
+                  <Play size={16} fill="currentColor" aria-hidden />
+                  Run pipeline
+                </span>
+              )}
+            </button>
+            {running && (
+              <button
+                type="button"
+                className={[styles.ghostBtn, styles.stopSideBtn].join(' ')}
+                onClick={() => void stopRunWaiting()}
+                title="Stop waiting in this tab — engine may still run; Refresh sheet when done"
+              >
+                <X size={15} aria-hidden />
+                Stop waiting
+              </button>
+            )}
+            <button
+              type="button"
+              className={styles.ghostBtn}
+              onClick={refreshFromSheet}
+              disabled={running || sheetRefreshing || !url.trim()}
+              title="Fetch latest columns from Google Sheet for this URL"
+            >
+              <RefreshCw size={15} className={sheetRefreshing ? styles.spinIcon : ''} aria-hidden />
+            </button>
+          </div>
+          <div className={styles.productToolRow}>
+            <button
+              type="button"
+              className={styles.textToolBtn}
+              onClick={restoreLastRun}
+              disabled={running || !hasSavedRun}
+              title="Restore the last browser snapshot (separate from History on Postgres)"
+            >
+              <RotateCcw size={14} aria-hidden />
+              Restore last run
+            </button>
+            <button
+              type="button"
+              className={[styles.textToolBtn, styles.dangerToolBtn].join(' ')}
+              onClick={() => {
+                if (
+                  !window.confirm(
+                    'Clear this tab for a new Run?\n\n' +
+                      '• Removes browser-only cache (URL, fields, preview, “Restore last run”).\n' +
+                      '• Does NOT delete History on Render Postgres — finished runs stay in the History tab.\n' +
+                      '• Does not change the Google Sheet row.',
+                  )
+                ) {
+                  return;
+                }
+                clearBrowserTabRunCache();
+                setProductPane('run');
+                setStatusHint(
+                  'Tab cleared for a new Run. History on Postgres is unchanged — open History tab to view past runs.',
+                );
+              }}
+              disabled={running || (!hasSavedRun && !product)}
+              title="Clear browser tab cache only (History on Postgres is kept)"
+            >
+              <Trash2 size={14} aria-hidden />
+              Clear tab for new Run
+            </button>
+          </div>
+          {copyToast && <p className={styles.copyToast}>{copyToast}</p>}
+          {mode === 'n8n' && authChecked && !qaUser && (
+            <p className={styles.errorBanner}>
+              QA sign-in required to run. Use Register or Sign in (top-right).
+            </p>
+          )}
+          {mode === 'n8n' && qaUser && (
+            <p className={styles.modeBannerMuted}>
+              Live: sheet prep → processing engine → portal sync every few seconds.
+            </p>
+          )}
+          {mode === 'demo' && (
+            <p className={styles.modeBannerMuted}>
+              Demo mode — local animation only. Production uses the live engine on Render.
+            </p>
+          )}
+          {!running && statusHint && !sheetRefreshing && (
+            <p className={styles.statusHintMuted}>{statusHint}</p>
+          )}
+          {error && <p className={styles.errorBanner}>{error}</p>}
+
+          <ol className={styles.stepRailCompact} aria-label="Pipeline progress">
+            {PIPELINE_STEPS.map((step, i) => {
+              const Icon = pipelineIcon(step.icon);
+              const isActive = activeStep === i;
+              const isDone = doneSteps.has(step.id) || (!running && product != null);
+              return (
+                <li
+                  key={step.id}
+                  className={[
+                    styles.stepChip,
+                    isActive ? styles.stepChipActive : '',
+                    isDone ? styles.stepChipDone : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                >
+                  <Icon size={14} aria-hidden />
+                  {step.label}
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+        )}
+
+        {productPane === 'setup' && mode === 'n8n' && (
+          <section className={styles.urlPanel}>
             <div className={styles.commerceFields}>
               <label className={styles.commerceField}>
                 <span>Sell price</span>
@@ -920,7 +1090,7 @@ export function ProductTab() {
                   disabled={running}
                   aria-label="Force Browserless scrape"
                 >
-                  <option value="auto">Auto (n8n rules)</option>
+                  <option value="auto">Auto (engine rules)</option>
                   <option value="yes">Yes — Browserless</option>
                   <option value="no">No — HTTP / Shopify JSON</option>
                 </select>
@@ -931,18 +1101,17 @@ export function ProductTab() {
                 on their own after the draft exists.
               </p>
             </div>
-          )}
-          {mode === 'n8n' && (
-            <div className={styles.lookupHintFields}>
+            <details className={styles.howRunDetails}>
+              <summary>How Run uses the sheet & lookups</summary>
               <p className={styles.lookupHint}>
-                On Run the portal first <strong>reads the competitor page</strong> (Shopify .json or
-                HTML) and uses its title/description for the Type / Collection rules and the audience
-                guess. Optional: paste the <strong>competitor title</strong> yourself when the page
-                blocks bots — typed text always wins over the page read. n8n still replaces{' '}
-                <strong>Title</strong> / <strong>Description</strong> after its own scrape;
+                On Run the portal <strong>reads the competitor page</strong> for Type, Collection, and
+                audience. Paste a <strong>competitor title</strong> when bots are blocked. The engine
+                replaces listing <strong>Title</strong> / <strong>Description</strong> after scrape;
                 portal-written <strong>Type</strong>, <strong>Collection</strong>, and{' '}
-                <strong>Shopify Category</strong> stay on the row unless you edit the sheet.
+                <strong>Shopify Category</strong> stay unless you edit the sheet.
               </p>
+            </details>
+            <div className={styles.lookupHintFields}>
               <input
                 className={styles.lookupInput}
                 type="text"
@@ -968,162 +1137,36 @@ export function ProductTab() {
                 aria-label="Competitor description snippet for lookups"
               />
             </div>
-          )}
-          {mode === 'n8n' && authChecked && qaUser && (
-            <button
-              type="button"
-              className={styles.textToolBtn}
-              onClick={() => void checkLookupsBeforeRun()}
-              disabled={running || lookupPreviewLoading || !url.trim()}
-              title="See full portal lookup pack (vendor, prompts, taxonomy) before Run"
-            >
-              <Search size={14} aria-hidden />
-              {lookupPreviewLoading ? 'Checking lookups…' : 'Check lookups before Run'}
-            </button>
-          )}
-          {lookupPreview && (
-            <LookupPreviewResult
-              starterPack={lookupPreview.sheetWritePreview ?? lookupPreview.starterPack}
-              matched={lookupPreview.matched as Parameters<typeof LookupPreviewResult>[0]['matched']}
-              missingKeys={lookupPreview.missingKeys}
-              missingCriticalKeys={lookupPreview.missingCriticalKeys}
-              inputsUsed={lookupPreview.inputsUsed}
-              title="Lookup preview (same as sheet starter pack on Run)"
-            />
-          )}
-          <div className={styles.demoTop}>
-            <button
-              type="button"
-              className={styles.runBtn}
-              onClick={runPipeline}
-              disabled={running}
-            >
-              {running ? (
-                <span className={styles.runBtnInner}>
-                  <span className={styles.spinner} aria-hidden />
-                  Processing…
-                </span>
-              ) : (
-                <span className={styles.runBtnInner}>
-                  <Play size={16} fill="currentColor" aria-hidden />
-                  Run pipeline
-                </span>
-              )}
-            </button>
-            {running && (
+            {authChecked && qaUser && (
               <button
                 type="button"
-                className={[styles.ghostBtn, styles.stopSideBtn].join(' ')}
-                onClick={() => void stopRunWaiting()}
-                title="Stop portal polling only — n8n keeps running; Refresh sheet when done"
+                className={styles.textToolBtn}
+                onClick={() => void checkLookupsBeforeRun()}
+                disabled={running || lookupPreviewLoading || !url.trim()}
+                title="See full portal lookup pack (vendor, prompts, taxonomy) before Run"
               >
-                <X size={15} aria-hidden />
-                Stop
+                <Search size={14} aria-hidden />
+                {lookupPreviewLoading ? 'Checking lookups…' : 'Check lookups before Run'}
               </button>
             )}
-            <button
-              type="button"
-              className={styles.ghostBtn}
-              onClick={refreshFromSheet}
-              disabled={running || sheetRefreshing || !url.trim()}
-              title="Fetch latest columns from Google Sheet for this URL"
-            >
-              <RefreshCw size={15} className={sheetRefreshing ? styles.spinIcon : ''} aria-hidden />
-            </button>
-          </div>
-          <div className={styles.productToolRow}>
-            <button
-              type="button"
-              className={styles.textToolBtn}
-              onClick={restoreLastRun}
-              disabled={running || !hasSavedRun}
-              title="Restore the last browser snapshot (separate from History on Postgres)"
-            >
-              <RotateCcw size={14} aria-hidden />
-              Restore last run
-            </button>
-            <button
-              type="button"
-              className={[styles.textToolBtn, styles.dangerToolBtn].join(' ')}
-              onClick={() => {
-                if (
-                  !window.confirm(
-                    'Clear this tab for a new Run?\n\n' +
-                      '• Removes browser-only cache (URL, fields, preview, “Restore last run”).\n' +
-                      '• Does NOT delete History on Render Postgres — finished runs stay in the History tab.\n' +
-                      '• Does not change the Google Sheet row.',
-                  )
-                ) {
-                  return;
-                }
-                clearBrowserTabRunCache();
-                setStatusHint(
-                  'Tab cleared for a new Run. History on Postgres is unchanged — open History tab to view past runs.',
-                );
-              }}
-              disabled={running || (!hasSavedRun && !product)}
-              title="Clear browser tab cache only (History on Postgres is kept)"
-            >
-              <Trash2 size={14} aria-hidden />
-              Clear tab for new Run
-            </button>
-          </div>
-          {copyToast && <p className={styles.copyToast}>{copyToast}</p>}
-          {mode === 'n8n' && authChecked && !qaUser && (
-            <p className={styles.errorBanner}>
-              QA sign-in required to run. Use Register or Sign in (top-right).
-            </p>
-          )}
-          {mode === 'n8n' && qaUser && (
-            <p className={styles.modeBannerMuted}>
-              Live: sheet prep + RETRY → n8n → portal polls sheet every 3s.
-            </p>
-          )}
-          {mode === 'demo' && (
-            <p className={styles.modeBannerMuted}>
-              Demo mode — production portal runs on Render; Vercel can host staging/QA with the same env vars for live n8n.
-            </p>
-          )}
-          {statusHint && (running || sheetRefreshing) && (
-            <p className={styles.statusHint}>{statusHint}</p>
-          )}
-          {!running && statusHint && !sheetRefreshing && (
-            <p className={styles.statusHintMuted}>{statusHint}</p>
-          )}
-          {n8nExecUrl && running && (
-            <p className={styles.statusHint}>
-              <a href={n8nExecUrl} target="_blank" rel="noreferrer">
-                Open n8n Executions (real-time)
-              </a>
-            </p>
-          )}
-          {error && <p className={styles.errorBanner}>{error}</p>}
+            {lookupPreview && (
+              <LookupPreviewResult
+                starterPack={lookupPreview.sheetWritePreview ?? lookupPreview.starterPack}
+                matched={lookupPreview.matched as Parameters<typeof LookupPreviewResult>[0]['matched']}
+                missingKeys={lookupPreview.missingKeys}
+                missingCriticalKeys={lookupPreview.missingCriticalKeys}
+                inputsUsed={lookupPreview.inputsUsed}
+                title="Lookup preview (same as sheet starter pack on Run)"
+              />
+            )}
+          </section>
+        )}
 
-          <ol className={styles.stepRailCompact} aria-label="Pipeline progress">
-            {PIPELINE_STEPS.map((step, i) => {
-              const Icon = pipelineIcon(step.icon);
-              const isActive = activeStep === i;
-              const isDone = doneSteps.has(step.id) || (!running && product != null);
-              return (
-                <li
-                  key={step.id}
-                  className={[
-                    styles.stepChip,
-                    isActive ? styles.stepChipActive : '',
-                    isDone ? styles.stepChipDone : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
-                >
-                  <Icon size={14} aria-hidden />
-                  {step.label}
-                </li>
-              );
-            })}
-          </ol>
-        </section>
+        {productPane === 'setup' && mode !== 'n8n' && (
+          <p className={styles.statusHintMuted}>Setup & lookups are available in live mode after sign-in.</p>
+        )}
 
-        {product && (
+        {productPane === 'result' && product && (
           <section className={styles.fieldStack} aria-label="Product fields">
             {FIELD_GROUPS.map((group) => (
               <details key={group.title} className={styles.fieldGroup} open={group.title === 'Listing copy'}>
@@ -1139,6 +1182,12 @@ export function ProductTab() {
               </details>
             ))}
           </section>
+        )}
+
+        {productPane === 'result' && !product && (
+          <p className={styles.statusHintMuted}>
+            No result yet — run a URL on the Run tab, or use Restore last run / History.
+          </p>
         )}
       </div>
 
