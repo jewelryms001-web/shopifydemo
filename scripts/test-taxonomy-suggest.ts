@@ -19,4 +19,25 @@ assert.ok(desc);
 assert.match(desc!.name, /Trucker/i);
 assert.ok(desc!.fullName.includes('Outerwear'));
 
+const shirtsParent = describeTaxonomyGid('gid://shopify/TaxonomyCategory/aa-1-13-7');
+assert.ok(shirtsParent);
+assert.equal(shirtsParent!.name, 'Shirts');
+assert.ok(shirtsParent!.fullName.includes('Clothing Tops'));
+
+const everlane =
+  'https://www.everlane.com/products/mens-linen-ss-shirt-black Men > Shirts > Linen mens linen ss shirt';
+const everHit = suggestTaxonomyFromIndex(everlane, 'men');
+assert.ok(everHit);
+assert.notEqual(everHit!.id, 'aa-1-6-12', 'must not pick women undershirts for men linen shirt');
+
+import { taxonomyGidAllowedForAudience } from '../apps/portal/lib/taxonomy-suggest';
+assert.equal(
+  taxonomyGidAllowedForAudience('gid://shopify/TaxonomyCategory/aa-1-6-12', 'men'),
+  false,
+);
+assert.equal(
+  taxonomyGidAllowedForAudience('gid://shopify/TaxonomyCategory/aa-1-13-7', 'men'),
+  true,
+);
+
 console.log('All taxonomy-suggest tests passed');
