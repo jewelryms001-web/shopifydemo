@@ -281,17 +281,17 @@ export function BatchTab() {
       const doneBefore = data.report?.counts?.alreadyDone ?? 0;
       if (started > 0) {
         setNotice(
-          `Started ${started} URL${started === 1 ? '' : 's'} in n8n (one execution each). Open n8n Executions.${
+          `Started ${started} URL${started === 1 ? '' : 's'} in the processing engine (one run each).${
             doneBefore
               ? ` ${doneBefore} already finished — tick Re-run if you want those again.`
               : ''
           }${failed ? ` ${failed} could not start.` : ''}`,
         );
       } else if (failed > 0) {
-        setError(data.dispatch.failed.map((f: { error?: string }) => f.error).filter(Boolean).join(' · ') || 'Could not start n8n');
+        setError(data.dispatch.failed.map((f: { error?: string }) => f.error).filter(Boolean).join(' · ') || 'Could not start engine');
       } else {
         setNotice(
-          `Saved "${data.batch.name}". Nothing was sent to n8n${
+          `Saved "${data.batch.name}". Nothing was sent to the engine${
             doneBefore ? ` — ${doneBefore} URL${doneBefore === 1 ? '' : 's'} already finished (tick Re-run)` : ''
           }.`,
         );
@@ -493,7 +493,7 @@ export function BatchTab() {
                         )}
                         {row.peek && !row.peek.ok && (
                           <span className={styles.batchPeekMeta}>
-                            Page read failed: {row.peek.error ?? 'unknown'} — n8n will still try its own scrape
+                            Page read failed: {row.peek.error ?? 'unknown'} — the engine will still try its own scrape
                           </span>
                         )}
                         {row.peek?.ok && row.peek.productType && (
@@ -692,7 +692,7 @@ export function BatchTab() {
                                           </span>
                                         </td>
                                         <td className={styles.statusHintMuted}>
-                                          {item.live?.scrapeStatus ? `Scrape ${item.live.scrapeStatus}` : 'Waiting for n8n to write the sheet'}
+                                          {item.live?.scrapeStatus ? `Scrape ${item.live.scrapeStatus}` : 'Waiting for engine to update the sheet'}
                                           {item.live?.qaStatus ? ` · QA ${item.live.qaStatus}` : ''}
                                           {item.live?.aiScore ? ` · ${item.live.aiScore}` : ''}
                                           {item.live?.shopifyProductUrl?.startsWith('http') && (

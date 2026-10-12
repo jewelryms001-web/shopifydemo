@@ -201,7 +201,7 @@ export function LookupsTab() {
         <h2 className={styles.lookupHeading}>How lookups help when scrape fails</h2>
         <p className={styles.lookupHelpText}>
           When you click <strong>Run</strong>, the portal fills the sheet <em>starter pack</em> from
-          these tables — before n8n opens the competitor page. That pack sets Vendor, Type, Collection,
+          these tables — before the processing engine handles the URL. That pack sets Vendor, Type, Collection,
           variant sizes/colors, AI Prompt ID, and Shopify taxonomy category from the{' '}
           <strong>URL</strong> (and optional title/description below).
         </p>
@@ -218,7 +218,7 @@ export function LookupsTab() {
             taxonomy; AI + Shopify can still run using image URL you set or partial scrape.
           </li>
           <li>
-            <strong>After Shopify create</strong> — n8n writes back final category Type and Shopify URL
+            <strong>After Shopify create</strong> — the engine writes back final category Type and Shopify URL
             to the sheet.
           </li>
         </ol>

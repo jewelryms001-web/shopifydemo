@@ -57,13 +57,13 @@ function staleCompleteHint(
 
   if (batch === 'RETRY') {
     const base =
-      'Sheet still shows pre-RETRY values — waiting for n8n to write new Scrape/QA/Shopify columns (or use Refresh sheet).';
+      'Sheet still shows pre-RETRY values — waiting for the engine to write new Scrape/QA/Shopify columns (or use Refresh sheet).';
     if (n8nLikelyExitedEarly) {
-      return `${base} If n8n already finished in a few seconds (often after “Stamp sheet SKU”), open that execution: check Validate → needs_scrape and whether “Needs scrape” took the false branch. Use Stop in the portal to exit Processing while you fix n8n or the sheet row.`;
+      return `${base} If the run finished very quickly, the row may have been skipped — use Refresh sheet or retry from the portal. Use Stop waiting to exit Processing while you fix the sheet row.`;
     }
     return base;
   }
-  return 'Sheet matches values from when this Run started — waiting for n8n to update the row.';
+  return 'Sheet matches values from when this Run started — waiting for the engine to update the row.';
 }
 
 export async function GET(_req: Request, { params }: Params) {
@@ -179,7 +179,7 @@ async function getJobPollResponse(params: Promise<{ id: string }>) {
     polledAt: new Date().toISOString(),
     sheetHint: row
       ? undefined
-      : 'No sheet row found for this URL. On Render, GOOGLE_SHEETS_ID and GOOGLE_SHEETS_RANGE must match n8n (Master_Sheetv1, columns through Batch run).',
+      : 'No sheet row found for this URL. On Render, GOOGLE_SHEETS_ID and GOOGLE_SHEETS_RANGE must match the sheet tab the engine uses (Master_Sheetv1, columns through Batch run).',
     waitingForShopify: Boolean(row && isSheetRowWaitingForShopify(row)),
     waitingHint:
       row && isSheetRowWaitingForShopify(row)
@@ -190,8 +190,8 @@ async function getJobPollResponse(params: Promise<{ id: string }>) {
               'QA passed — Shopify step still running (Create product → Download ImgBB for Shopify → image upload).',
               'This often takes 2–8 minutes; ImgBB may retry up to 4 times with backoff.',
               hasImgbb
-                ? 'Generated Image URL is on the sheet — n8n is attaching it to Shopify.'
-                : 'If it fails, check n8n node “Download ImgBB for Shopify” on the execution.',
+                ? 'Generated Image URL is on the sheet — attaching images to Shopify.'
+                : 'If it fails, wait a few minutes and use Refresh sheet before retrying.',
               batch === 'RETRY' || batch === 'GO'
                 ? 'After an ImgBB rate limit, wait 5+ minutes before Run again (keep Generated Image URL on the row).'
                 : '',
@@ -202,7 +202,7 @@ async function getJobPollResponse(params: Promise<{ id: string }>) {
         : row &&
             !completeForJob &&
             !(sheetPreview?.scrapeStatus || sheetPreview?.title)
-          ? 'Row has portal lookups (e.g. Vendor) but n8n has not written Scrape Status yet — open n8n Executions; green runs that finish in 1–2s are often "nothing to process" (row skipped).'
+          ? 'Row has portal lookups (e.g. Vendor) but Scrape Status is not written yet — the engine may still be starting, or the row was skipped. Try Refresh sheet in a minute.'
           : undefined,
   });
 }
