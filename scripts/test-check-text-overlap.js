@@ -10,6 +10,7 @@ const TITLE_JACCARD_STOP = new Set([
   'shirt', 'shirts', 'oxford', 'lightweight', 'oversized', 'mens', 'men', 'womens', 'women',
   'the', 'and', 'for', 'with', 'in', 'a', 'an', 'of', 'to', 'your', 'our',
   'tee', 'top', 'dress', 'jean', 'jeans', 'pant', 'pants', 'short', 'shorts',
+  'sleeve', 'sleeves', 'long', 'chambray',
 ]);
 
 function normalizeText(t) {
@@ -55,4 +56,16 @@ if (pct >= 45) {
   process.exit(1);
 }
 console.log('Everlane oxford title Jaccard', pct + '% (under 45% threshold) — OK');
+
+const source2 = 'Lightweight Short-Sleeve Oxford | Chinchilla Chambray';
+const generated2 = "Men's Short-Sleeve Oxford Shirt in Beige";
+const orig2 = titleWordsForJaccard(normalizeText(stripTitleColorSuffix(source2)));
+const gen2 = titleWordsForJaccard(normalizeText(generated2));
+const pct2 = Math.round(jaccardSimilarity(orig2, gen2) * 100);
+if (pct2 >= 45) {
+  console.error('FAIL: Everlane short-sleeve title Jaccard still too high:', pct2, orig2, gen2);
+  process.exit(1);
+}
+console.log('Everlane short-sleeve title Jaccard', pct2 + '% — OK');
+
 console.log('n8n-check-text-overlap.js syntax OK:', fnBody.includes('titleWordsForJaccard'));

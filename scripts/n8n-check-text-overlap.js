@@ -11,6 +11,7 @@ const TITLE_JACCARD_STOP = new Set([
   'shirt', 'shirts', 'oxford', 'lightweight', 'oversized', 'mens', 'men', 'womens', 'women',
   'the', 'and', 'for', 'with', 'in', 'a', 'an', 'of', 'to', 'your', 'our',
   'tee', 'top', 'dress', 'jean', 'jeans', 'pant', 'pants', 'short', 'shorts',
+  'sleeve', 'sleeves', 'long', 'chambray',
 ]);
 
 function stripTitleColorSuffix(title) {
