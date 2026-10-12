@@ -60,12 +60,13 @@
   width: 2.65rem;
   height: 2.65rem;
   border-radius: 14px;
-  background: linear-gradient(135deg, var(--accent2), var(--accent));
-  color: #08080d;
+  background: #000000;
+  color: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 8px 28px rgba(124, 108, 255, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
 }
 
 .title {
