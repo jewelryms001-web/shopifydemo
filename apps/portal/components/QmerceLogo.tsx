@@ -4,7 +4,12 @@ type MarkProps = {
   className?: string;
 };
 
-/** Bold “Q” mark — sits on `.brandMark` gradient in the header. */
+const STROKE = 2.35;
+
+/**
+ * Q mark in company style: thick rounded white strokes on black (`brandMark`).
+ * Outer ring + inner weave lines + tail — same visual language as the parent logo.
+ */
 export function QmerceMark({ size = 20, className }: MarkProps) {
   return (
     <svg
@@ -16,11 +21,30 @@ export function QmerceMark({ size = 20, className }: MarkProps) {
       className={className}
       aria-hidden
     >
-      <circle cx="12" cy="11" r="6.25" stroke="currentColor" strokeWidth="2.35" />
       <path
-        d="M16.35 15.65 L20.25 19.85"
+        d="M12 6.15c-3.85 0-6.95 2.85-6.95 6.35s3.1 6.35 6.95 6.35c2.55 0 4.75-1.35 6-3.45"
         stroke="currentColor"
-        strokeWidth="2.35"
+        strokeWidth={STROKE}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M8.15 10.75c1.55 2.35 4.05 3.55 6.85 2.15"
+        stroke="currentColor"
+        strokeWidth={STROKE}
+        strokeLinecap="round"
+      />
+      <path
+        d="M14.35 8.35c-2.15 2.95-1.45 6.55 2.05 8.15"
+        stroke="currentColor"
+        strokeWidth={STROKE * 0.92}
+        strokeLinecap="round"
+        opacity={0.9}
+      />
+      <path
+        d="M16.25 16.35 20.85 21"
+        stroke="currentColor"
+        strokeWidth={STROKE}
         strokeLinecap="round"
       />
     </svg>
