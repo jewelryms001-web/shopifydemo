@@ -11,6 +11,8 @@ NODE_FILES = {
     "Prepare side retry": "n8n-prepare-side-retry.js",
     "Pick side for angle check": "n8n-pick-side-for-angle-check.js",
     "Release stamped views": "n8n-release-stamped-views.js",
+    "Apply side result": "n8n-apply-side-result.js",
+    "Normalize side retry": "n8n-normalize-side-retry.js",
 }
 
 
