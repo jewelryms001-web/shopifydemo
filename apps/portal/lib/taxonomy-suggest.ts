@@ -96,6 +96,8 @@ function scoreLeaf(
     if (isKidsPath(leaf.full_name)) score += 8;
   } else if (audience === 'men' || audience === 'women') {
     if (isKidsPath(leaf.full_name)) score -= 40;
+    if (audience === 'men' && full.includes('maternity')) score -= 80;
+    if (audience === 'women' && full.includes("men's")) score -= 40;
     if (full.includes('outerwear') || full.includes('pants') || full.includes('shirts'))
       score += 2;
   }

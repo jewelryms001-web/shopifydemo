@@ -36,6 +36,7 @@ type Props = {
   missingKeys?: string[];
   missingCriticalKeys?: string[];
   inputsUsed?: InputsUsed;
+  lookupSource?: 'db' | 'csv';
 };
 
 function displayValue(key: string, pack: Record<string, string>, matched: Matched): string {
@@ -74,12 +75,20 @@ export function LookupPreviewResult({
   missingKeys = [],
   missingCriticalKeys = [],
   inputsUsed,
+  lookupSource,
 }: Props) {
   const pack = starterPack;
 
   return (
     <div className={styles.lookupPreviewResult}>
-      <h3 className={styles.lookupSubheading}>{title}</h3>
+      <h3 className={styles.lookupSubheading}>
+        {title}
+        {lookupSource && (
+          <span className={styles.lookupPill} style={{ marginLeft: '0.5rem' }}>
+            lookups: {lookupSource === 'db' ? 'Postgres' : 'CSV (data/)'}
+          </span>
+        )}
+      </h3>
 
       <div className={styles.lookupPreviewHighlight}>
         <p>

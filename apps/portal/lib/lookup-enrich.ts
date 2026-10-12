@@ -11,6 +11,16 @@ import {
   suggestTaxonomyFromIndex,
 } from './taxonomy-suggest';
 import { normalizeProductUrl } from './sheet-to-product';
+import {
+  normalizeDisclosureRows,
+  normalizePromptRows,
+  normalizeVariantRows,
+  normalizeVendorRows,
+  disclosuresUsable,
+  promptsUsable,
+  variantsUsable,
+  vendorsUsable,
+} from './lookup-row-normalize';
 
 export { detectGenderFromUrl } from './audience-gender';
 export type { AudienceGender, AudienceChoice } from './audience-gender';
@@ -165,13 +175,13 @@ function loadTaxonomyKeywords(): Record<string, string> {
 
 function loadLookupTablesFromCsv() {
   return {
-    vendors: readCsv('lookup-vendor-domain-map.csv'),
+    vendors: normalizeVendorRows(readCsv('lookup-vendor-domain-map.csv')),
     productTypes: readCsv('lookup-product-type-map.csv'),
     collections: readCsv('lookup-collection-map.csv'),
-    prompts: readCsv('sheet-prompt-library.csv'),
-    variants: readCsv('sheet-variant-library.csv'),
+    prompts: normalizePromptRows(readCsv('sheet-prompt-library.csv')),
+    variants: normalizeVariantRows(readCsv('sheet-variant-library.csv')),
     taxonomyKeywords: loadTaxonomyKeywords(),
-    disclosures: readCsv('sheet-disclosure-library.csv'),
+    disclosures: normalizeDisclosureRows(readCsv('sheet-disclosure-library.csv')),
   };
 }
 
@@ -191,14 +201,30 @@ async function loadLookupTablesFromDb() {
       taxonomyRaw && typeof taxonomyRaw === 'object' && !Array.isArray(taxonomyRaw)
         ? (taxonomyRaw as Record<string, string>)
         : loadTaxonomyKeywords();
+    const csv = loadLookupTablesFromCsv();
+
+    let vendors = normalizeVendorRows(asRows('vendor_domain'));
+    if (!vendorsUsable(vendors)) vendors = csv.vendors;
+
+    let prompts = normalizePromptRows(asRows('prompt_library'));
+    if (!promptsUsable(prompts)) prompts = csv.prompts;
+
+    let variants = normalizeVariantRows(asRows('variant_library'));
+    if (!variantsUsable(variants)) variants = csv.variants;
+
+    let disclosures = normalizeDisclosureRows(asRows('disclosure_library'));
+    if (!disclosuresUsable(disclosures)) disclosures = csv.disclosures;
+
     return {
-      vendors: asRows('vendor_domain'),
-      productTypes: asRows('product_type'),
-      collections: asRows('collection'),
-      prompts: asRows('prompt_library'),
-      variants: asRows('variant_library'),
-      taxonomyKeywords,
-      disclosures: asRows('disclosure_library'),
+      vendors,
+      productTypes: asRows('product_type').length ? asRows('product_type') : csv.productTypes,
+      collections: asRows('collection').length ? asRows('collection') : csv.collections,
+      prompts,
+      variants,
+      taxonomyKeywords: Object.keys(taxonomyKeywords).length
+        ? taxonomyKeywords
+        : csv.taxonomyKeywords,
+      disclosures,
     };
   } catch {
     return null;
@@ -347,7 +373,14 @@ function resolveShopifyCategoryWithSuggest(
   } else if (gid && indexHit && indexHit.score >= 22) {
     const kwLeaf = describeTaxonomyGid(gid);
     const kwName = (kwLeaf?.name || '').toLowerCase();
-    if (kwName && kwName !== indexHit.name.toLowerCase()) {
+    const indexPath = (indexHit.fullName || '').toLowerCase();
+    const indexIsMaternity = indexPath.includes('maternity');
+    const blockIndexForMen = lookupGender === 'men' && indexIsMaternity;
+    if (
+      !blockIndexForMen &&
+      kwName &&
+      kwName !== indexHit.name.toLowerCase()
+    ) {
       gid = indexHit.gid;
       source = 'index';
     }
