@@ -44,6 +44,7 @@ type PreviewResponse = {
     titleFromPeek?: boolean;
     descriptionFromPeek?: boolean;
   };
+  lookupSource?: 'db' | 'csv';
 };
 
 function objectToKeywordRows(obj: Record<string, string>) {
@@ -231,6 +232,13 @@ export function LookupsTab() {
               <code className={styles.lookupCode}>npx tsx ../../scripts/seed-portal-lookups.ts</code>
             </span>
           )}
+          {lookupSource === 'db' && (
+            <span className={styles.lookupWarn}>
+              {' '}
+              — Postgres is used at Run time. If preview shows empty Vendor / Prompt Title while row
+              counts look fine, re-seed from repo CSV (stale or wrong column names in DB).
+            </span>
+          )}
         </p>
       </section>
 
@@ -286,6 +294,7 @@ export function LookupsTab() {
               missingKeys={preview.missingKeys}
               missingCriticalKeys={preview.missingCriticalKeys}
               inputsUsed={preview.inputsUsed}
+              lookupSource={preview.lookupSource}
             />
             <h3 className={styles.lookupSubheading}>Rules that matched</h3>
             <ul className={styles.lookupMatchList}>

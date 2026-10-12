@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
 import { detectUnisexFromUrl, parseAudienceGender, resolveLookupGender } from '@/lib/audience-gender';
-import { buildSheetWritePreview, computeProductEnrichment } from '@/lib/lookup-enrich';
+import {
+  buildSheetWritePreview,
+  computeProductEnrichment,
+  getLookupCacheSource,
+} from '@/lib/lookup-enrich';
 import { getSessionUserId } from '@/lib/qa-auth';
 import { peekProductUrl, type ProductPeek } from '@/lib/product-peek';
 import type { AudienceChoice } from '@/lib/audience-gender';
@@ -128,6 +132,7 @@ export async function POST(req: Request) {
 
   return NextResponse.json({
     enrichment,
+    lookupSource: getLookupCacheSource(),
     matched: { ...matched, audienceSource },
     /** @deprecated use sheetWritePreview — kept for older clients */
     starterPack: sheetWritePreview,
