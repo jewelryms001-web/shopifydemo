@@ -1,6 +1,7 @@
 'use client';
 
 import { BarChart3, Clock, KeyRound, Layers, Package, SlidersHorizontal } from 'lucide-react';
+import { QmerceMark } from './QmerceLogo';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Suspense, type ReactNode } from 'react';
@@ -48,11 +49,11 @@ function PortalShellInner({ activeTab }: Props) {
         <div className={styles.brand}>
           <Link href={portalTabHref('product')} className={styles.brandLink}>
             <span className={styles.brandMark} aria-hidden>
-              <Package size={18} strokeWidth={2.4} />
+              <QmerceMark size={20} />
             </span>
             <div>
-              <h1 className={styles.title}>Product Add</h1>
-              <p className={styles.subtitle}>URL → scrape → AI copy → Shopify draft</p>
+              <h1 className={styles.title}>Q&apos;merce</h1>
+              <p className={styles.subtitle}>Competitor URL → draft listing on your store</p>
             </div>
           </Link>
         </div>
