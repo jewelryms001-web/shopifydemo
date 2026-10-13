@@ -103,7 +103,7 @@ export function taxonomyGidAllowedForAudience(
   gid: string,
   audience: AudienceGender | null,
 ): boolean {
-  if (!gid || !audience || audience === 'unisex') return true;
+  if (!gid || !audience) return true;
   const described = describeTaxonomyGid(gid);
   const full = (described?.fullName || '').toLowerCase();
   if (!full) return true;
