@@ -76,4 +76,17 @@ assert(
   'sheet Shopify Category GID wins over haystack',
 );
 
+// Stale women's lingerie GID on a men's linen shirt — n8n must ignore and use rules.
+const everlaneBadGid = {
+  'Product URL': 'https://www.everlane.com/products/mens-linen-ss-shirt-black',
+  'Product category': 'Men > Shirts > Linen',
+  'Target audience': 'Men',
+  'Shopify Category': 'gid://shopify/TaxonomyCategory/aa-1-6-12',
+  Title: "Men's Lightweight Linen Short-Sleeve Shirt in Black",
+};
+assert(
+  ORG.resolveTaxonomyGid(everlaneBadGid, { title: everlaneBadGid.Title }).endsWith('aa-1-13-7'),
+  'reject women undershirts GID for mens linen shirt',
+);
+
 console.log('All shopify-organization tests passed');

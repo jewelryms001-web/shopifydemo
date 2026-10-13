@@ -368,24 +368,10 @@ function resolveShopifyCategoryWithSuggest(
   let gid = keywordGid;
   let source: 'keyword' | 'index' | '' = keywordGid ? 'keyword' : '';
 
+  // Keyword map (shirt, linen, …) is curated — fuzzy index only fills gaps, never overrides.
   if (!gid && indexHit && taxonomyGidAllowedForAudience(indexHit.gid, lookupGender)) {
     gid = indexHit.gid;
     source = 'index';
-  } else if (gid && indexHit && indexHit.score >= 22) {
-    const kwLeaf = describeTaxonomyGid(gid);
-    const kwFull = (kwLeaf?.fullName || '').trim();
-    const kwName = (kwLeaf?.name || '').toLowerCase();
-    const indexAllowed = taxonomyGidAllowedForAudience(indexHit.gid, lookupGender);
-    // Only override a keyword-map GID when we know its path and index is gender-safe.
-    if (
-      indexAllowed &&
-      kwFull &&
-      kwName &&
-      kwName !== indexHit.name.toLowerCase()
-    ) {
-      gid = indexHit.gid;
-      source = 'index';
-    }
   }
 
   if (gid && !taxonomyGidAllowedForAudience(gid, lookupGender)) {
