@@ -149,9 +149,55 @@ ORG.buildTaxonomyHaystack = function buildTaxonomyHaystack(row, listing) {
   ].join(' ').toLowerCase();
 };
 
+/** Men/Women from sheet + URL — ignore stale wrong taxonomy GIDs on the row. */
+ORG.inferAudienceFromRow = function inferAudienceFromRow(row) {
+  const t = String(row['Target audience'] || row.target_audience || '').trim().toLowerCase();
+  if (t.startsWith('men')) return 'men';
+  if (t.startsWith('women')) return 'women';
+  if (t.startsWith('kid')) return 'kids';
+  const cat = String(row['Product category'] || row.Type || '').trim().toLowerCase();
+  if (cat.startsWith('men >') || cat.startsWith('men>')) return 'men';
+  if (cat.startsWith('women >') || cat.startsWith('women>')) return 'women';
+  const u = String(row['Product URL'] || row.source_product_url || '').toLowerCase();
+  if (/\/mens?\//.test(u) || u.includes('/men-') || u.includes('mens-')) return 'men';
+  if (/\/womens?\//.test(u) || u.includes('/women-') || u.includes('womens-')) return 'women';
+  return '';
+};
+
+ORG.taxonomyPathForGid = function taxonomyPathForGid(gid) {
+  const id = String(gid || '').split('/').pop() || '';
+  const paths = {
+    'aa-1-13-7': 'apparel & accessories > clothing > clothing tops > shirts',
+    'aa-1-6-12':
+      "apparel & accessories > clothing > lingerie > women's undershirts",
+  };
+  return paths[id] || '';
+};
+
+ORG.taxonomyGidAllowedForAudience = function taxonomyGidAllowedForAudience(gid, audience) {
+  if (!gid || !audience) return true;
+  const fromMap = ORG.taxonomyPathForGid(gid);
+  const full = fromMap || String(gid).toLowerCase();
+  if (audience === 'men') {
+    if (full.includes('lingerie') || full.includes("women's") || full.includes('maternity')) {
+      return false;
+    }
+  }
+  if (audience === 'women') {
+    if (full.includes("men's") && !full.includes("women's")) return false;
+  }
+  return true;
+};
+
 ORG.resolveTaxonomyGid = function resolveTaxonomyGid(row, listing) {
   const explicit = String(row['Shopify Category'] || row.shopify_category_gid || '').trim();
-  if (explicit.startsWith('gid://shopify/TaxonomyCategory/')) return explicit;
+  const audience = ORG.inferAudienceFromRow(row);
+  if (
+    explicit.startsWith('gid://shopify/TaxonomyCategory/') &&
+    ORG.taxonomyGidAllowedForAudience(explicit, audience)
+  ) {
+    return explicit;
+  }
 
   const hay = ORG.buildTaxonomyHaystack(row, listing);
   for (const rule of ORG.TAXONOMY_RULES) {
