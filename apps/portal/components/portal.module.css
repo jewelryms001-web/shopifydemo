@@ -22,6 +22,132 @@
   margin-bottom: 1.35rem;
 }
 
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.themeSettingsWrap {
+  position: relative;
+}
+
+.themeSettingsBtn {
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.themeSettingsBtn:hover {
+  background: var(--card-hover);
+  color: var(--accent);
+}
+
+.themeSettingsPanel {
+  position: absolute;
+  top: calc(100% + 0.45rem);
+  right: 0;
+  z-index: 80;
+  width: min(18.5rem, calc(100vw - 2rem));
+  padding: 0.75rem;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
+}
+
+[data-theme='light'] .themeSettingsPanel {
+  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.12);
+}
+
+.themeSettingsHeading {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 0.5rem;
+  padding: 0 0.35rem;
+}
+
+.themeSettingsList {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.themeOption,
+.themeOptionActive {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem 0.5rem;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+}
+
+.themeOption:hover {
+  background: var(--card-hover);
+}
+
+.themeOptionActive {
+  background: var(--card);
+  border-color: var(--border);
+}
+
+.themeSwatches {
+  display: flex;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.themeSwatch {
+  width: 0.55rem;
+  height: 1.35rem;
+  border-radius: 4px;
+  border: 1px solid rgba(128, 128, 128, 0.25);
+}
+
+.themeOptionText {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.themeOptionLabel {
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.themeOptionDesc {
+  font-size: 0.68rem;
+  color: var(--muted);
+  line-height: 1.25;
+}
+
+.themeOptionCheck {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
 .devBackLink {
   font-size: 0.72rem;
   font-weight: 600;
@@ -60,13 +186,13 @@
   width: 2.65rem;
   height: 2.65rem;
   border-radius: 14px;
-  background: #000000;
-  color: #ffffff;
+  background: var(--brand-mark-bg);
+  color: var(--brand-mark-fg);
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
 }
 
 .title {
