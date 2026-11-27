@@ -14,6 +14,7 @@ import { LookupsTab } from './LookupsTab';
 import { ProductTab } from './ProductTab';
 import { QaAuthBar } from './QaAuthBar';
 import { QaSignInGate } from './QaSignInGate';
+import { ThemeSettings } from './ThemeSettings';
 import styles from './portal.module.css';
 
 export type { PortalTab };
@@ -57,7 +58,10 @@ function PortalShellInner({ activeTab }: Props) {
             </div>
           </Link>
         </div>
-        <QaAuthBar />
+        <div className={styles.headerActions}>
+          <ThemeSettings />
+          <QaAuthBar />
+        </div>
       </header>
 
       <div className={styles.tabsStickyWrap}>
