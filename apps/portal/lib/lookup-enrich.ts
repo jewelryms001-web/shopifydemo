@@ -344,6 +344,7 @@ function resolveShopifyCategoryGid(
   const cat = productCategory.toLowerCase();
   const u = url.toLowerCase();
   if (u.includes('trucker') || cat.includes('trucker')) candidates.unshift('trucker');
+  if (u.includes('blazer') || cat.includes('blazer')) candidates.unshift('blazer');
   if (u.includes('field-jacket') || /\bfield\s+jackets?\b/i.test(`${u} ${cat}`)) {
     candidates.unshift('field-jacket', 'field jacket');
   }
@@ -719,6 +720,15 @@ function applyUrlCategoryHints(
   };
 }
 
+function categoryStartsWithGender(
+  productCategory: string,
+  which: 'men' | 'women',
+): boolean {
+  const c = String(productCategory || '').trim().toLowerCase();
+  if (which === 'women') return c.startsWith('women >') || c.startsWith('women>');
+  return c.startsWith('men >') || c.startsWith('men>');
+}
+
 function resolvePromptId(
   productCategory: string,
   url: string,
@@ -726,16 +736,19 @@ function resolvePromptId(
 ) {
   const cat = productCategory.toLowerCase();
   const u = url.toLowerCase();
-  const isMen =
-    gender === 'men' ||
-    cat.includes('men >') ||
-    /\/men\/|\/mens\//.test(u) ||
-    /\/products\/m-/i.test(u);
+  const catWomen = categoryStartsWithGender(productCategory, 'women');
+  const catMen = categoryStartsWithGender(productCategory, 'men');
   const isWomen =
     gender === 'women' ||
-    cat.includes('women >') ||
+    catWomen ||
     /\/women\//.test(u) ||
     /womens[-_]/.test(u);
+  const isMen =
+    !isWomen &&
+    (gender === 'men' ||
+      catMen ||
+      /\/men\/|\/mens\//.test(u) ||
+      /\/products\/m-/i.test(u));
 
   if (
     (cat.includes('linen') && cat.includes('shirt')) ||
@@ -763,7 +776,13 @@ function resolvePromptId(
     /\b(swtr|sweater|pullover|pull-ls|sweatshirt|hoodie|fleece)\b/.test(u)
   )
     return 'mens-knit-qa90';
-  if (isWomen && (cat.includes('jacket') || cat.includes('coat') || cat.includes('hoodie')))
+  if (
+    isWomen &&
+    (cat.includes('blazer') ||
+      cat.includes('jacket') ||
+      cat.includes('coat') ||
+      cat.includes('hoodie'))
+  )
     return 'womens-outerwear-qa90';
   if (isMen && (cat.includes('jacket') || cat.includes('coat') || u.includes('trucker')))
     return 'generic-fashion-qa90';

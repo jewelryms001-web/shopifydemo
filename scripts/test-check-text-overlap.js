@@ -82,4 +82,15 @@ if (pct3 >= 45) {
 }
 console.log('Everlane field jacket title Jaccard', pct3 + '% — OK');
 
+const source4 = 'The Oversized Blazer in Stretch Linen | Birch';
+const generated4 = "Women's Oversized Beige Blazer in Stretch Linen";
+const orig4 = titleWordsForJaccard(normalizeText(stripTitleColorSuffix(source4)));
+const gen4 = titleWordsForJaccard(normalizeText(generated4));
+const pct4 = Math.round(jaccardSimilarity(orig4, gen4) * 100);
+if (pct4 >= 45) {
+  console.error('FAIL: Everlane linen blazer title Jaccard still too high:', pct4, orig4, gen4);
+  process.exit(1);
+}
+console.log('Everlane linen blazer title Jaccard', pct4 + '% — OK');
+
 console.log('n8n-check-text-overlap.js syntax OK:', fnBody.includes('titleWordsForJaccard'));

@@ -40,5 +40,19 @@ assert.equal(men.lookupGender, 'men');
   assert.equal(evEnrich['Prompt ID'], 'mens-knit-qa90');
   assert.match(evEnrich['Product category'] || '', /Men > Outerwear > Sweatshirt/);
 
+  const everlaneWBlazer =
+    'https://www.everlane.com/products/womens-oversized-blazer-stretch-linen-birch';
+  const { enrichment: wBlazer, matched: wMatch } = await computeProductEnrichment(
+    everlaneWBlazer,
+    {
+      audienceGender: 'women',
+      title: 'The Oversized Blazer in Stretch Linen | Birch',
+    },
+  );
+  assert.equal(wBlazer['Prompt ID'], 'womens-outerwear-qa90', 'Women > must not match men >');
+  assert.match(wBlazer['Shopify Category'] || '', /aa-1-10-2-18/);
+  assert.match(wBlazer['Product category'] || '', /Blazer/);
+  assert.equal(wMatch.taxonomySource, 'keyword');
+
   console.log('All audience-gender tests passed');
 })();

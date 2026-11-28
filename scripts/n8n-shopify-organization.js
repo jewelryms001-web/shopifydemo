@@ -108,7 +108,16 @@ ORG.TAXONOMY_RULES = [
     label: 'Windbreakers',
   },
   { test: (h) => /\b(coats?|overcoats?|parkas?)\b/.test(h), gid: ORG.TAXONOMY_GIDS.coat, label: 'Coats' },
-  { test: (h) => /\b(jackets?|blazers?|outerwear)\b/.test(h), gid: ORG.TAXONOMY_GIDS.jacket || OUTERWEAR, label: 'Jackets' },
+  {
+    test: (h) => /\bblazers?\b/.test(h),
+    gid: ORG.TAXONOMY_GIDS.blazer || 'gid://shopify/TaxonomyCategory/aa-1-10-2-18',
+    label: 'Blazers',
+  },
+  {
+    test: (h) => /\b(jackets?|outerwear)\b/.test(h) && !/\bblazers?\b/.test(h),
+    gid: ORG.TAXONOMY_GIDS.jacket || OUTERWEAR,
+    label: 'Jackets',
+  },
   { test: (h) => /\b(maxi\s+dresses?|midi\s+dress(?:es)?|dresses?|gowns?)\b/.test(h), gid: DRESSES, label: 'Dresses' },
   { test: (h) => /-dress(?:-|\?|$)/.test(h), gid: DRESSES, label: 'Dresses (URL slug)' },
   { test: (h) => /\blinen\b/.test(h) && /\bshirts?\b/.test(h) && !/\b(dresses?|gowns?|maxi)\b/.test(h), gid: SHIRTS, label: 'Shirts (linen)' },
