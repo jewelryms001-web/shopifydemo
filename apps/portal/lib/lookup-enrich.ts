@@ -160,6 +160,21 @@ function readCsv(name: string): Record<string, string>[] {
   return csvToRecords(fs.readFileSync(filePath, 'utf8'));
 }
 
+/** Sheet tab CSVs live in repo root and `apps/portal/data/`, not only `lookup/`. */
+function readSheetTabCsv(name: string): Record<string, string>[] {
+  const bases = [
+    path.join(process.cwd(), 'apps', 'portal', 'data'),
+    process.cwd(),
+    dataDir(),
+    path.join(process.cwd(), '..', '..'),
+  ];
+  for (const base of bases) {
+    const filePath = path.join(base, name);
+    if (fs.existsSync(filePath)) return csvToRecords(fs.readFileSync(filePath, 'utf8'));
+  }
+  return [];
+}
+
 function loadTaxonomyKeywords(): Record<string, string> {
   const dir = dataDir();
   const filePath = path.join(dir, 'shopify-taxonomy-gids.json');
@@ -179,10 +194,10 @@ function loadLookupTablesFromCsv() {
     vendors: normalizeVendorRows(readCsv('lookup-vendor-domain-map.csv')),
     productTypes: readCsv('lookup-product-type-map.csv'),
     collections: readCsv('lookup-collection-map.csv'),
-    prompts: normalizePromptRows(readCsv('sheet-prompt-library.csv')),
-    variants: normalizeVariantRows(readCsv('sheet-variant-library.csv')),
+    prompts: normalizePromptRows(readSheetTabCsv('sheet-prompt-library.csv')),
+    variants: normalizeVariantRows(readSheetTabCsv('sheet-variant-library.csv')),
     taxonomyKeywords: loadTaxonomyKeywords(),
-    disclosures: normalizeDisclosureRows(readCsv('sheet-disclosure-library.csv')),
+    disclosures: normalizeDisclosureRows(readSheetTabCsv('sheet-disclosure-library.csv')),
   };
 }
 
@@ -211,10 +226,24 @@ async function loadLookupTablesFromDb() {
     if (!promptsUsable(prompts)) prompts = csv.prompts;
 
     let variants = normalizeVariantRows(asRows('variant_library'));
-    if (!variantsUsable(variants)) variants = csv.variants;
+    if (
+      !variantsUsable(variants) ||
+      !variants.some((v) => (v.preset_id || '') === 'uk-outerwear')
+    ) {
+      variants = csv.variants;
+    }
 
     let disclosures = normalizeDisclosureRows(asRows('disclosure_library'));
-    if (!disclosuresUsable(disclosures)) disclosures = csv.disclosures;
+    if (
+      !disclosuresUsable(disclosures) ||
+      !disclosures.some(
+        (d) =>
+          (d.preset_id || '') === 'uk-outerwear' &&
+          String(d.keyword || '').toLowerCase() === 'jacket',
+      )
+    ) {
+      disclosures = csv.disclosures;
+    }
 
     return {
       vendors,
@@ -315,6 +344,9 @@ function resolveShopifyCategoryGid(
   const cat = productCategory.toLowerCase();
   const u = url.toLowerCase();
   if (u.includes('trucker') || cat.includes('trucker')) candidates.unshift('trucker');
+  if (u.includes('field-jacket') || /\bfield\s+jackets?\b/i.test(`${u} ${cat}`)) {
+    candidates.unshift('field-jacket', 'field jacket');
+  }
   const denimBottoms =
     (cat.includes('jean') || u.includes('/jeans/') || /\bdenim\b/.test(u)) &&
     !u.includes('trucker') &&
@@ -523,6 +555,23 @@ function resolveVariantPreset(
   }
 
   const matches = variants.filter((v) => (v.match_profile || '') === profile);
+  const isOuterwearJacket =
+    (cat.includes('jacket') || cat.includes('coat') || cat.includes('outerwear')) &&
+    !cat.includes('shirt');
+  if (isOuterwearJacket) {
+    const outer = variants.find((v) => (v.preset_id || '') === 'uk-outerwear');
+    if (outer) {
+      return {
+        variantPresetId: outer.preset_id || '',
+        option1Name: outer.option1_name || '',
+        option1Values: outer.option1_values || '',
+        option2Name: outer.option2_name || '',
+        option2Values: outer.option2_values || '',
+        option3Name: outer.option3_name || '',
+        option3Values: outer.option3_values || '',
+      };
+    }
+  }
   const uk = matches.find((v) => (v.preset_id || '').startsWith('uk-'));
   const pick = uk || matches[0];
   if (!pick) {
@@ -615,6 +664,13 @@ function applyUrlCategoryHints(
       };
   }
   if (lookupGender === 'women' || u.includes('women') || u.includes('womens')) {
+    if (u.includes('field-jacket') || /\bfield-jacket\b/.test(u)) {
+      return {
+        product_type: 'Women > Outerwear > Jacket',
+        variant_profile: 'clothing_alpha',
+        collection_handle: 'womens-outerwear',
+      };
+    }
     if (u.includes('-dress') || u.includes('/dress') || /\bmidi-dress\b/.test(u)) {
       return {
         product_type: 'Women > Dresses > Casual',

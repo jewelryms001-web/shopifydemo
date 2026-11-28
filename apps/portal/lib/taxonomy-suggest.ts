@@ -160,6 +160,8 @@ function scoreLeaf(
   }
 
   if (/\btrucker\b/.test(hay) && name.includes('trucker')) score += 25;
+  if (/\bfield[- ]?jackets?\b/.test(hay) && name === 'Trench Coats') score += 28;
+  if (/\bfield[- ]?jackets?\b/.test(hay) && name === 'Sport Jackets') score -= 20;
   if (/\b(jean|jeans|denim)\b/.test(hay) && name === 'jeans') score += 18;
   if (/\b(pant|pants|baggy|straight|chino|trouser)\b/.test(hay)) {
     if (name === 'trousers' || name === 'jeans' || name === 'chinos' || name === 'joggers')

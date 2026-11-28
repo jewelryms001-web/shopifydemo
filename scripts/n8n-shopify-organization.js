@@ -41,6 +41,8 @@ ORG.TAXONOMY_GIDS = {
   "coats": 'gid://shopify/TaxonomyCategory/aa-1-10-2-5',
   "dress": 'gid://shopify/TaxonomyCategory/aa-1-4',
   "dresses": 'gid://shopify/TaxonomyCategory/aa-1-4',
+  "field jacket": 'gid://shopify/TaxonomyCategory/aa-1-10-2-13',
+  "field-jacket": 'gid://shopify/TaxonomyCategory/aa-1-10-2-13',
   "hoodie": 'gid://shopify/TaxonomyCategory/aa-1-13-13',
   "hoodies": 'gid://shopify/TaxonomyCategory/aa-1-13-13',
   "jacket": 'gid://shopify/TaxonomyCategory/aa-1-10-2-11',
@@ -67,9 +69,11 @@ ORG.TAXONOMY_GIDS = {
   "sweatshirt": 'gid://shopify/TaxonomyCategory/aa-1-13-14',
   "sweatshirts": 'gid://shopify/TaxonomyCategory/aa-1-13-14',
   "t-shirt": 'gid://shopify/TaxonomyCategory/aa-1-13-8',
+  "trench": 'gid://shopify/TaxonomyCategory/aa-1-10-2-13',
   "trouser": 'gid://shopify/TaxonomyCategory/aa-1-12-11',
   "trucker": 'gid://shopify/TaxonomyCategory/aa-1-10-2-14',
   "tshirt": 'gid://shopify/TaxonomyCategory/aa-1-13-8',
+  "windbreaker": 'gid://shopify/TaxonomyCategory/aa-1-10-2-16',
 };
 
 // Leaf categories from lookup/shopify-taxonomy-gids.json (run sync-taxonomy-gids-to-org.py after edits).
@@ -88,7 +92,22 @@ ORG.TAXONOMY_RULES = [
   { test: (h) => /\bpuffers?\b/.test(h), gid: ORG.TAXONOMY_GIDS.puff, label: 'Puffer Jackets' },
   { test: (h) => /\b(hoodies?)\b/.test(h), gid: ORG.TAXONOMY_GIDS.hoodie, label: 'Hoodies' },
   { test: (h) => /\bsweatshirts?\b/.test(h), gid: ORG.TAXONOMY_GIDS.sweatshirt, label: 'Sweatshirts' },
-  { test: (h) => /\b(coats?|overcoats?|parkas?|trench)\b/.test(h), gid: ORG.TAXONOMY_GIDS.coat, label: 'Coats' },
+  {
+    test: (h) => /\bfield[- ]?jackets?\b/.test(h),
+    gid: ORG.TAXONOMY_GIDS['field-jacket'] || 'gid://shopify/TaxonomyCategory/aa-1-10-2-13',
+    label: 'Field jacket → Trench Coats',
+  },
+  {
+    test: (h) => /\btrench\b/.test(h),
+    gid: ORG.TAXONOMY_GIDS.trench || 'gid://shopify/TaxonomyCategory/aa-1-10-2-13',
+    label: 'Trench Coats',
+  },
+  {
+    test: (h) => /\bwindbreakers?\b/.test(h),
+    gid: ORG.TAXONOMY_GIDS.windbreaker || 'gid://shopify/TaxonomyCategory/aa-1-10-2-16',
+    label: 'Windbreakers',
+  },
+  { test: (h) => /\b(coats?|overcoats?|parkas?)\b/.test(h), gid: ORG.TAXONOMY_GIDS.coat, label: 'Coats' },
   { test: (h) => /\b(jackets?|blazers?|outerwear)\b/.test(h), gid: ORG.TAXONOMY_GIDS.jacket || OUTERWEAR, label: 'Jackets' },
   { test: (h) => /\b(maxi\s+dresses?|midi\s+dress(?:es)?|dresses?|gowns?)\b/.test(h), gid: DRESSES, label: 'Dresses' },
   { test: (h) => /-dress(?:-|\?|$)/.test(h), gid: DRESSES, label: 'Dresses (URL slug)' },

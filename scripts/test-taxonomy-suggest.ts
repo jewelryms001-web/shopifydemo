@@ -40,4 +40,23 @@ assert.equal(
   true,
 );
 
-console.log('All taxonomy-suggest tests passed');
+import { computeProductEnrichment } from '../apps/portal/lib/lookup-enrich';
+
+computeProductEnrichment(
+  'https://www.everlane.com/products/womens-organic-cotton-field-jacket-coffee-bean',
+  {
+    audienceGender: 'women',
+    title: 'Organic Cotton Twill Field Jacket | Coffee Bean',
+  },
+)
+  .then(({ enrichment, matched }) => {
+    assert.match(enrichment['Shopify Category'] || '', /aa-1-10-2-13/);
+    assert.equal(matched.taxonomySource, 'keyword');
+    assert.equal(enrichment['Variant preset ID'], 'uk-outerwear');
+    assert.equal(enrichment['Disclosure preset ID'], 'uk-outerwear');
+    console.log('All taxonomy-suggest tests passed');
+  })
+  .catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
