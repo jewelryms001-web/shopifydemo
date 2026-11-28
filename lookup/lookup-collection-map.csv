@@ -7,12 +7,14 @@ jumpsuit,any,10,women,womens-dresses,womens-dresses,
 romper,any,10,women,womens-dresses,womens-dresses,
 blouse,any,10,women,womens-tops,womens-tops,
 top,any,20,women,womens-tops,womens-tops,Broad word — lower priority
-tee,any,10,women,womens-tops,womens-tops,
+tee,any,10,women,womens-tees,womens-tees,
 t-shirt,any,10,women,womens-tops,womens-tops,
 tank,any,10,women,womens-tops,womens-tops,
 shirt,any,8,women,womens-shirts,womens-shirts,Women's shirts — priority above mens shirt when URL is gender-ambiguous
-sweater,any,10,women,womens-tops,womens-tops,
-cardigan,any,10,women,womens-tops,womens-tops,
+sweater,any,8,women,womens-sweaters,womens-sweaters,
+cardigan,any,9,women,womens-sweaters,womens-sweaters,
+swtr,url,4,women,womens-sweaters,womens-sweaters,Everlane f-swtr slug
+midi-skirt,url,5,women,womens-bottoms,womens-bottoms,Beats midi→dresses in URL
 hoodie,any,10,women,womens-outerwear,womens-outerwear,Outerwear not tops
 jean,any,10,women,womens-bottoms,womens-bottoms,
 denim,any,12,women,womens-bottoms,womens-bottoms,
@@ -55,13 +57,18 @@ ring,any,10,women,womens-accessories,womens-accessories,
 shirt,any,10,men,mens-shirts,mens-shirts,
 linen,title,12,men,mens-shirts,mens-shirts,
 polo,any,10,men,mens-shirts,mens-shirts,
-tee,any,10,men,mens-shirts,mens-shirts,
+tee,any,9,men,mens-tees,mens-tees,
+t-shirt,any,9,men,mens-tees,mens-tees,
+crew neck,any,8,men,mens-tees,mens-tees,Description “crew neck”
+cotton crew,url,6,men,mens-tees,mens-tees,Everlane slug cotton-crew
 jean,any,10,men,mens-pants,mens-pants,
 pant,any,10,men,mens-pants,mens-pants,
 chino,any,10,men,mens-pants,mens-pants,
 trouser,any,10,men,mens-pants,mens-pants,
 short,any,10,men,mens-pants,mens-pants,
-jogger,any,10,men,mens-pants,mens-pants,No mens-activewear collection
+jogger,any,10,men,mens-bottoms,mens-bottoms,Joggers → mens-bottoms not mens-pants
+btm,url,4,men,mens-bottoms,mens-bottoms,Everlane m-btm slug
+swtr,url,4,men,mens-sweaters,mens-sweaters,Everlane m-swtr
 trucker,any,5,men,mens-outerwear,mens-outerwear,Denim trucker jacket — beats generic denim→bottoms
 trucker,any,6,women,womens-outerwear,womens-outerwear,
 jacket,any,10,men,mens-outerwear,mens-outerwear,

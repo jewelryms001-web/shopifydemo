@@ -31,6 +31,20 @@ Minimal tracker for **metadata accuracy** on Everlane (and similar) URLs. Cheat 
 
 ---
 
+## How matching picks a row (short)
+
+| Source | Used for |
+|--------|-----------|
+| **URL + title + description** | Product type, collection, disclosure keywords (`match_where`: url / title / any) |
+| **URL + title only** | Shopify taxonomy fuzzy index (description ignored on purpose) |
+| **Winner** | Lowest **priority** number wins; longer keyword ties; then **code overrides** (jkt before swtr, outerwear collection fix) |
+
+Gender: manual pick → URL slug → page title/description (audience). Variants: **category + variant profile**, not a separate gender map.
+
+`taxonomy-apparel-leaves.json` is **not** in KMS — it is a fallback index inside the portal when no keyword GID matches. KMS **Taxonomy keywords** is the same data as `shopify-taxonomy-gids.json` (47 keywords), not 47 collections.
+
+Peek description is **max 600 chars** for rules; the preview shows **all chars used** in a scroll box.
+
 ## Inputs & limits
 
 | Input | Used for | Limit |
