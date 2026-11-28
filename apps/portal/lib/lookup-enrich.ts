@@ -647,6 +647,14 @@ function keywordMatches(
     return hay.includes('fleece');
   }
 
+  // “shirt” must not match t-shirt / sweatshirt (Skims long-sleeve tee titles & slugs).
+  if (kw === 'shirt' || kw === 'shirts') {
+    if (/\bt[- ]?shirts?\b/.test(hay) || /\bsweatshirts?\b/.test(hay) || /(?:^|\/|-)t-shirt/.test(hay)) {
+      return false;
+    }
+    return /\bshirts?\b/.test(hay);
+  }
+
   if (kw.length <= 4) {
     const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     return new RegExp(`\\b${escaped}s?\\b`, 'i').test(hay);
@@ -1207,6 +1215,23 @@ export async function computeProductEnrichment(
     collectionConflictsWithGender(collection, categoryGender)
   ) {
     collection = collectionFromType;
+  }
+  if (
+    collectionFromType &&
+    collRow?.collection_handle &&
+    collectionFromType !== collRow.collection_handle
+  ) {
+    const catHay = productCategory.toLowerCase();
+    const typeTees = collectionFromType.includes('tees');
+    const mapWovenShirts =
+      collRow.collection_handle.includes('shirts') && !collRow.collection_handle.includes('tees');
+    const garmentIsTee =
+      catHay.includes('t-shirt') ||
+      (/\btee\b/.test(catHay) && !catHay.includes('sweater')) ||
+      /\bt[- ]?shirt\b/.test(`${titleOnly} ${url}`.toLowerCase());
+    if (garmentIsTee && typeTees && mapWovenShirts) {
+      collection = collectionFromType;
+    }
   }
 
   const vendorMatch = resolveVendorMatch(url);
