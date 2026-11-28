@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import styles from './portal.module.css';
 
@@ -15,6 +16,11 @@ type Props = {
 export function ImageLightbox({ open, src, alt = '', caption, onClose }: Props) {
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
+  const [portalReady, setPortalReady] = useState(false);
+
+  useEffect(() => {
+    setPortalReady(true);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -31,9 +37,9 @@ export function ImageLightbox({ open, src, alt = '', caption, onClose }: Props) 
     };
   }, [open, onClose]);
 
-  if (!open || !src) return null;
+  if (!open || !src || !portalReady) return null;
 
-  return (
+  const overlay = (
     <div className={styles.imageLightboxBackdrop} onClick={onClose} role="presentation">
       <div
         className={styles.imageLightboxDialog}
@@ -61,4 +67,6 @@ export function ImageLightbox({ open, src, alt = '', caption, onClose }: Props) 
       </div>
     </div>
   );
+
+  return createPortal(overlay, document.body);
 }
