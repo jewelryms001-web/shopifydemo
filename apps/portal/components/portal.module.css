@@ -2340,7 +2340,36 @@
 .lookupLayout {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 1.25rem;
+  max-width: min(1280px, 100%);
+  width: 100%;
+  margin: 0 auto;
+}
+
+.lookupDescFull {
+  max-height: 12rem;
+  margin-top: 0.35rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.lookupDlRowError {
+  border-left: 3px solid #f87171;
+  padding-left: 0.45rem;
+  margin-left: -0.45rem;
+}
+
+.lookupDlRowWarn {
+  border-left: 3px solid #facc15;
+  padding-left: 0.45rem;
+  margin-left: -0.45rem;
+}
+
+.lookupDlRowError dt,
+.lookupDlRowWarn dt {
+  font-weight: 600;
 }
 
 .lookupHelp,

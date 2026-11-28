@@ -1,7 +1,7 @@
 'use client';
 
 import { LOOKUP_PREVIEW_SECTIONS } from '@/lib/lookup-preview-fields';
-import { collectLookupAlignmentIssues } from '@/lib/lookup-alignment-warnings';
+import { collectLookupAlignmentIssues, lookupFieldHighlights } from '@/lib/lookup-alignment-warnings';
 import { LookupCollapsible } from './LookupCollapsible';
 import styles from './portal.module.css';
 
@@ -78,20 +78,25 @@ function SectionFields({
   pack,
   matched,
   sectionKeys,
+  fieldHighlights,
 }: {
   pack: Record<string, string>;
   matched: Matched;
   sectionKeys: readonly string[];
+  fieldHighlights: Record<string, 'error' | 'warn'>;
 }) {
   return (
     <dl className={styles.lookupDl}>
       {sectionKeys.map((key) => {
         const value = displayValue(key, pack, matched).trim();
         const empty = !value;
+        const hi = fieldHighlights[key];
         return (
           <div
             key={key}
-            className={`${styles.lookupDlRow}${empty ? ` ${styles.lookupDlRowMissing}` : ''}`}
+            className={`${styles.lookupDlRow}${empty ? ` ${styles.lookupDlRowMissing}` : ''}${
+              hi === 'error' ? ` ${styles.lookupDlRowError}` : hi === 'warn' ? ` ${styles.lookupDlRowWarn}` : ''
+            }`}
           >
             <dt>{key}</dt>
             <dd>
@@ -134,6 +139,7 @@ export function LookupPreviewResult({
 }: Props) {
   const pack = starterPack;
   const alignment = collectLookupAlignmentIssues(pack, matched, missingCriticalKeys);
+  const fieldHighlights = lookupFieldHighlights(pack, matched, missingCriticalKeys);
   const nonCriticalEmpty =
     missingKeys.length > 0
       ? missingKeys.filter((k) => !missingCriticalKeys.includes(k))
@@ -230,10 +236,7 @@ export function LookupPreviewResult({
                 ? ` — cap ${inputsUsed.peekDescriptionCap}; paste more to extend`
                 : ''}
             </p>
-            <details className={styles.lookupDetails}>
-              <summary>Full description text</summary>
-              <p className={styles.lookupPreWrap}>{inputsUsed.description}</p>
-            </details>
+            <p className={`${styles.lookupPreWrap} ${styles.lookupDescFull}`}>{inputsUsed.description}</p>
           </>
         )}
       </LookupCollapsible>
@@ -248,7 +251,12 @@ export function LookupPreviewResult({
           }
           tone={section.keys.some((k) => missingCriticalKeys.includes(k)) ? 'warn' : 'default'}
         >
-          <SectionFields pack={pack} matched={matched} sectionKeys={section.keys} />
+          <SectionFields
+            pack={pack}
+            matched={matched}
+            sectionKeys={section.keys}
+            fieldHighlights={fieldHighlights}
+          />
         </LookupCollapsible>
       ))}
 

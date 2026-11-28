@@ -94,12 +94,62 @@ export async function listLookupDatasetsSummary() {
   };
 }
 
+function normalizeTaxonomyKeywords(rows: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (Array.isArray(rows)) {
+    for (const r of rows) {
+      if (!r || typeof r !== 'object') continue;
+      const k = String((r as { keyword?: string }).keyword || '').trim().toLowerCase();
+      const g = String((r as { gid?: string }).gid || '').trim();
+      if (k && g) out[k] = g;
+    }
+    return out;
+  }
+  if (!rows || typeof rows !== 'object') return out;
+  const raw = rows as Record<string, unknown>;
+  if (raw.keywords && typeof raw.keywords === 'object' && !Array.isArray(raw.keywords)) {
+    for (const [k, v] of Object.entries(raw.keywords as Record<string, string>)) {
+      const key = String(k).trim().toLowerCase();
+      const gid = String(v || '').trim();
+      if (key && gid) out[key] = gid;
+    }
+    return out;
+  }
+  for (const [k, v] of Object.entries(raw)) {
+    if (k === 'keywords') continue;
+    const key = String(k).trim().toLowerCase();
+    const gid = String(v || '').trim();
+    if (key && gid && !Array.isArray(v) && typeof v !== 'object') out[key] = gid;
+  }
+  return out;
+}
+
 export async function getLookupDatasetRows(id: string) {
   if (!isDatasetId(id)) return null;
   const prisma = getPrisma();
   if (prisma) {
     const row = await prisma.lookupDataset.findUnique({ where: { id } });
     if (row) {
+      if (id === 'taxonomy_keywords') {
+        const keywords = normalizeTaxonomyKeywords(row.rows_json);
+        if (Object.keys(keywords).length === 0) {
+          return {
+            id,
+            rows: await readCsvFallback(id),
+            source: 'csv' as const,
+            editable: true,
+          };
+        }
+        return { id, rows: keywords, source: 'db' as const, editable: true };
+      }
+      if (id === 'product_type' && Array.isArray(row.rows_json) && row.rows_json.length === 0) {
+        return {
+          id,
+          rows: await readCsvFallback(id),
+          source: 'csv' as const,
+          editable: true,
+        };
+      }
       return { id, rows: row.rows_json, source: 'db' as const, editable: true };
     }
   }

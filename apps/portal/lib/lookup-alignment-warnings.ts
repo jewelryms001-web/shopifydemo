@@ -46,7 +46,15 @@ export function collectLookupAlignmentIssues(
   for (const k of missingCriticalKeys) {
     issues.push({
       severity: 'error',
-      message: `Missing critical field: ${k} — fix KMS row or add title before Run.`,
+      message: `“${k}” is blank — add a KMS keyword row or paste a title so rules can match.`,
+    });
+  }
+
+  if (!matched.productTypeRule?.keyword && matched.collectionRule?.keyword) {
+    issues.push({
+      severity: 'error',
+      message:
+        'Collection matched but product category did not — your Postgres “Product type” table is probably empty or out of date. Run seed: npx tsx scripts/seed-portal-lookups.ts (from apps/portal).',
     });
   }
 
@@ -91,4 +99,33 @@ export function collectLookupAlignmentIssues(
   }
 
   return issues;
+}
+
+/** Highlight specific starter-pack fields in the preview UI */
+export function lookupFieldHighlights(
+  pack: Record<string, string>,
+  matched: Matched,
+  missingCriticalKeys: string[],
+): Record<string, 'error' | 'warn'> {
+  const hi: Record<string, 'error' | 'warn'> = {};
+  for (const k of missingCriticalKeys) hi[k] = 'error';
+  if (!(pack['Product category'] || pack.Type || '').trim()) {
+    hi['Product category'] = 'error';
+    hi.Type = 'error';
+  }
+  const coll = pack.Collection || '';
+  const promptId = pack['Prompt ID'] || matched.promptId || '';
+  const collBucket = bucketFromCollection(coll);
+  const promptBucket = bucketFromPromptId(promptId);
+  if (collBucket && promptBucket && collBucket !== promptBucket && promptBucket !== 'knit') {
+    hi.Collection = 'warn';
+    hi['Prompt ID'] = 'warn';
+  }
+  const variantPreset = pack['Variant preset ID'] || matched.variantPresetId || '';
+  const disclosurePreset = pack['Disclosure preset ID'] || matched.disclosurePresetId || '';
+  if (variantPreset && disclosurePreset && variantPreset !== disclosurePreset) {
+    hi['Variant preset ID'] = 'warn';
+    hi['Disclosure preset ID'] = 'warn';
+  }
+  return hi;
 }

@@ -56,6 +56,8 @@ sweatpant,any,8,men,Men > Pants > Casual,clothing_alpha,mens-pants,pant,Sweatpan
 sweatpants,any,8,men,Men > Pants > Casual,clothing_alpha,mens-pants,pant,
 /sweatpant,url,6,men,Men > Pants > Casual,clothing_alpha,mens-pants,pant,Everlane collection path
 /sweatshirt,url,6,men,Men > Outerwear > Hoodie,clothing_alpha,mens-outerwear,sweatshirt,Hoodies collection
+fzip,any,5,women,Women > Tops > Sweater,clothing_alpha,womens-tops,sweater,Everlane f-swtr-*-fzip slug
+full-zip,title,6,women,Women > Tops > Sweater,clothing_alpha,womens-tops,sweater,Title Full-Zip Sweater
 sweater,any,8,women,Women > Tops > Sweater,clothing_alpha,womens-tops,sweater,Everlane womens-sweaters
 cardigan,title,9,women,Women > Tops > Sweater,clothing_alpha,womens-tops,sweater,
 active-lounge,url,6,women,Women > Outerwear > Fleece,clothing_alpha,womens-outerwear,jacket,Everlane fleece & lounge
