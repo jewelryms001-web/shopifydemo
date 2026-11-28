@@ -28,5 +28,17 @@ assert.equal(men.lookupGender, 'men');
   assert.equal(fromUrl.lookupGender, 'women');
   assert.equal(fromUrl.audienceSource, 'url');
 
+  const everlaneMenSweater =
+    'https://www.everlane.com/products/m-swtr-apc-pull-ls-dgrn';
+  const everlaneMen = resolveLookupGender(everlaneMenSweater, 'auto');
+  assert.equal(everlaneMen.lookupGender, 'men');
+  assert.equal(everlaneMen.audienceSource, 'url');
+
+  const { enrichment: evEnrich } = await computeProductEnrichment(everlaneMenSweater, {
+    audienceGender: 'men',
+  });
+  assert.equal(evEnrich['Prompt ID'], 'mens-knit-qa90');
+  assert.match(evEnrich['Product category'] || '', /Men > Outerwear > Sweatshirt/);
+
   console.log('All audience-gender tests passed');
 })();
