@@ -29,6 +29,7 @@ type Matched = {
   urlHintReason?: string;
   ruleKeywordInUrl?: string;
   ruleKeywordInTitle?: string;
+  categoryFromDescription?: boolean;
 };
 
 type InputsUsed = {
@@ -329,7 +330,15 @@ export function LookupPreviewResult({
 
       <LookupCollapsible
         title="Inputs used for matching"
-        badge={inputsUsed?.title ? 'title + URL' : 'URL only'}
+        badge={
+          inputsUsed?.description
+            ? inputsUsed?.title
+              ? 'URL + title + description'
+              : 'URL + description'
+            : inputsUsed?.title
+              ? 'title + URL'
+              : 'URL only'
+        }
         defaultOpen={Boolean(inputsUsed?.title || inputsUsed?.description)}
       >
         <p>

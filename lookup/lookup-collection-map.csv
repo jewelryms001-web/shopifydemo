@@ -57,7 +57,10 @@ ring,any,10,women,womens-accessories,womens-accessories,
 shirt,any,10,men,mens-shirts,mens-shirts,
 linen,title,12,men,mens-shirts,mens-shirts,
 polo,any,10,men,mens-shirts,mens-shirts,
-tee,any,10,men,mens-shirts,mens-shirts,
+tee,any,9,men,mens-tees,mens-tees,
+t-shirt,any,9,men,mens-tees,mens-tees,
+crew neck,any,8,men,mens-tees,mens-tees,Description “crew neck”
+cotton crew,url,6,men,mens-tees,mens-tees,Everlane slug cotton-crew
 jean,any,10,men,mens-pants,mens-pants,
 pant,any,10,men,mens-pants,mens-pants,
 chino,any,10,men,mens-pants,mens-pants,

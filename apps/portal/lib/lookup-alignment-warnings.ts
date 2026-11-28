@@ -13,6 +13,7 @@ type Matched = {
   taxonomyIndexScore?: number | null;
   urlHintReason?: string;
   everlaneSlugTokens?: string[];
+  categoryFromDescription?: boolean;
 };
 
 export type LookupAlignmentIssue = {
@@ -175,6 +176,15 @@ export function collectLookupAlignmentIssues(
       severity: 'info',
       message: `Everlane slug tokens: ${matched.everlaneSlugTokens.join(', ')}${matched.urlHintReason ? ` — ${matched.urlHintReason}` : ''}`,
       fields: ['Product URL', 'Collection', 'Product category'],
+    });
+  }
+
+  if (matched.categoryFromDescription) {
+    issues.push({
+      severity: 'info',
+      message:
+        'Product category matched from description (or peek text) — URL/title alone were not enough. Shopify taxonomy also used that text.',
+      fields: ['Product category', 'Description', 'Shopify Category'],
     });
   }
 

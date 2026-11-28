@@ -76,6 +76,7 @@ export type EnrichmentMatchTrace = {
   urlHintReason: string;
   ruleKeywordInUrl: string;
   ruleKeywordInTitle: string;
+  categoryFromDescription: boolean;
 };
 
 export const LOOKUP_DATASET_LABELS: Record<string, string> = {
@@ -1053,13 +1054,26 @@ export async function computeProductEnrichment(
       ? 'url'
       : 'unset';
   const searchText = buildSearchText(url, opts);
-  // The fuzzy taxonomy index scores by matched-term count, so a long scraped description inflates
-  // scores and lets an odd leaf override the keyword match. Feed it URL + title only.
-  const taxonomySearchText = buildSearchText(url, { title: opts?.title });
-
+  const searchTextUrlTitle = buildSearchText(url, { title: opts?.title });
   const titleOnly = opts?.title?.trim() || '';
+  const descOnly = opts?.description?.trim() || '';
+
   const everlaneHint = resolveEverlaneSlugHints(url, lookupGender);
   const typeRow = pickBestMapRow(productTypes, url, lookupGender, searchText, titleOnly);
+  const typeRowWithoutDesc = descOnly
+    ? pickBestMapRow(productTypes, url, lookupGender, searchTextUrlTitle, titleOnly)
+    : typeRow;
+  const categoryFromDescription = Boolean(
+    typeRow &&
+      descOnly &&
+      (!typeRowWithoutDesc ||
+        (typeRow.keyword || '') !== (typeRowWithoutDesc.keyword || '') ||
+        (typeRow.product_type || '') !== (typeRowWithoutDesc.product_type || '')),
+  );
+  // Taxonomy: URL+title first; add peek/description when category needs copy (“tee” only in description).
+  const taxonomySearchText =
+    descOnly && (categoryFromDescription || !typeRowWithoutDesc) ? searchText : searchTextUrlTitle;
+
   const hintedFromRules = applyUrlCategoryHints(url, lookupGender, typeRow);
   const hinted = everlaneHint
     ? {
@@ -1203,6 +1217,7 @@ export async function computeProductEnrichment(
         keywordMatches(typeRow.keyword, 'title', searchText, url, titleOnly)
           ? typeRow.keyword
           : '',
+      categoryFromDescription,
     },
   };
 }

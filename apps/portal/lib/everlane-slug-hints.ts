@@ -151,6 +151,17 @@ export function resolveEverlaneSlugHints(
         collection_handle: 'womens-shirts',
       };
     }
+    if (slug.includes('cotton-crew') || /(?:^|-)crew(?:-|$)/.test(slug)) {
+      if (!slug.includes('neck sweater') && !slug.includes('rollneck')) {
+        return {
+          ...tok('crew'),
+          product_type: 'Women > Tops > T-Shirt',
+          variant_profile: 'clothing_alpha',
+          collection_handle: 'womens-tees',
+          reason: 'Everlane crew tee slug (no “tee” token)',
+        };
+      }
+    }
   }
 
   if (men) {
@@ -201,12 +212,22 @@ export function resolveEverlaneSlugHints(
         collection_handle: 'mens-bottoms',
       };
     }
-    if (/^m-t-/.test(slug) || /(?:^|-)rugby-tee/.test(slug) || /(?:^|-)tee(?:-|$)/.test(slug)) {
+    if (
+      /^m-t-/.test(slug) ||
+      /(?:^|-)rugby-tee/.test(slug) ||
+      /(?:^|-)tee(?:-|$)/.test(slug) ||
+      slug.includes('cotton-crew') ||
+      (/(?:^|-)crew(?:-|$)/.test(slug) && !slug.includes('rollneck'))
+    ) {
       return {
-        ...tok('tee'),
+        ...tok(slug.includes('cotton-crew') || slug.includes('crew') ? 'crew' : 'tee'),
         product_type: 'Men > Shirts > T-Shirt',
         variant_profile: 'clothing_alpha',
         collection_handle: 'mens-tees',
+        reason:
+          slug.includes('tee') || slug.includes('cotton-crew')
+            ? 'Everlane tee / crew slug'
+            : 'Everlane crew-neck slug without “tee”',
       };
     }
     if (slug.includes('linen-ss') || slug.includes('popover-shirt') || /^m-btdn/.test(slug)) {

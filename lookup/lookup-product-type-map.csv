@@ -5,7 +5,9 @@ maxi dress,title,5,women,Women > Dresses > Maxi,clothing_alpha,womens-dresses,dr
 jumpsuit,any,10,women,Women > Jumpsuits > Casual,clothing_alpha,womens-dresses,dress,
 blouse,any,10,women,Women > Tops > Blouse,clothing_alpha,womens-tops,shirt,
 shirt,any,12,women,Women > Shirts > Casual,clothing_alpha,womens-shirts,shirt,Use womens-shirts collection when created in Shopify
-tee,any,10,women,Women > Tops > T-Shirt,clothing_alpha,womens-tops,t-shirt,
+tee,any,10,women,Women > Tops > T-Shirt,clothing_alpha,womens-tees,t-shirt,
+t-shirt,any,10,women,Women > Tops > T-Shirt,clothing_alpha,womens-tees,t-shirt,
+crew neck,any,8,women,Women > Tops > T-Shirt,clothing_alpha,womens-tees,t-shirt,Description-only tee signals
 jean,any,10,women,Women > Jeans > Straight,clothing_numeric,womens-bottoms,jean,
 pant,any,12,women,Women > Pants > Casual,clothing_alpha,womens-bottoms,pant,
 skirt,any,10,women,Women > Skirts > Casual,clothing_alpha,womens-bottoms,dress,
@@ -33,6 +35,11 @@ belt,any,10,women,Women > Accessories > Belt,one_size,womens-accessories,accesso
 hat,any,10,women,Women > Accessories > Hat,one_size,womens-accessories,accessory,
 linen shirt,title,5,men,Men > Shirts > Linen,clothing_alpha,mens-shirts,shirt,
 oxford,any,8,men,Men > Shirts > Oxford,clothing_alpha,mens-shirts,shirt,Everlane /products/mens-*-oxford-*
+tee,any,9,men,Men > Shirts > T-Shirt,clothing_alpha,mens-tees,t-shirt,Men's tee — URL often omits “tee”
+t-shirt,any,9,men,Men > Shirts > T-Shirt,clothing_alpha,mens-tees,t-shirt,
+crew neck,any,8,men,Men > Shirts > T-Shirt,clothing_alpha,mens-tees,t-shirt,Peek description
+crew tee,any,7,men,Men > Shirts > T-Shirt,clothing_alpha,mens-tees,t-shirt,Title or description
+cotton crew,url,6,men,Men > Shirts > T-Shirt,clothing_alpha,mens-tees,t-shirt,Everlane archive crew slug
 shirt,any,15,men,Men > Shirts > Casual,clothing_alpha,mens-shirts,shirt,
 polo,any,10,men,Men > Shirts > Polo,clothing_alpha,mens-shirts,shirt,
 jean,any,10,men,Men > Jeans > Straight,clothing_numeric,mens-pants,jean,
