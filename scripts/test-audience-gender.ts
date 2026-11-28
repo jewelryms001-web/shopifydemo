@@ -37,7 +37,7 @@ assert.equal(men.lookupGender, 'men');
   const { enrichment: evEnrich } = await computeProductEnrichment(everlaneMenSweater, {
     audienceGender: 'men',
   });
-  assert.equal(evEnrich['Prompt ID'], 'mens-knit-qa90');
+  assert.equal(evEnrich['Prompt ID'], 'mens-sweater-qa90');
   assert.match(evEnrich['Product category'] || '', /Men > Outerwear > Sweatshirt/);
 
   const everlaneWBlazer =
@@ -64,11 +64,11 @@ assert.equal(men.lookupGender, 'men');
     audienceGender: 'men',
     title: 'The Organic Cotton Crew Sweater | Navy',
   });
-  assert.equal(menSw['Prompt ID'], 'mens-knit-qa90');
+  assert.equal(menSw['Prompt ID'], 'mens-sweater-qa90');
   assert.match(menSw['Shopify Category'] || '', /aa-1-13-12/);
   assert.equal(menSw.Collection, 'mens-sweaters');
-  assert.equal(menSw['Variant preset ID'], 'uk-outerwear');
-  assert.equal(menSw['Disclosure preset ID'], 'uk-outerwear');
+  assert.equal(menSw['Variant preset ID'], 'uk-sweaters');
+  assert.equal(menSw['Disclosure preset ID'], 'uk-sweaters');
 
   const womenSweaterSlug =
     'https://www.everlane.com/products/womens-cashmere-crew-sweater-navy';
@@ -76,11 +76,11 @@ assert.equal(men.lookupGender, 'men');
     audienceGender: 'women',
     title: 'The Cashmere Crew Sweater | Navy',
   });
-  assert.equal(wSw['Prompt ID'], 'womens-top-qa90');
+  assert.equal(wSw['Prompt ID'], 'womens-sweater-qa90');
   assert.match(wSw['Shopify Category'] || '', /aa-1-13-12/);
   assert.equal(wSw.Collection, 'womens-sweaters');
-  assert.equal(wSw['Variant preset ID'], 'uk-shirts');
-  assert.equal(wSw['Disclosure preset ID'], 'uk-shirts');
+  assert.equal(wSw['Variant preset ID'], 'uk-sweaters');
+  assert.equal(wSw['Disclosure preset ID'], 'uk-sweaters');
   assert.notEqual(wSw['Disclosure preset ID'], 'uk-outerwear');
 
   const merinoJkt = 'https://www.everlane.com/products/f-swtr-boi-jkt-dbl-hgry';

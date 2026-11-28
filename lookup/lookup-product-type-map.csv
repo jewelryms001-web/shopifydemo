@@ -57,7 +57,7 @@ bag,any,10,men,Men > Accessories > Bag,one_size,mens-accessories,bag,
 belt,any,10,men,Men > Accessories > Belt,one_size,mens-accessories,accessory,
 hat,any,10,men,Men > Accessories > Hat,one_size,mens-accessories,accessory,
 watch,any,10,men,Men > Accessories > Watch,one_size,mens-accessories,accessory,
-sweater,any,8,men,Men > Outerwear > Sweatshirt,clothing_alpha,mens-outerwear,sweater,Everlane / mens-sweaters
+sweater,any,8,men,Men > Outerwear > Sweatshirt,clothing_alpha,mens-sweaters,sweater,
 swtr,any,5,men,Men > Outerwear > Sweatshirt,clothing_alpha,mens-sweaters,sweater,Everlane slug m-swtr
 sweatpant,any,8,men,Men > Pants > Casual,clothing_alpha,mens-pants,pant,Sweatpants
 sweatpants,any,8,men,Men > Pants > Casual,clothing_alpha,mens-pants,pant,
@@ -71,6 +71,8 @@ midi-skirt,url,4,women,Women > Skirts > Midi,clothing_alpha,womens-bottoms,skirt
 btm,url,4,women,Women > Pants > Casual,clothing_alpha,womens-bottoms,pant,Everlane f-btm
 drs,url,4,women,Women > Dresses > Casual,clothing_alpha,womens-dresses,dress,Everlane f-drs
 otwr,url,4,women,Women > Outerwear > Jacket,clothing_alpha,womens-outerwear,jacket,Everlane f-otwr
+otwr,url,4,men,Men > Outerwear > Jacket,clothing_alpha,mens-outerwear,jacket,Everlane m-otwr
+coach jacket,title,6,men,Men > Outerwear > Jacket,clothing_alpha,mens-outerwear,jacket,
 btm,url,4,men,Men > Pants > Casual,clothing_alpha,mens-bottoms,pant,Everlane m-btm default bottoms
 active-lounge,url,6,women,Women > Outerwear > Fleece,clothing_alpha,womens-outerwear,jacket,Everlane fleece & lounge
 /sweaters,url,7,women,Women > Tops > Sweater,clothing_alpha,womens-sweaters,sweater,

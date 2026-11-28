@@ -69,6 +69,8 @@ short,any,10,men,mens-pants,mens-pants,
 jogger,any,10,men,mens-bottoms,mens-bottoms,Joggers → mens-bottoms not mens-pants
 btm,url,4,men,mens-bottoms,mens-bottoms,Everlane m-btm slug
 swtr,url,4,men,mens-sweaters,mens-sweaters,Everlane m-swtr
+otwr,url,4,men,mens-outerwear,mens-outerwear,Everlane m-otwr
+coach jacket,any,6,men,mens-outerwear,mens-outerwear,Title coach jacket
 trucker,any,5,men,mens-outerwear,mens-outerwear,Denim trucker jacket — beats generic denim→bottoms
 trucker,any,6,women,womens-outerwear,womens-outerwear,
 jacket,any,10,men,mens-outerwear,mens-outerwear,

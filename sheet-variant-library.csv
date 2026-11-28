@@ -1,5 +1,7 @@
 preset_id,match_profile,option1_name,option1_values,option2_name,option2_values,option3_name,option3_values,notes
 uk-shirts,clothing_alpha,Size,"XS,S,M,L,XL,XXL",Color,"Black,Navy,White,Grey,Beige,Red,Olive,Tan,Blue,Burgundy",,,UK alpha shirts — 10 sell colors
+uk-tees,clothing_alpha,Size,"XS,S,M,L,XL,XXL",Color,"Black,White,Heather Grey,Navy,Olive,Red,Stone,Charcoal,Cream,Burgundy",,,UK basics tees — core 10 sell colours (not shirt preset)
+uk-sweaters,clothing_alpha,Size,"XXS,XS,S,M,L,XL,XXL",Color,"Black,Navy,Cream,Grey,Oatmeal,Burgundy,Olive,Camel,Brown,White",,,Knit / sweater / hoodie fleece — alpha + XXS
 uk-outerwear,clothing_alpha,Size,"XXS,XS,S,M,L,XL,XXL",Color,"Black,Navy,Brown,Olive,Tan,Beige,Grey",,,UK jackets/coats — alpha + XXS
 uk-dresses,clothing_alpha,Size,"0,2,4,6,8,10,12,14",Color,,,,US/UK numeric dress sizes — n8n uses Scraped variants when present
 us-shirts,clothing_alpha,Size,"XS,S,M,L,XL,2XL",Color,"Black,Navy,White,Grey,Beige,Red,Olive,Tan,Blue,Burgundy",,,US alpha shirts — 10 sell colors

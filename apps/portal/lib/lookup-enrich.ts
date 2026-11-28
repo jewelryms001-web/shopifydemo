@@ -704,17 +704,58 @@ function resolveVariantPreset(
     }
   }
 
+  const isTee =
+    cat.includes('t-shirt') ||
+    (/\btee\b/.test(cat) && !cat.includes('sweatshirt') && !cat.includes('sweater'));
+  if (isTee && profile === 'clothing_alpha') {
+    const teePreset = variants.find((v) => (v.preset_id || '') === 'uk-tees');
+    if (teePreset) {
+      return {
+        variantPresetId: teePreset.preset_id || '',
+        option1Name: teePreset.option1_name || '',
+        option1Values: teePreset.option1_values || '',
+        option2Name: teePreset.option2_name || '',
+        option2Values: teePreset.option2_values || '',
+        option3Name: teePreset.option3_name || '',
+        option3Values: teePreset.option3_values || '',
+      };
+    }
+  }
+
+  const isKnitSweater =
+    cat.includes('sweater') ||
+    cat.includes('cardigan') ||
+    cat.includes('sweatshirt') ||
+    ((cat.includes('hoodie') || cat.includes('fleece')) &&
+      !cat.includes('jacket') &&
+      !cat.includes('coat') &&
+      !cat.includes('blazer'));
+  if (isKnitSweater && profile === 'clothing_alpha') {
+    const knitPreset = variants.find((v) => (v.preset_id || '') === 'uk-sweaters');
+    if (knitPreset) {
+      return {
+        variantPresetId: knitPreset.preset_id || '',
+        option1Name: knitPreset.option1_name || '',
+        option1Values: knitPreset.option1_values || '',
+        option2Name: knitPreset.option2_name || '',
+        option2Values: knitPreset.option2_values || '',
+        option3Name: knitPreset.option3_name || '',
+        option3Values: knitPreset.option3_values || '',
+      };
+    }
+  }
+
   const matches = variants.filter((v) => (v.match_profile || '') === profile);
   const isAlphaShirtOnly =
     /\bshirt\b/.test(cat) && !cat.includes('sweatshirt') && !cat.includes('t-shirt');
   const isOuterwearJacket =
     (cat.includes('jacket') ||
       cat.includes('coat') ||
-      cat.includes('outerwear') ||
-      cat.includes('blazer') ||
-      cat.includes('hoodie') ||
-      cat.includes('fleece') ||
-      cat.includes('sweatshirt')) &&
+      (cat.includes('outerwear') &&
+        !cat.includes('sweatshirt') &&
+        !cat.includes('sweater') &&
+        !cat.includes('hoodie')) ||
+      cat.includes('blazer')) &&
     !isAlphaShirtOnly;
   if (isOuterwearJacket) {
     const outer = variants.find((v) => (v.preset_id || '') === 'uk-outerwear');
@@ -890,9 +931,11 @@ function resolvePromptId(
   productCategory: string,
   url: string,
   gender: 'men' | 'women' | 'kids' | null,
+  collectionHandle = '',
 ) {
   const cat = productCategory.toLowerCase();
   const u = url.toLowerCase();
+  const coll = collectionHandle.toLowerCase();
   const catWomen = categoryStartsWithGender(productCategory, 'women');
   const catMen = categoryStartsWithGender(productCategory, 'men');
   const isWomen =
@@ -913,6 +956,40 @@ function resolvePromptId(
   )
     return 'mango-linen-qa90';
 
+  if (coll === 'mens-tees' || (isMen && (cat.includes('t-shirt') || (/\btee\b/.test(cat) && !cat.includes('sweater')))))
+    return 'mens-tee-qa90';
+  if (coll === 'womens-tees' || (isWomen && (cat.includes('t-shirt') || (/\btee\b/.test(cat) && !cat.includes('sweater')))))
+    return 'womens-tee-qa90';
+  if (
+    coll === 'mens-sweaters' ||
+    (isMen &&
+      (cat.includes('sweater') ||
+        cat.includes('sweatshirt') ||
+        cat.includes('cardigan') ||
+        ((cat.includes('hoodie') || cat.includes('fleece')) && !cat.includes('jacket'))))
+  )
+    return 'mens-sweater-qa90';
+  if (
+    coll === 'womens-sweaters' ||
+    (isWomen && (cat.includes('sweater') || cat.includes('cardigan')))
+  )
+    return 'womens-sweater-qa90';
+  if (coll === 'mens-bottoms' && isMen && !cat.includes('jean') && !u.includes('/jeans'))
+    return 'mens-bottoms-qa90';
+  if (
+    coll === 'mens-outerwear' ||
+    coll === 'womens-outerwear' ||
+    (isMen &&
+      (cat.includes('jacket') ||
+        cat.includes('coat') ||
+        cat.includes('blazer') ||
+        u.includes('trucker') ||
+        /(?:^|[-/])jkt(?:[-/]|$)/.test(u) ||
+        u.includes('otwr'))) ||
+    (isWomen && !cat.includes('sweater') && (cat.includes('blazer') || cat.includes('jacket') || cat.includes('coat')))
+  ) {
+    return isWomen ? 'womens-outerwear-qa90' : 'mens-outerwear-qa90';
+  }
   if (cat.includes('jean'))
     return isWomen ? 'womens-jeans-qa90' : 'mens-jeans-qa90';
   if (cat.includes('dress') || (isWomen && u.includes('/dress')))
@@ -920,14 +997,7 @@ function resolvePromptId(
   if (cat.includes('skirt')) return 'womens-skirt-qa90';
   if (isWomen && (cat.includes('trouser') || cat.includes('pant')))
     return 'womens-trouser-qa90';
-  if (
-    isWomen &&
-    (cat.includes('blouse') ||
-      cat.includes('top') ||
-      cat.includes('shirt') ||
-      cat.includes('sweater') ||
-      cat.includes('cardigan'))
-  )
+  if (isWomen && (cat.includes('blouse') || (cat.includes('shirt') && !cat.includes('t-shirt')) || (cat.includes('top') && !cat.includes('sweater'))))
     return 'womens-top-qa90';
   const menShorts =
     u.includes('/shorts/') ||
@@ -937,33 +1007,32 @@ function resolvePromptId(
   if (isMen && (cat.includes('pant') || u.includes('/pants/'))) return 'mens-pants-qa90';
   if (
     isMen &&
-    /\b(swtr|sweater|pullover|pull-ls|sweatshirt|hoodie|fleece)\b/.test(u)
+    /\b(swtr|sweater|pullover|pull-ls|sweatshirt|hoodie|fleece)\b/.test(u) &&
+    !u.includes('tee')
   )
-    return 'mens-knit-qa90';
+    return 'mens-sweater-qa90';
   if (
     isWomen &&
     (cat.includes('blazer') ||
       cat.includes('jacket') ||
       cat.includes('coat') ||
-      cat.includes('hoodie'))
+      (cat.includes('hoodie') && cat.includes('outerwear')))
   )
     return 'womens-outerwear-qa90';
-  if (isMen && (cat.includes('jacket') || cat.includes('coat') || u.includes('trucker')))
-    return 'generic-fashion-qa90';
   if (
     cat.includes('t-shirt') ||
-    /\btee\b/.test(u) ||
+    (/\btee\b/.test(u) && !/\bsweater\b/.test(u)) ||
     u.includes('t-shirt') ||
     u.includes('/tees/')
   )
-    return isWomen ? 'womens-top-qa90' : 'mens-tee-qa90';
+    return isWomen ? 'womens-tee-qa90' : 'mens-tee-qa90';
   if (
     cat.includes('sweatshirt') ||
     cat.includes('hoodie') ||
     cat.includes('fleece') ||
-    cat.includes('outerwear')
+    (cat.includes('outerwear') && (cat.includes('sweatshirt') || cat.includes('hoodie')))
   )
-    return isMen ? 'mens-knit-qa90' : 'womens-outerwear-qa90';
+    return isMen ? 'mens-sweater-qa90' : 'womens-sweater-qa90';
   if (isMen && (cat.includes('shirt') || u.includes('oxford') || u.includes('/shirts/')))
     return 'mens-shirt-qa90';
   if (gender === 'kids') return 'kids-fashion-qa90';
@@ -1123,7 +1192,7 @@ export async function computeProductEnrichment(
     String(opts?.pageVendor || '').trim() ||
     '';
   const variant = resolveVariantPreset(variantProfile, productCategory, url);
-  const promptId = resolvePromptId(productCategory, url, lookupGender);
+  const promptId = resolvePromptId(productCategory, url, lookupGender, collection);
   const prompts = promptFields(promptId);
   const taxonomy = resolveShopifyCategoryWithSuggest(
     typeRow,
