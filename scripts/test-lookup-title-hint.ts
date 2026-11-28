@@ -46,5 +46,11 @@ const title = 'Controlled Desires Long Sleeve Blouse';
   assert.equal(matePant.matched.productTypeRule?.keyword, 'sweatpant');
   assert.equal(matePant.matched.promptId, 'womens-trouser-qa90');
 
+  const usUrl =
+    'https://www.universalstandard.com/products/carol-high-rise-super-stretch-jeans-after-hours';
+  const usPack = await computeProductEnrichment(usUrl, { audienceGender: 'women' });
+  assert.equal(usPack.enrichment.Vendor, 'Universal Standard');
+  assert.equal(usPack.matched.vendor?.domain, 'universalstandard.com');
+
   console.log('lookup title hint tests passed');
 })();

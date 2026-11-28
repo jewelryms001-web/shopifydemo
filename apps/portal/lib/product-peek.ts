@@ -4,7 +4,7 @@ import {
   inferAudience,
   type AudienceGender,
 } from './audience-gender';
-import { computeProductEnrichment } from './lookup-enrich';
+import { computeProductEnrichment, resolveVendorFromUrl } from './lookup-enrich';
 import type { ProductPeek, ProductPeekAudience, ProductPeekLookups } from './product-peek-types';
 import type { ScrapeLayer } from './product-types';
 import { fetchShopifyProductJson, scrapeProductUrl } from './scrape';
@@ -165,6 +165,11 @@ export async function peekProductUrl(productUrl: string, opts: PeekOptions = {})
         error = `Redirected to ${shortPath(finalUrl)} — product page may be gone`;
       }
     }
+  }
+
+  const domainVendor = resolveVendorFromUrl(url);
+  if (domainVendor) {
+    layer = { ...layer, vendor: domainVendor };
   }
 
   const audience = resolvePeekAudience(url, layer, opts.audienceOverride, hints);
