@@ -20,8 +20,16 @@ const jobIncludeQa = {
   status: true,
   error_message: true,
   qa_user_id: true,
+  created_at: true,
   qa_user: { select: { id: true, display_name: true, email: true } },
-  batch_item: { select: { batch_id: true, batch: { select: { name: true } } } },
+  batch_item: {
+    select: {
+      batch_id: true,
+      started_at: true,
+      finished_at: true,
+      batch: { select: { name: true } },
+    },
+  },
 } as const;
 
 function mapJob(row: {
@@ -159,6 +167,9 @@ export type SnapshotListRow = {
   qa_tester_name: string | null;
   batch_id: string | null;
   batch_name: string | null;
+  job_created_at: string | null;
+  batch_started_at: string | null;
+  batch_finished_at: string | null;
 };
 
 function mapSnapshotListRow(
@@ -172,8 +183,14 @@ function mapSnapshotListRow(
       status: string;
       error_message: string | null;
       qa_user_id: string | null;
+      created_at: Date;
       qa_user: { display_name: string } | null;
-      batch_item?: { batch_id: string; batch: { name: string } | null } | null;
+      batch_item?: {
+        batch_id: string;
+        started_at: Date | null;
+        finished_at: Date | null;
+        batch: { name: string } | null;
+      } | null;
     } | null;
   },
 ): SnapshotListRow {
@@ -189,6 +206,9 @@ function mapSnapshotListRow(
     qa_tester_name: s.job?.qa_user?.display_name ?? null,
     batch_id: s.job?.batch_item?.batch_id ?? null,
     batch_name: s.job?.batch_item?.batch?.name ?? null,
+    job_created_at: s.job?.created_at?.toISOString() ?? null,
+    batch_started_at: s.job?.batch_item?.started_at?.toISOString() ?? null,
+    batch_finished_at: s.job?.batch_item?.finished_at?.toISOString() ?? null,
   };
 }
 

@@ -2,6 +2,28 @@ import type { ProductRecord } from './product-types';
 import { enrichProductVariantProvenance } from './variant-source';
 import type { JobStatus } from './jobs-pg';
 
+export type RunHistoryTiming = {
+  startedAt: string;
+  finishedAt: string;
+  durationMs: number;
+};
+
+/** Wall-clock run duration from DB timestamps (batch item or product job → snapshot). */
+export function deriveRunHistoryTiming(input: {
+  snapshotCreatedAt: string;
+  jobCreatedAt?: string | null;
+  batchStartedAt?: string | null;
+  batchFinishedAt?: string | null;
+}): RunHistoryTiming | null {
+  const finishedAt = input.batchFinishedAt || input.snapshotCreatedAt;
+  const startedAt = input.batchStartedAt || input.jobCreatedAt || null;
+  if (!startedAt) return null;
+  const startMs = new Date(startedAt).getTime();
+  const endMs = new Date(finishedAt).getTime();
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs) return null;
+  return { startedAt, finishedAt, durationMs: endMs - startMs };
+}
+
 export type RunHistoryRow = {
   snapshotId: string;
   jobId: string;
@@ -23,6 +45,9 @@ export type RunHistoryRow = {
   /** Set when this run was started from the Batch tab. */
   batchId: string | null;
   batchName: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  durationMs: number | null;
   payload: ProductRecord;
 };
 
@@ -53,9 +78,18 @@ export function summarizeRunHistoryRow(
   qaTesterName: string | null = null,
   batchId: string | null = null,
   batchName: string | null = null,
+  jobCreatedAt: string | null = null,
+  batchStartedAt: string | null = null,
+  batchFinishedAt: string | null = null,
 ): RunHistoryRow | null {
   const p = productFromPayload(payload);
   if (!p) return null;
+  const timing = deriveRunHistoryTiming({
+    snapshotCreatedAt: createdAt,
+    jobCreatedAt,
+    batchStartedAt,
+    batchFinishedAt,
+  });
   return {
     snapshotId,
     jobId,
@@ -76,6 +110,9 @@ export function summarizeRunHistoryRow(
     qaTesterName,
     batchId,
     batchName,
+    startedAt: timing?.startedAt ?? jobCreatedAt ?? null,
+    finishedAt: timing?.finishedAt ?? createdAt,
+    durationMs: timing?.durationMs ?? null,
     payload: p,
   };
 }

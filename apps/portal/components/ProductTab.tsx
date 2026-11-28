@@ -361,6 +361,49 @@ export function ProductTab() {
     if (product && !running) setProductPane('result');
   }, [product, running]);
 
+  /** Old runs: timing was not in sessionStorage — load from Postgres History when signed in. */
+  useEffect(() => {
+    if (mode !== 'n8n' || !product || running || lastRunTiming) return;
+    if (authChecked && !qaUser) return;
+    const target = (product.productUrl || url).trim();
+    if (!target.startsWith('http')) return;
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch(`/api/runs/history?limit=40&url=${encodeURIComponent(target)}`);
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        type HistRow = {
+          productUrl: string;
+          durationMs?: number | null;
+          finishedAt?: string | null;
+        };
+        const runs = (data.runs || []) as HistRow[];
+        const match = runs.find(
+          (r) => r.productUrl.trim().toLowerCase() === target.toLowerCase(),
+        );
+        if (
+          !cancelled &&
+          match?.durationMs != null &&
+          match.durationMs > 0 &&
+          match.finishedAt
+        ) {
+          setLastRunTiming({
+            durationMs: match.durationMs,
+            finishedAt: match.finishedAt,
+          });
+        }
+      } catch {
+        /* History timing is optional */
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, product, url, running, lastRunTiming, authChecked, qaUser]);
+
   useEffect(() => {
     const snap = readRunSnapshot();
     if (snap?.product) {
@@ -1231,7 +1274,7 @@ export function ProductTab() {
       </div>
 
       <aside className={styles.productAside}>
-        {product && lastRunTiming && !running && (
+        {product && lastRunTiming && !running && productPane !== 'result' && (
           <RunResultTiming timing={lastRunTiming} compact />
         )}
         <div className={styles.previewHeaderRow}>

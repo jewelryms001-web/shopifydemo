@@ -1780,6 +1780,59 @@
   color: var(--muted);
 }
 
+.historyDurationCell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 4.5rem;
+}
+
+.historyDurationBadge {
+  display: inline-block;
+  padding: 0.2rem 0.5rem;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  width: fit-content;
+}
+
+.historyDurationBadgePass {
+  color: var(--accent);
+  background: rgba(200, 245, 66, 0.12);
+  border: 1px solid rgba(200, 245, 66, 0.35);
+}
+
+.historyDurationBadgeFail {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+}
+
+.historyDurationBadgeDetail {
+  font-size: 0.85rem;
+}
+
+.historyDurationWhen {
+  font-size: 0.62rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.historyDurationUnknown {
+  color: var(--muted);
+}
+
+.runResultTimingFail {
+  border-color: rgba(239, 68, 68, 0.38);
+  background: linear-gradient(
+    135deg,
+    rgba(239, 68, 68, 0.1),
+    rgba(124, 108, 255, 0.06)
+  );
+}
+
 .historyMono {
   font-family: ui-monospace, monospace;
   font-size: 0.65rem;

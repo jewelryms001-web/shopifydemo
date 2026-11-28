@@ -5,6 +5,8 @@ import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ProductRecord } from '@/lib/product-types';
 import type { RunHistoryRow } from '@/lib/run-history';
+import { formatRunFinishedLocal } from '@/lib/run-progress-ui';
+import { HistoryRunDuration } from './HistoryRunDuration';
 import { ProductSnapshotFields } from './ProductSnapshotFields';
 import { ShopifyPreviewCard } from './ShopifyPreviewCard';
 import styles from './portal.module.css';
@@ -156,6 +158,11 @@ export function HistoryTab() {
     } finally {
       setDetailLoading(false);
     }
+  }
+
+  function runLooksFailed(jobStatus: string | null, qa: string) {
+    const qaU = qa.toUpperCase();
+    return qaU.startsWith('FAIL') || jobStatus === 'failed';
   }
 
   function statusPill(status: string | null, qa: string) {
@@ -315,7 +322,8 @@ export function HistoryTab() {
                   <table className={styles.historyTable}>
                     <thead>
                       <tr>
-                        <th>When</th>
+                        <th>Finished</th>
+                        <th>Run time</th>
                         <th>QA tester</th>
                         <th>Title</th>
                         <th>QA</th>
@@ -326,7 +334,7 @@ export function HistoryTab() {
                     <tbody>
                       {runsForSelectedUrl.length === 0 && (
                         <tr>
-                          <td colSpan={6} className={styles.historyEmptyCell}>
+                          <td colSpan={7} className={styles.historyEmptyCell}>
                             No runs for this URL in the latest batch.
                           </td>
                         </tr>
@@ -336,7 +344,18 @@ export function HistoryTab() {
                         return (
                           <tr key={run.snapshotId} className={viewing ? styles.historyRowSelected : undefined}>
                             <td className={styles.historyTime}>
-                              {new Date(run.createdAt).toLocaleString()}
+                              {formatRunFinishedLocal(run.finishedAt || run.createdAt)}
+                            </td>
+                            <td>
+                              {run.durationMs != null ? (
+                                <HistoryRunDuration
+                                  durationMs={run.durationMs}
+                                  finishedAt={run.finishedAt}
+                                  qaFail={runLooksFailed(run.jobStatus, run.qaStatus)}
+                                />
+                              ) : (
+                                <span className={styles.historyDurationUnknown}>—</span>
+                              )}
                             </td>
                             <td>{run.qaTesterName || '—'}</td>
                             <td>
@@ -382,11 +401,21 @@ export function HistoryTab() {
                   <div className={styles.historyDetailHead}>
                     <div>
                       <p className={styles.historyDetailTitle}>{detail.title || 'Untitled'}</p>
+                      {detailMeta.durationMs != null && (
+                        <HistoryRunDuration
+                          variant="detail"
+                          durationMs={detailMeta.durationMs}
+                          finishedAt={detailMeta.finishedAt}
+                          qaFail={runLooksFailed(detailMeta.jobStatus, detailMeta.qaStatus)}
+                        />
+                      )}
                       <p className={styles.historyMono}>
-                        {new Date(detailMeta.createdAt).toLocaleString()} · Job {detailMeta.jobId} ·{' '}
-                        {detailMeta.jobStatus}
+                        Job {detailMeta.jobId} · {detailMeta.jobStatus}
                         {detailMeta.qaTesterName ? ` · ${detailMeta.qaTesterName}` : ''}
                         {detailMeta.batchName ? ` · Batch ${detailMeta.batchName}` : ''}
+                        {detailMeta.durationMs == null
+                          ? ` · ${formatRunFinishedLocal(detailMeta.finishedAt || detailMeta.createdAt)}`
+                          : ''}
                       </p>
                     </div>
                     <a
