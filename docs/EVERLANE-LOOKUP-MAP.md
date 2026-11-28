@@ -21,7 +21,7 @@ Maps [everlane.com](https://www.everlane.com/) nav to **sheet / portal** fields.
 | Sweaters / hoodies / fleece | `mens-sweaters` | `mens-sweater-qa90` · variant `uk-sweaters` |
 | Denim / easy pant | `mens-pants` | `mens-jeans-qa90` / `mens-pants-qa90` |
 | Joggers / m-btm casual | `mens-bottoms` | `mens-bottoms-qa90` |
-| Jackets / coats | `mens-outerwear` | `generic-fashion-qa90` · variant `uk-outerwear` |
+| Jackets / coats / m-otwr | `mens-outerwear` | `mens-outerwear-qa90` · variant `uk-outerwear` |
 | Shorts | `mens-pants` | `mens-shorts-qa90` |
 
 ## Women

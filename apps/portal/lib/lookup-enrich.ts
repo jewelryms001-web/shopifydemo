@@ -976,6 +976,20 @@ function resolvePromptId(
     return 'womens-sweater-qa90';
   if (coll === 'mens-bottoms' && isMen && !cat.includes('jean') && !u.includes('/jeans'))
     return 'mens-bottoms-qa90';
+  if (
+    coll === 'mens-outerwear' ||
+    coll === 'womens-outerwear' ||
+    (isMen &&
+      (cat.includes('jacket') ||
+        cat.includes('coat') ||
+        cat.includes('blazer') ||
+        u.includes('trucker') ||
+        /(?:^|[-/])jkt(?:[-/]|$)/.test(u) ||
+        u.includes('otwr'))) ||
+    (isWomen && !cat.includes('sweater') && (cat.includes('blazer') || cat.includes('jacket') || cat.includes('coat')))
+  ) {
+    return isWomen ? 'womens-outerwear-qa90' : 'mens-outerwear-qa90';
+  }
   if (cat.includes('jean'))
     return isWomen ? 'womens-jeans-qa90' : 'mens-jeans-qa90';
   if (cat.includes('dress') || (isWomen && u.includes('/dress')))
@@ -1002,11 +1016,9 @@ function resolvePromptId(
     (cat.includes('blazer') ||
       cat.includes('jacket') ||
       cat.includes('coat') ||
-      cat.includes('hoodie'))
+      (cat.includes('hoodie') && cat.includes('outerwear')))
   )
     return 'womens-outerwear-qa90';
-  if (isMen && (cat.includes('jacket') || cat.includes('coat') || u.includes('trucker')))
-    return 'generic-fashion-qa90';
   if (
     cat.includes('t-shirt') ||
     (/\btee\b/.test(u) && !/\bsweater\b/.test(u)) ||
