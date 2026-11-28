@@ -66,6 +66,18 @@ export function resolveEverlaneSlugHints(
         collection_handle: 'womens-intimates',
       };
     }
+    if (
+      (/(?:^|-)jkt(?:-|$)/.test(slug) || slug.includes('-jkt-')) &&
+      (slug.startsWith('f-') || slug.includes('swtr'))
+    ) {
+      return {
+        ...tok('jkt'),
+        product_type: 'Women > Outerwear > Jacket',
+        variant_profile: 'clothing_alpha',
+        collection_handle: 'womens-outerwear',
+        reason: 'Everlane f-swtr-*-jkt-* jacket beats swtr',
+      };
+    }
     if (/^f-swtr/.test(slug) || /(?:^|-)swtr(?:-|$)/.test(slug)) {
       return {
         ...tok('swtr'),
@@ -152,7 +164,7 @@ export function resolveEverlaneSlugHints(
       };
     }
     if (slug.includes('cotton-crew') || /(?:^|-)crew(?:-|$)/.test(slug)) {
-      if (!slug.includes('neck sweater') && !slug.includes('rollneck')) {
+      if (!slug.includes('sweater') && !slug.includes('neck sweater') && !slug.includes('rollneck')) {
         return {
           ...tok('crew'),
           product_type: 'Women > Tops > T-Shirt',
@@ -213,11 +225,12 @@ export function resolveEverlaneSlugHints(
       };
     }
     if (
-      /^m-t-/.test(slug) ||
-      /(?:^|-)rugby-tee/.test(slug) ||
-      /(?:^|-)tee(?:-|$)/.test(slug) ||
-      slug.includes('cotton-crew') ||
-      (/(?:^|-)crew(?:-|$)/.test(slug) && !slug.includes('rollneck'))
+      !(slug.includes('sweater') || slug.includes('swtr')) &&
+      (/^m-t-/.test(slug) ||
+        /(?:^|-)rugby-tee/.test(slug) ||
+        /(?:^|-)tee(?:-|$)/.test(slug) ||
+        slug.includes('cotton-crew') ||
+        (/(?:^|-)crew(?:-|$)/.test(slug) && !slug.includes('rollneck')))
     ) {
       return {
         ...tok(slug.includes('cotton-crew') || slug.includes('crew') ? 'crew' : 'tee'),

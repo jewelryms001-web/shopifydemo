@@ -66,7 +66,7 @@ assert.equal(men.lookupGender, 'men');
   });
   assert.equal(menSw['Prompt ID'], 'mens-knit-qa90');
   assert.match(menSw['Shopify Category'] || '', /aa-1-13-12/);
-  assert.equal(menSw.Collection, 'mens-outerwear');
+  assert.equal(menSw.Collection, 'mens-sweaters');
   assert.equal(menSw['Variant preset ID'], 'uk-outerwear');
   assert.equal(menSw['Disclosure preset ID'], 'uk-outerwear');
 
@@ -78,7 +78,7 @@ assert.equal(men.lookupGender, 'men');
   });
   assert.equal(wSw['Prompt ID'], 'womens-top-qa90');
   assert.match(wSw['Shopify Category'] || '', /aa-1-13-12/);
-  assert.equal(wSw.Collection, 'womens-tops');
+  assert.equal(wSw.Collection, 'womens-sweaters');
   assert.equal(wSw['Variant preset ID'], 'uk-shirts');
   assert.equal(wSw['Disclosure preset ID'], 'uk-shirts');
   assert.notEqual(wSw['Disclosure preset ID'], 'uk-outerwear');
