@@ -358,10 +358,19 @@ function resolveDisclosureWithinPreset(
   };
 }
 
+function isOuterwearProductCategory(productCategory: string): boolean {
+  const cat = productCategory.toLowerCase();
+  return (
+    cat.includes('outerwear') ||
+    /\b(jacket|coat|blazer|hoodie|parka|puffer|windbreaker|fleece)\b/.test(cat)
+  );
+}
+
 function isOuterwearDisclosureContext(productCategory: string, searchText: string): boolean {
   const hay = `${productCategory} ${searchText}`.toLowerCase();
-  return /\b(blazer|jacket|coat|outerwear|hoodie|parka|bomber|puffer|trucker|fleece)\b/.test(
-    hay,
+  return (
+    isOuterwearProductCategory(productCategory) ||
+    /\b(blazer|jacket|coat|outerwear|hoodie|parka|bomber|puffer|trucker|fleece)\b/.test(hay)
   );
 }
 
@@ -394,6 +403,13 @@ export function resolveDisclosureFromLibrary(
     if (!kw || !disclosureKeywordMatches(searchText, kw)) continue;
     const presetId = String(row.preset_id || '').trim();
     if (outerwearCtx && presetId === 'uk-shirts' && ['shirt', 'blouse', 'tee'].includes(kw)) {
+      continue;
+    }
+    if (
+      outerwearCtx &&
+      ['uk-trousers', 'uk-jeans'].includes(presetId) &&
+      ['pant', 'pants', 'trouser', 'chino', 'jean', 'denim'].includes(kw)
+    ) {
       continue;
     }
     const pri = parseInt(String(row.priority || '0'), 10);
@@ -453,8 +469,22 @@ function resolveShopifyCategoryGid(
   const u = url.toLowerCase();
   if (u.includes('trucker') || cat.includes('trucker')) candidates.unshift('trucker');
   if (u.includes('blazer') || cat.includes('blazer')) candidates.unshift('blazer');
-  if (u.includes('sweater') || u.includes('swtr') || cat.includes('sweater'))
+  const everlaneJktSlug = /(?:^|[-/])jkt(?:[-/]|$)/.test(u);
+  if (
+    everlaneJktSlug ||
+    u.includes('jacket') ||
+    (cat.includes('outerwear') && cat.includes('jacket'))
+  ) {
+    candidates.unshift('jacket', 'coat', 'field-jacket');
+  }
+  const sweaterHint =
+    u.includes('sweater') ||
+    u.includes('swtr') ||
+    cat.includes('sweater') ||
+    cat.includes('sweatshirt');
+  if (sweaterHint && !everlaneJktSlug && !cat.includes('jacket')) {
     candidates.unshift('sweater', 'sweaters');
+  }
   if (u.includes('field-jacket') || /\bfield\s+jackets?\b/i.test(`${u} ${cat}`)) {
     candidates.unshift('field-jacket', 'field jacket');
   }
@@ -1036,6 +1066,14 @@ export async function computeProductEnrichment(
   const collGender = lookupGender ?? categoryGender;
   const collRow = pickBestMapRow(collections, url, collGender, searchText);
   let collection = collRow?.collection_handle || collectionFromType;
+  if (
+    collectionFromType &&
+    isOuterwearProductCategory(productCategory) &&
+    /tops|shirts/.test(String(collection || '').toLowerCase()) &&
+    /outerwear/.test(collectionFromType.toLowerCase())
+  ) {
+    collection = collectionFromType;
+  }
   if (
     collectionFromType &&
     categoryGender &&

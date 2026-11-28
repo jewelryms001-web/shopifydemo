@@ -346,6 +346,13 @@ ORG.resolveDisclosureFromLibrary = function resolveDisclosureFromLibrary(searchT
     if (!kw || !ORG.disclosureKeywordMatches(search, kw)) continue;
     const presetId = String(libRow.preset_id || '').trim();
     if (outerwearCtx && presetId === 'uk-shirts' && ['shirt', 'blouse', 'tee'].includes(kw)) continue;
+    if (
+      outerwearCtx &&
+      ['uk-trousers', 'uk-jeans'].includes(presetId) &&
+      ['pant', 'pants', 'trouser', 'chino', 'jean', 'denim'].includes(kw)
+    ) {
+      continue;
+    }
     const pri = parseInt(String(libRow.priority || '0'), 10);
     if (pri > bestPriority) {
       bestPriority = pri;
