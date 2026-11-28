@@ -78,7 +78,7 @@ function PortalShellInner({ activeTab }: Props) {
           )}
           {navLink(
             'lookups',
-            'Lookups',
+            'Lookups & KMS',
             <SlidersHorizontal size={16} aria-hidden />,
           )}
           {navLink(

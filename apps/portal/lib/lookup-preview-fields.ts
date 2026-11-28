@@ -54,27 +54,12 @@ export const LOOKUP_PREVIEW_SECTIONS: {
   {
     id: 'core',
     label: 'Vendor, category, collection',
-    keys: [
-      'Vendor',
-      'Product category',
-      'Type',
-      'Collection',
-      'Target audience',
-      'Variant profile',
-      'Variant preset ID',
-    ],
+    keys: ['Vendor', 'Product category', 'Type', 'Collection', 'Target audience'],
   },
   {
-    id: 'variants',
-    label: 'Variant options (from preset)',
-    keys: [
-      'Option 1 name',
-      'Option 1 values',
-      'Option 2 name',
-      'Option 2 values',
-      'Option 3 name',
-      'Option 3 values',
-    ],
+    id: 'taxonomy',
+    label: 'Shopify taxonomy & disclosures',
+    keys: ['Shopify Category', 'Disclosure preset ID', 'Disclosures'],
   },
   {
     id: 'prompts',
@@ -82,8 +67,17 @@ export const LOOKUP_PREVIEW_SECTIONS: {
     keys: PROMPT_PREVIEW_KEYS,
   },
   {
-    id: 'taxonomy',
-    label: 'Shopify taxonomy & disclosures',
-    keys: ['Shopify Category', 'Disclosure preset ID', 'Disclosures'],
+    id: 'variants',
+    label: 'Variant options (from preset)',
+    keys: [
+      'Variant profile',
+      'Variant preset ID',
+      'Option 1 name',
+      'Option 1 values',
+      'Option 2 name',
+      'Option 2 values',
+      'Option 3 name',
+      'Option 3 values',
+    ],
   },
 ];
