@@ -58,6 +58,7 @@ export type EnrichmentMatchTrace = {
   genderAmbiguous: boolean;
   audienceSource: 'url' | 'manual' | 'unset';
   searchText: string;
+  taxonomySearchText: string;
   vendor: { domain: string; vendor: string } | null;
   productTypeRule: Record<string, string> | null;
   usedUrlCategoryHint: boolean;
@@ -1154,6 +1155,7 @@ export async function computeProductEnrichment(
       genderAmbiguous,
       audienceSource,
       searchText,
+      taxonomySearchText,
       vendor: vendorMatch,
       productTypeRule: typeRow,
       usedUrlCategoryHint,

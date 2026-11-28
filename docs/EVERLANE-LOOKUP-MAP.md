@@ -1,5 +1,7 @@
 # Everlane → portal lookups (cheat sheet)
 
+**Algorithm, limits, and day log:** [EVERLANE.md](./EVERLANE.md)
+
 Maps [everlane.com](https://www.everlane.com/) nav to **sheet / portal** fields. Keyword rules live in `lookup/lookup-product-type-map.csv` and `lookup/shopify-taxonomy-gids.json`.
 
 ## Rules

@@ -6,7 +6,7 @@ import {
   getLookupCacheSource,
 } from '@/lib/lookup-enrich';
 import { getSessionUserId } from '@/lib/qa-auth';
-import { peekProductUrl, type ProductPeek } from '@/lib/product-peek';
+import { peekProductUrl, PEEK_DESCRIPTION_MAX_CHARS, type ProductPeek } from '@/lib/product-peek';
 import type { AudienceChoice } from '@/lib/audience-gender';
 
 export const runtime = 'nodejs';
@@ -142,6 +142,8 @@ export async function POST(req: Request) {
     inputsUsed: {
       title: titleUsed,
       description: descriptionUsed,
+      descriptionCharCount: descriptionUsed.length,
+      peekDescriptionCap: PEEK_DESCRIPTION_MAX_CHARS,
       titleFromPeek: Boolean(!typedTitle && peek?.ok && peek.title),
       descriptionFromPeek: Boolean(!typedDescription && peek?.ok && peek.description),
     },

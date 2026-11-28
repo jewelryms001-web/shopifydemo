@@ -17,6 +17,8 @@ type Matched = {
   taxonomySource?: string;
   taxonomyIndexScore?: number | null;
   searchText?: string;
+  taxonomySearchText?: string;
+  vendor?: { domain?: string; vendor?: string } | null;
   variantPresetId?: string;
   promptId?: string;
   disclosurePresetId?: string;
@@ -25,6 +27,8 @@ type Matched = {
 type InputsUsed = {
   title?: string;
   description?: string;
+  descriptionCharCount?: number;
+  peekDescriptionCap?: number;
   titleFromPeek?: boolean;
   descriptionFromPeek?: boolean;
 };
@@ -66,6 +70,35 @@ function displayValue(key: string, pack: Record<string, string>, matched: Matche
 
 function isLongPromptKey(key: string) {
   return key.startsWith('Prompt ') && key !== 'Prompt ID';
+}
+
+function lookupPackMismatch(pack: Record<string, string>, matched: Matched): string[] {
+  const warnings: string[] = [];
+  const cat = (pack['Product category'] || pack.Type || '').toLowerCase();
+  const coll = (pack.Collection || '').toLowerCase();
+  const typeColl = matched.productTypeRule?.collection_handle?.toLowerCase() || '';
+  const mapColl = matched.collectionRule?.collection_handle?.toLowerCase() || '';
+  const outerwearCat = /outerwear|jacket|coat|blazer/.test(cat);
+  if (outerwearCat && (coll.includes('tops') || coll.includes('shirts'))) {
+    warnings.push(
+      'Category is outerwear but Collection is tops/shirts — check slug keywords (e.g. swtr vs jkt) or add a CSV rule.',
+    );
+  }
+  if (mapColl && typeColl && mapColl !== typeColl && !matched.usedUrlCategoryHint) {
+    warnings.push(
+      `Collection map (${mapColl}) disagrees with product-type row (${typeColl}) — outerwear override may apply.`,
+    );
+  }
+  if (
+    matched.variantPresetId &&
+    pack['Disclosure preset ID'] &&
+    matched.variantPresetId !== pack['Disclosure preset ID']
+  ) {
+    warnings.push(
+      `Variant preset (${matched.variantPresetId}) ≠ Disclosure preset (${pack['Disclosure preset ID']}).`,
+    );
+  }
+  return warnings;
 }
 
 export function LookupPreviewResult({
@@ -112,13 +145,23 @@ export function LookupPreviewResult({
           </p>
         )}
         {inputsUsed?.description && (
-          <p className={styles.lookupMono}>
-            <strong>Description used for rules:</strong>{' '}
-            {inputsUsed.description.length > 200
-              ? `${inputsUsed.description.slice(0, 200)}…`
-              : inputsUsed.description}
+          <div className={styles.lookupMono}>
+            <strong>Description used for rules</strong>
             {inputsUsed.descriptionFromPeek ? ' (from page peek)' : ''}
-          </p>
+            {inputsUsed.descriptionCharCount != null && (
+              <span>
+                {' '}
+                — {inputsUsed.descriptionCharCount} chars
+                {inputsUsed.peekDescriptionCap
+                  ? ` (peek cap ${inputsUsed.peekDescriptionCap}; paste more in Product tab to extend)`
+                  : ''}
+              </span>
+            )}
+            <details className={styles.lookupDetails}>
+              <summary>Show full text used for matching</summary>
+              <p className={styles.lookupPreWrap}>{inputsUsed.description}</p>
+            </details>
+          </div>
         )}
         {!inputsUsed?.title && (
           <p className={styles.lookupWarn}>
@@ -188,10 +231,53 @@ export function LookupPreviewResult({
         </div>
       ))}
 
-      {matched.searchText && (
-        <p className={styles.lookupMono}>
-          <strong>Lookup search text:</strong> {matched.searchText}
+      <h4 className={styles.lookupSectionTitle}>Rules that matched</h4>
+      <ul className={styles.lookupMatchList}>
+        <li>
+          Vendor:{' '}
+          {matched.vendor?.vendor
+            ? `${matched.vendor.vendor} (${matched.vendor.domain})`
+            : 'none — add domain row'}
+        </li>
+        <li>
+          Product type rule:{' '}
+          {matched.productTypeRule?.keyword
+            ? `keyword “${matched.productTypeRule.keyword}” (priority ${matched.productTypeRule.priority ?? '?'}) → ${matched.productTypeRule.product_type}`
+            : matched.usedUrlCategoryHint
+              ? 'URL hint (e.g. /dress/)'
+              : 'none'}
+        </li>
+        <li>
+          Collection rule:{' '}
+          {matched.collectionRule?.keyword
+            ? `“${matched.collectionRule.keyword}” → ${matched.collectionRule.collection_handle}`
+            : 'from product type row or hint'}
+        </li>
+        {matched.taxonomyIndexScore != null && (
+          <li>Taxonomy index score: {matched.taxonomyIndexScore}</li>
+        )}
+      </ul>
+
+      {lookupPackMismatch(pack, matched).map((w) => (
+        <p key={w} className={styles.lookupWarn}>
+          {w}
         </p>
+      ))}
+
+      {(matched.searchText || matched.taxonomySearchText) && (
+        <div className={styles.lookupMono}>
+          <strong>Text fed to matchers</strong>
+          <details className={styles.lookupDetails}>
+            <summary>Rule search (URL + title + description)</summary>
+            <p className={styles.lookupPreWrap}>{matched.searchText}</p>
+          </details>
+          {matched.taxonomySearchText && matched.taxonomySearchText !== matched.searchText && (
+            <details className={styles.lookupDetails}>
+              <summary>Taxonomy search (URL + title only)</summary>
+              <p className={styles.lookupPreWrap}>{matched.taxonomySearchText}</p>
+            </details>
+          )}
+        </div>
       )}
     </div>
   );

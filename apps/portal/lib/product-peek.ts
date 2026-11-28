@@ -26,6 +26,9 @@ export type PeekOptions = {
   fresh?: boolean;
 };
 
+/** Plain-text description passed to lookups / Source Description when Run uses peek (no paste). */
+export const PEEK_DESCRIPTION_MAX_CHARS = 600;
+
 const DEFAULT_TIMEOUT_MS = 8_000;
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const cache = new Map<string, { at: number; peek: ProductPeek }>();
@@ -177,7 +180,7 @@ export async function peekProductUrl(productUrl: string, opts: PeekOptions = {})
     error,
     url,
     title: layer.title ?? '',
-    description: (layer.description ?? '').slice(0, 600),
+    description: (layer.description ?? '').slice(0, PEEK_DESCRIPTION_MAX_CHARS),
     productType: layer.product_category ?? '',
     vendor: layer.vendor ?? '',
     tags: (layer.tags ?? []).slice(0, 30),
