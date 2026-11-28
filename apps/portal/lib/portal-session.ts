@@ -8,6 +8,8 @@ export type PortalRunSnapshot = {
   url: string;
   product: ProductRecord;
   savedAt: string;
+  durationMs?: number;
+  finishedAt?: string;
 };
 
 export type PortalActiveJob = {

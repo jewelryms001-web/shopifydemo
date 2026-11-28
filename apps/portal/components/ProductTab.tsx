@@ -6,11 +6,13 @@ import type { ProductRecord } from '@/lib/product-types';
 import { readJsonResponse } from '@/lib/fetch-json';
 import { PIPELINE_STEPS } from '@/lib/demo-payload';
 import {
+  buildRunTimingSummary,
   formatElapsedMs,
   progressPercentFromDoneSteps,
   slowRunNudge,
   stageMessageFromSheet,
   TYPICAL_RUN_HINT,
+  type RunTimingSummary,
 } from '@/lib/run-progress-ui';
 import { pipelineIcon } from '@/lib/pipeline-icons';
 import {
@@ -24,6 +26,7 @@ import {
 import type { AudienceChoice } from '@/lib/audience-gender';
 import { AudiencePicker, audienceGenderForApi, type PeekSuggestion } from './AudiencePicker';
 import { LookupPreviewResult } from './LookupPreviewResult';
+import { RunResultTiming } from './RunResultTiming';
 import { ShopifyPreviewCard } from './ShopifyPreviewCard';
 import styles from './portal.module.css';
 
@@ -276,6 +279,8 @@ export function ProductTab() {
   const [productPane, setProductPane] = useState<'run' | 'setup' | 'result'>('run');
   const [runStartedAt, setRunStartedAt] = useState<number | null>(null);
   const [elapsedMs, setElapsedMs] = useState(0);
+  const [lastRunTiming, setLastRunTiming] = useState<RunTimingSummary | null>(null);
+  const runStartedAtRef = useRef<number | null>(null);
   const [previewRefreshKey, setPreviewRefreshKey] = useState(0);
   const [hasSavedRun, setHasSavedRun] = useState(false);
   const [sheetRefreshing, setSheetRefreshing] = useState(false);
@@ -335,6 +340,16 @@ export function ProductTab() {
   }, [running]);
 
   useEffect(() => {
+    runStartedAtRef.current = runStartedAt;
+  }, [runStartedAt]);
+
+  function rememberRunTiming(): RunTimingSummary | null {
+    const timing = buildRunTimingSummary(runStartedAtRef.current, 0);
+    if (timing) setLastRunTiming(timing);
+    return timing;
+  }
+
+  useEffect(() => {
     if (!running || runStartedAt == null) return;
     const tick = () => setElapsedMs(Date.now() - runStartedAt);
     tick();
@@ -354,6 +369,9 @@ export function ProductTab() {
       setHasSavedRun(true);
       setDoneSteps(new Set(PIPELINE_STEPS.map((s) => s.id)));
       setActiveStep(-1);
+      if (snap.durationMs != null && snap.finishedAt) {
+        setLastRunTiming({ durationMs: snap.durationMs, finishedAt: snap.finishedAt });
+      }
     }
   }, []);
 
@@ -456,6 +474,7 @@ export function ProductTab() {
     setDoneSteps(new Set());
     setActiveStep(-1);
     setError(null);
+    setLastRunTiming(null);
     setPreviewRefreshKey((k) => k + 1);
   }
 
@@ -480,11 +499,15 @@ export function ProductTab() {
           setDoneSteps(new Set(PIPELINE_STEPS.map((s) => s.id)));
           setActiveStep(-1);
           const p = data.product as ProductRecord;
+          const timing = rememberRunTiming();
           writeRunSnapshot({
             jobId,
             url,
             product: p,
             savedAt: new Date().toISOString(),
+            ...(timing
+              ? { durationMs: timing.durationMs, finishedAt: timing.finishedAt }
+              : {}),
           });
           setHasSavedRun(true);
           clearActiveJob();
@@ -504,11 +527,15 @@ export function ProductTab() {
               new Set(PIPELINE_STEPS.filter((s) => s.id !== 'shopify').map((s) => s.id)),
             );
             setActiveStep(-1);
+            const timing = rememberRunTiming();
             writeRunSnapshot({
               jobId,
               url,
               product: failProduct,
               savedAt: new Date().toISOString(),
+              ...(timing
+                ? { durationMs: timing.durationMs, finishedAt: timing.finishedAt }
+                : {}),
             });
             setHasSavedRun(true);
             throw new Error(String(data.error || 'QA failed — see sheet fields below'));
@@ -561,6 +588,8 @@ export function ProductTab() {
       } finally {
         if (!cancelled) {
           setRunning(false);
+          setRunStartedAt(null);
+          setElapsedMs(0);
           if (!pollCancelledRef.current) setStatusHint(null);
         }
       }
@@ -644,6 +673,9 @@ export function ProductTab() {
     setProductPane('result');
     setDoneSteps(new Set(PIPELINE_STEPS.map((s) => s.id)));
     setActiveStep(-1);
+    if (snap.durationMs != null && snap.finishedAt) {
+      setLastRunTiming({ durationMs: snap.durationMs, finishedAt: snap.finishedAt });
+    }
     setStatusHint(`Restored Run from ${new Date(snap.savedAt).toLocaleString()}`);
   }
 
@@ -757,6 +789,7 @@ export function ProductTab() {
     setDoneSteps(new Set());
     setActiveStep(0);
     setProduct(null);
+    setLastRunTiming(null);
     setRunStartedAt(Date.now());
     setElapsedMs(0);
     setProductPane('run');
@@ -792,11 +825,13 @@ export function ProductTab() {
         const demoProduct = data.product as ProductRecord;
         await runDemoAnimation();
         setProduct(demoProduct);
+        const timing = rememberRunTiming();
         writeRunSnapshot({
           jobId: 'demo',
           url: target,
           product: demoProduct,
           savedAt: new Date().toISOString(),
+          ...(timing ? { durationMs: timing.durationMs, finishedAt: timing.finishedAt } : {}),
         });
         setHasSavedRun(true);
         setRunning(false);
@@ -1166,6 +1201,10 @@ export function ProductTab() {
           <p className={styles.statusHintMuted}>Setup & lookups are available in live mode after sign-in.</p>
         )}
 
+        {productPane === 'result' && product && lastRunTiming && !running && (
+          <RunResultTiming timing={lastRunTiming} />
+        )}
+
         {productPane === 'result' && product && (
           <section className={styles.fieldStack} aria-label="Product fields">
             {FIELD_GROUPS.map((group) => (
@@ -1192,6 +1231,9 @@ export function ProductTab() {
       </div>
 
       <aside className={styles.productAside}>
+        {product && lastRunTiming && !running && (
+          <RunResultTiming timing={lastRunTiming} compact />
+        )}
         <div className={styles.previewHeaderRow}>
           <p className={styles.previewLabel}>Shopify admin preview</p>
           <button
