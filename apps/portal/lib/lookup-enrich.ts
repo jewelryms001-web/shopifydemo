@@ -361,6 +361,8 @@ function resolveShopifyCategoryGid(
   const u = url.toLowerCase();
   if (u.includes('trucker') || cat.includes('trucker')) candidates.unshift('trucker');
   if (u.includes('blazer') || cat.includes('blazer')) candidates.unshift('blazer');
+  if (u.includes('sweater') || u.includes('swtr') || cat.includes('sweater'))
+    candidates.unshift('sweater', 'sweaters');
   if (u.includes('field-jacket') || /\bfield\s+jackets?\b/i.test(`${u} ${cat}`)) {
     candidates.unshift('field-jacket', 'field jacket');
   }
@@ -779,7 +781,14 @@ function resolvePromptId(
   if (cat.includes('skirt')) return 'womens-skirt-qa90';
   if (isWomen && (cat.includes('trouser') || cat.includes('pant')))
     return 'womens-trouser-qa90';
-  if (isWomen && (cat.includes('blouse') || cat.includes('top') || cat.includes('shirt')))
+  if (
+    isWomen &&
+    (cat.includes('blouse') ||
+      cat.includes('top') ||
+      cat.includes('shirt') ||
+      cat.includes('sweater') ||
+      cat.includes('cardigan'))
+  )
     return 'womens-top-qa90';
   const menShorts =
     u.includes('/shorts/') ||

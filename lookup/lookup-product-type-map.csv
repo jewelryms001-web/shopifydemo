@@ -48,6 +48,17 @@ bag,any,10,men,Men > Accessories > Bag,one_size,mens-accessories,bag,
 belt,any,10,men,Men > Accessories > Belt,one_size,mens-accessories,accessory,
 hat,any,10,men,Men > Accessories > Hat,one_size,mens-accessories,accessory,
 watch,any,10,men,Men > Accessories > Watch,one_size,mens-accessories,accessory,
+sweater,any,8,men,Men > Outerwear > Sweatshirt,clothing_alpha,mens-outerwear,sweater,Everlane / mens-sweaters
+swtr,any,5,men,Men > Outerwear > Sweatshirt,clothing_alpha,mens-outerwear,sweater,Everlane slug m-swtr
+sweatpant,any,8,men,Men > Pants > Casual,clothing_alpha,mens-pants,pant,Sweatpants
+sweatpants,any,8,men,Men > Pants > Casual,clothing_alpha,mens-pants,pant,
+/sweatpant,url,6,men,Men > Pants > Casual,clothing_alpha,mens-pants,pant,Everlane collection path
+/sweatshirt,url,6,men,Men > Outerwear > Hoodie,clothing_alpha,mens-outerwear,sweatshirt,Hoodies collection
+sweater,any,8,women,Women > Tops > Sweater,clothing_alpha,womens-tops,sweater,Everlane womens-sweaters
+cardigan,title,9,women,Women > Tops > Sweater,clothing_alpha,womens-tops,sweater,
+active-lounge,url,6,women,Women > Outerwear > Fleece,clothing_alpha,womens-outerwear,jacket,Everlane fleece & lounge
+/sweaters,url,7,women,Women > Tops > Sweater,clothing_alpha,womens-tops,sweater,Collection URLs
+/sweaters,url,7,men,Men > Outerwear > Sweatshirt,clothing_alpha,mens-outerwear,sweater,
 kids dress,title,5,kids,Kids > Dresses > Casual,clothing_alpha,kids,dress,
 girls dress,title,5,kids,Kids > Girls > Dress,clothing_alpha,kids,dress,
 boys shirt,title,5,kids,Kids > Boys > Shirt,clothing_alpha,kids,shirt,

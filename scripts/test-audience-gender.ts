@@ -54,5 +54,25 @@ assert.equal(men.lookupGender, 'men');
   assert.match(wBlazer['Product category'] || '', /Blazer/);
   assert.equal(wMatch.taxonomySource, 'keyword');
 
+  const menSweaterSlug =
+    'https://www.everlane.com/products/mens-organic-cotton-crew-sweater-navy';
+  const { enrichment: menSw } = await computeProductEnrichment(menSweaterSlug, {
+    audienceGender: 'men',
+    title: 'The Organic Cotton Crew Sweater | Navy',
+  });
+  assert.equal(menSw['Prompt ID'], 'mens-knit-qa90');
+  assert.match(menSw['Shopify Category'] || '', /aa-1-13-12/);
+  assert.equal(menSw.Collection, 'mens-outerwear');
+
+  const womenSweaterSlug =
+    'https://www.everlane.com/products/womens-cashmere-crew-sweater-navy';
+  const { enrichment: wSw } = await computeProductEnrichment(womenSweaterSlug, {
+    audienceGender: 'women',
+    title: 'The Cashmere Crew Sweater | Navy',
+  });
+  assert.equal(wSw['Prompt ID'], 'womens-top-qa90');
+  assert.match(wSw['Shopify Category'] || '', /aa-1-13-12/);
+  assert.equal(wSw.Collection, 'womens-tops');
+
   console.log('All audience-gender tests passed');
 })();

@@ -2,6 +2,7 @@ preset_id,match_profile,keyword,priority,disclosure_text
 uk-shirts,clothing_alpha,shirt,10,"Care: Machine wash at 30°C with similar colours. Do not bleach. Iron on low heat. Fit notes: Refer to size guide for chest and length. Colour may vary slightly between batches."
 uk-shirts,clothing_alpha,blouse,10,"Care: Machine wash at 30°C on gentle cycle. Cool iron if needed. Fabric content shown on garment label. Sizing follows UK alpha (XS–XXL)."
 uk-shirts,clothing_alpha,tee,10,"Care: Machine wash at 30°C inside out. Do not tumble dry on high heat. True-to-size UK fit; size up for relaxed fit."
+uk-outerwear,clothing_alpha,sweater,9,"Care: Hand wash or dry clean wool/cashmere per label. Lay flat to dry. UK sizing; knit may relax slightly after wear."
 uk-outerwear,clothing_alpha,blazer,9,"Care: Follow garment care label. Dry clean or gentle hand wash when stated for linen/wool. Press or steam structured pieces from reverse. UK sizing; size for layering."
 uk-outerwear,clothing_alpha,outerwear,7,"Care: Follow garment care label. Professional clean for structured outerwear when stated. Designed for UK weather layering. Zip and pocket layout may vary by style."
 uk-outerwear,clothing_alpha,hoodie,8,"Care: Machine wash cold, gentle cycle. Do not iron decoration. Warm layer — check lining and fill on garment label. UK sizing; consider layering when choosing size."
