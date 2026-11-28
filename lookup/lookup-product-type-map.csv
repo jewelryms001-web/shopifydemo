@@ -15,6 +15,8 @@ bra,any,10,women,Women > Intimates > Bra,clothing_alpha,womens-intimates,shirt,
 underwear,any,10,women,Women > Intimates > Underwear,clothing_alpha,womens-intimates,shirt,
 field-jacket,any,5,women,Women > Outerwear > Jacket,clothing_alpha,womens-outerwear,field-jacket,Everlane slug field-jacket
 field jacket,title,4,women,Women > Outerwear > Jacket,clothing_alpha,womens-outerwear,field-jacket,Title contains Field Jacket
+jkt,any,4,women,Women > Outerwear > Jacket,clothing_alpha,womens-outerwear,jacket,Everlane f-swtr-*-jkt-* slug
+jkt,any,4,men,Men > Outerwear > Jacket,clothing_alpha,mens-outerwear,jacket,Everlane slug jkt
 jacket,any,10,women,Women > Outerwear > Jacket,clothing_alpha,womens-outerwear,jacket,
 coat,any,10,women,Women > Outerwear > Coat,clothing_alpha,womens-outerwear,coat,
 blazer,any,8,women,Women > Outerwear > Blazer,clothing_alpha,womens-outerwear,blazer,Blazers taxonomy — not Sport Jackets

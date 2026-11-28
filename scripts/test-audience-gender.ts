@@ -83,5 +83,21 @@ assert.equal(men.lookupGender, 'men');
   assert.equal(wSw['Disclosure preset ID'], 'uk-shirts');
   assert.notEqual(wSw['Disclosure preset ID'], 'uk-outerwear');
 
+  const merinoJkt = 'https://www.everlane.com/products/f-swtr-boi-jkt-dbl-hgry';
+  const merinoDesc =
+    'This slim-fitting felted merino jacket gives you options. Finished at mid-hip length for a neat fit over pants or skirts. Sweaters';
+  const { enrichment: merino } = await computeProductEnrichment(merinoJkt, {
+    audienceGender: 'women',
+    title: 'Double-Collar Jacket in Luxe Merino | Heathered Mid-Grey',
+    description: merinoDesc,
+  });
+  assert.match(merino['Product category'] || '', /Outerwear > Jacket/);
+  assert.equal(merino.Collection, 'womens-outerwear');
+  assert.equal(merino['Prompt ID'], 'womens-outerwear-qa90');
+  assert.match(merino['Shopify Category'] || '', /aa-1-10-2-/);
+  assert.doesNotMatch(merino['Shopify Category'] || '', /aa-1-13-12/);
+  assert.equal(merino['Variant preset ID'], 'uk-outerwear');
+  assert.equal(merino['Disclosure preset ID'], 'uk-outerwear');
+
   console.log('All audience-gender tests passed');
 })();
