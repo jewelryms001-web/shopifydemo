@@ -57,7 +57,7 @@ async function downloadWithRetries(url) {
         encoding: 'arraybuffer',
         returnFullResponse: true,
         headers: {
-          'User-Agent': 'Mozilla/5.0 (compatible; ShopifyProductAdd/2.0; +https://8kqexi-2j.myshopify.com)',
+          'User-Agent': 'Mozilla/5.0 (compatible; ShopifyProductAdd/2.0; +https://0kaz4e-ru.myshopify.com)',
           Accept: 'image/jpeg,image/png,image/webp,image/gif',
           Referer: 'https://res.cloudinary.com/',
         },

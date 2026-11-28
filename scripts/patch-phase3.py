@@ -113,7 +113,7 @@ def main():
 
         elif name in ("Set Shopify price and stock", "Set Shopify variant stock"):
             node["name"] = "Set Shopify variant stock"
-            p["url"] = "=https://8kqexi-2j.myshopify.com/admin/api/2025-01/variants/{{ $json.variant_id }}.json"
+            p["url"] = "=https://0kaz4e-ru.myshopify.com/admin/api/2026-10/variants/{{ $json.variant_id }}.json"
             p["jsonBody"] = (
                 '={\n  "variant": {\n    "id": {{ $json.variant_id }},\n'
                 '    "inventory_management": "shopify",\n'
@@ -179,7 +179,7 @@ def main():
     })
     add_node({
         "parameters": {
-            "url": "=https://8kqexi-2j.myshopify.com/admin/api/2025-01/custom_collections.json?handle={{ $('Plan Shopify collection').item.json.collection_handle }}",
+            "url": "=https://0kaz4e-ru.myshopify.com/admin/api/2026-10/custom_collections.json?handle={{ $('Plan Shopify collection').item.json.collection_handle }}",
             "authentication": "predefinedCredentialType",
             "nodeCredentialType": "shopifyOAuth2Api", "options": {},
         },
@@ -192,7 +192,7 @@ def main():
     add_node({
         "parameters": {
             "method": "POST",
-            "url": "https://8kqexi-2j.myshopify.com/admin/api/2025-01/collects.json",
+            "url": "https://0kaz4e-ru.myshopify.com/admin/api/2026-10/collects.json",
             "authentication": "predefinedCredentialType",
             "nodeCredentialType": "shopifyOAuth2Api",
             "sendBody": True, "specifyBody": "json",

@@ -63,7 +63,7 @@ def sheet_update_template() -> dict:
                     "SKU": SKU,
                     "Product URL": PRODUCT_URL,
                     "URL handle": "={{ $('Create a product').item.json.handle }}",
-                    "Shopify Product URL": "=https://8kqexi-2j.myshopify.com/products/{{ $('Create a product').item.json.handle }}",
+                    "Shopify Product URL": "=https://0kaz4e-ru.myshopify.com/products/{{ $('Create a product').item.json.handle }}",
                     "Status": "LIVE_DRAFT",
                 },
                 "matchingColumns": ["Product URL"],

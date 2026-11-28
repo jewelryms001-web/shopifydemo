@@ -100,7 +100,7 @@ def main():
             node["parameters"]["jsCode"] = PREPARE_UPDATES_JS
         elif name in ("Set Shopify price and stock", "Set Shopify variant stock"):
             node["parameters"]["url"] = (
-                "=https://8kqexi-2j.myshopify.com/admin/api/2025-01/variants/{{ $json.variant_id }}.json"
+                "=https://0kaz4e-ru.myshopify.com/admin/api/2026-10/variants/{{ $json.variant_id }}.json"
             )
             node["parameters"]["jsonBody"] = (
                 '={\n  "variant": {\n    "id": {{ $json.variant_id }},\n'

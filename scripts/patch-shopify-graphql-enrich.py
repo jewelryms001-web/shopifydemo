@@ -89,7 +89,7 @@ def main():
     gql_node = {
         "parameters": {
             "method": "POST",
-            "url": "https://8kqexi-2j.myshopify.com/admin/api/2025-01/graphql.json",
+            "url": "https://0kaz4e-ru.myshopify.com/admin/api/2026-10/graphql.json",
             "authentication": "predefinedCredentialType",
             "nodeCredentialType": "shopifyOAuth2Api",
             "sendBody": True,

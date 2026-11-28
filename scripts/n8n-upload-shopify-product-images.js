@@ -2,7 +2,7 @@
 // Mode: Run once for all items — uploads sequentially with delay + 409 retry.
 // Attach credential: Shopify OAuth2 → "Shopify account" on this Code node.
 
-const SHOP_HOST = '8kqexi-2j.myshopify.com';
+const SHOP_HOST = '0kaz4e-ru.myshopify.com';
 const CREDENTIAL_TYPE = 'shopifyOAuth2Api';
 
 function sleep(ms) {
@@ -17,7 +17,7 @@ function is409(err) {
 async function shopifyPost(body, productId) {
   const options = {
     method: 'POST',
-    url: `https://${SHOP_HOST}/admin/api/2025-01/products/${productId}/images.json`,
+    url: `https://${SHOP_HOST}/admin/api/2026-10/products/${productId}/images.json`,
     body,
     json: true,
   };

@@ -2,7 +2,7 @@
 // Mode: Run once for all items — after Get Shopify location.
 // That HTTP node reads inventory_levels for the new variant (read_inventory).
 // It must not call /locations.json — that needs read_locations, which this app does not have.
-// Shopify API 2025-01 ignores variant.inventory_quantity; the set node uses inventory_levels/set.
+// Shopify API 2026-10 ignores variant.inventory_quantity; the set node uses inventory_levels/set.
 
 const created = $('Create a product').first().json;
 const plan = $('Build Shopify product').first().json;
