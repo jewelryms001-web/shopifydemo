@@ -57,7 +57,7 @@ bag,any,10,men,Men > Accessories > Bag,one_size,mens-accessories,bag,
 belt,any,10,men,Men > Accessories > Belt,one_size,mens-accessories,accessory,
 hat,any,10,men,Men > Accessories > Hat,one_size,mens-accessories,accessory,
 watch,any,10,men,Men > Accessories > Watch,one_size,mens-accessories,accessory,
-sweater,any,8,men,Men > Outerwear > Sweatshirt,clothing_alpha,mens-outerwear,sweater,Everlane / mens-sweaters
+sweater,any,8,men,Men > Outerwear > Sweatshirt,clothing_alpha,mens-sweaters,sweater,
 swtr,any,5,men,Men > Outerwear > Sweatshirt,clothing_alpha,mens-sweaters,sweater,Everlane slug m-swtr
 sweatpant,any,8,men,Men > Pants > Casual,clothing_alpha,mens-pants,pant,Sweatpants
 sweatpants,any,8,men,Men > Pants > Casual,clothing_alpha,mens-pants,pant,

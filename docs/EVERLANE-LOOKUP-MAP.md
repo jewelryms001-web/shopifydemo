@@ -16,18 +16,21 @@ Maps [everlane.com](https://www.everlane.com/) nav to **sheet / portal** fields.
 
 | Everlane | Your collection | Prompt ID |
 |----------|-----------------|-----------|
-| Tees / Shirts | `mens-shirts` | `mens-tee-qa90` / `mens-shirt-qa90` |
-| Sweaters | `mens-outerwear` | `mens-knit-qa90` |
-| Denim | `mens-pants` | `mens-jeans-qa90` |
-| Pants / Chinos / Sweatpants | `mens-pants` | `mens-pants-qa90` |
-| Outerwear / Hoodies | `mens-outerwear` | `mens-knit-qa90` or `generic-fashion-qa90` |
+| Tees | `mens-tees` | `mens-tee-qa90` · variant `uk-tees` |
+| Shirts | `mens-shirts` | `mens-shirt-qa90` · variant `uk-shirts` |
+| Sweaters / hoodies / fleece | `mens-sweaters` | `mens-sweater-qa90` · variant `uk-sweaters` |
+| Denim / easy pant | `mens-pants` | `mens-jeans-qa90` / `mens-pants-qa90` |
+| Joggers / m-btm casual | `mens-bottoms` | `mens-bottoms-qa90` |
+| Jackets / coats | `mens-outerwear` | `generic-fashion-qa90` · variant `uk-outerwear` |
 | Shorts | `mens-pants` | `mens-shorts-qa90` |
 
 ## Women
 
 | Everlane | Your collection | Prompt ID |
 |----------|-----------------|-----------|
-| Tops / Tees / Sweaters | `womens-tops` | `womens-top-qa90` |
+| Tees | `womens-tees` | `womens-tee-qa90` · `uk-tees` |
+| Shirts / blouses / casual tops | `womens-tops` / `womens-shirts` | `womens-top-qa90` · `uk-shirts` |
+| Sweaters / cardigans | `womens-sweaters` | `womens-sweater-qa90` · `uk-sweaters` |
 | Denim / Pants / Shorts & Skirts | `womens-bottoms` | `womens-jeans-qa90` / `womens-trouser-qa90` / `womens-skirt-qa90` |
 | Outerwear / Blazer / Field jacket | `womens-outerwear` | `womens-outerwear-qa90` |
 | Fleece & lounge (`active-lounge`) | `womens-outerwear` | `womens-outerwear-qa90` |
