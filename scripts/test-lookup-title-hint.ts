@@ -52,5 +52,16 @@ const title = 'Controlled Desires Long Sleeve Blouse';
   assert.equal(usPack.enrichment.Vendor, 'Universal Standard');
   assert.equal(usPack.matched.vendor?.domain, 'universalstandard.com');
 
+  const skimsUrl = 'https://skims.com/en-bd/products/cotton-jersey-long-sleeve-t-shirt-merlot';
+  const skimsTitle = 'COTTON JERSEY LONG SLEEVE T-SHIRT | MERLOT';
+  const skims = await computeProductEnrichment(skimsUrl, {
+    audienceGender: 'women',
+    title: skimsTitle,
+    description: 'stretch-cotton jersey tee',
+  });
+  assert.equal(skims.enrichment.Collection, 'womens-tees');
+  assert.equal(skims.matched.promptId, 'womens-tee-qa90');
+  assert.notEqual(skims.matched.collectionRule?.keyword, 'shirt');
+
   console.log('lookup title hint tests passed');
 })();

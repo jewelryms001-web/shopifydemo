@@ -8,7 +8,7 @@ romper,any,10,women,womens-dresses,womens-dresses,
 blouse,any,10,women,womens-tops,womens-tops,
 top,any,20,women,womens-tops,womens-tops,Broad word — lower priority
 tee,any,10,women,womens-tees,womens-tees,
-t-shirt,any,10,women,womens-tops,womens-tops,
+t-shirt,any,9,women,womens-tees,womens-tees,Beats generic shirt on “t-shirt” in title/URL
 tank,any,10,women,womens-tops,womens-tops,
 shirt,any,8,women,womens-shirts,womens-shirts,Women's shirts — priority above mens shirt when URL is gender-ambiguous
 sweater,any,8,women,womens-sweaters,womens-sweaters,
