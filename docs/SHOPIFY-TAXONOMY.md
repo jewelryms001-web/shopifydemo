@@ -9,7 +9,8 @@ You do **not** guess category IDs forever. **Search once** with Shopify’s Admi
 3. Install app → copy **Admin API access token** (`shpat_…`).
 
 ```bash
-export SHOPIFY_STORE=8kqexi-2j.myshopify.com
+export SHOPIFY_STORE=0kaz4e-ru.myshopify.com
+export SHOPIFY_API_VERSION=2026-10
 export SHOPIFY_ADMIN_TOKEN=shpat_your_token_here
 ```
 

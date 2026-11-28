@@ -1,6 +1,6 @@
 # Shopify setup — Metafields, metaobjects & Category (BEACON BEE)
 
-**Store:** `8kqexi-2j.myshopify.com`  
+**Store:** `0kaz4e-ru.myshopify.com` (Admin API **2026-10** in n8n HTTP nodes)  
 **Updated for Shopify admin UI (2025–2026):** Settings menu item is now **Metafields and metaobjects** — there is **no** separate **Custom data** button anymore. Same feature, new name.
 
 ---
