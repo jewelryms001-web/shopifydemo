@@ -146,7 +146,8 @@ const overlap_percent = Math.max(descPhrase, titlePhrase, descJaccard, titleJacc
 return [{
   json: {
     listing,
-    overlap_source_title: originalTitle.slice(0, 120),
+    overlap_source_title: originalTitle.slice(0, 200),
+    overlap_source_description: originalDesc.slice(0, 6000),
     overlap_source_desc_len: originalDesc.length,
     overlap_title_jaccard_pct: titleJaccard,
     overlap_desc_jaccard_pct: descJaccard,

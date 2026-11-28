@@ -34,7 +34,8 @@ export function detectGenderFromUrl(url: string): AudienceGender | null {
     /\/mens(?:\/|[-_])/.test(u) ||
     /(?:^|[/?#&])mens[-_]/.test(u) ||
     /-mens-/.test(u) ||
-    /\/hombre(?:\/|[-_])/.test(u)
+    /\/hombre(?:\/|[-_])/.test(u) ||
+    /\/products\/m-/i.test(path)
   ) {
     return 'men';
   }

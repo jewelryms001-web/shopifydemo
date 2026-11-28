@@ -563,7 +563,20 @@ function applyUrlCategoryHints(
       collection_handle: women ? 'womens-outerwear' : 'mens-outerwear',
     };
   }
-  if (lookupGender === 'men' || u.includes('/men/') || u.includes('/mens/') || /\bmens[-/]/.test(u)) {
+  if (
+    lookupGender === 'men' ||
+    u.includes('/men/') ||
+    u.includes('/mens/') ||
+    /\bmens[-/]/.test(u) ||
+    /\/products\/m-/i.test(u)
+  ) {
+    if (/\b(swtr|sweater|pullover|pull-ls|hoodie|fleece|sweatshirt)\b/.test(u)) {
+      return {
+        product_type: 'Men > Outerwear > Sweatshirt',
+        variant_profile: 'clothing_alpha',
+        collection_handle: 'mens-outerwear',
+      };
+    }
     if (u.includes('oxford') || u.includes('-oxford-'))
       return {
         product_type: 'Men > Shirts > Oxford',
@@ -657,8 +670,16 @@ function resolvePromptId(
 ) {
   const cat = productCategory.toLowerCase();
   const u = url.toLowerCase();
-  const isMen = gender === 'men' || cat.includes('men >') || /\/men\/|\/mens\//.test(u);
-  const isWomen = gender === 'women' || cat.includes('women >') || /\/women\//.test(u);
+  const isMen =
+    gender === 'men' ||
+    cat.includes('men >') ||
+    /\/men\/|\/mens\//.test(u) ||
+    /\/products\/m-/i.test(u);
+  const isWomen =
+    gender === 'women' ||
+    cat.includes('women >') ||
+    /\/women\//.test(u) ||
+    /womens[-_]/.test(u);
 
   if (
     (cat.includes('linen') && cat.includes('shirt')) ||
@@ -675,17 +696,21 @@ function resolvePromptId(
     return 'womens-trouser-qa90';
   if (isWomen && (cat.includes('blouse') || cat.includes('top') || cat.includes('shirt')))
     return 'womens-top-qa90';
-  if (isWomen && (cat.includes('jacket') || cat.includes('coat') || cat.includes('hoodie')))
-    return 'womens-outerwear-qa90';
-
   const menShorts =
     u.includes('/shorts/') ||
     /\bshorts\b/i.test(cat) ||
     (cat.includes('Shorts') && !/\bshirt\b/i.test(cat));
   if (isMen && menShorts && !/\bshirt\b/i.test(u)) return 'mens-shorts-qa90';
   if (isMen && (cat.includes('pant') || u.includes('/pants/'))) return 'mens-pants-qa90';
-  if (isMen && (cat.includes('jacket') || cat.includes('coat') || u.includes('trucker')))
+  if (
+    isMen &&
+    /\b(swtr|sweater|pullover|pull-ls|sweatshirt|hoodie|fleece)\b/.test(u)
+  )
     return 'mens-knit-qa90';
+  if (isWomen && (cat.includes('jacket') || cat.includes('coat') || cat.includes('hoodie')))
+    return 'womens-outerwear-qa90';
+  if (isMen && (cat.includes('jacket') || cat.includes('coat') || u.includes('trucker')))
+    return 'generic-fashion-qa90';
   if (
     cat.includes('t-shirt') ||
     /\btee\b/.test(u) ||
