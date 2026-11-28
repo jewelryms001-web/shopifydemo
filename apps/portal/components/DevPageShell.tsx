@@ -20,7 +20,7 @@ export function DevPageShell({ title, description, children }: Props) {
           </div>
         </div>
         <Link href="/product" className={styles.devBackLink}>
-          ← Q&apos;merce
+          ← Qmerce
         </Link>
       </header>
       <main className={styles.main}>{children}</main>

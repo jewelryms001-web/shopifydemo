@@ -1,4 +1,4 @@
-/* Default = Q'mmerce (existing portal) */
+/* Default = Qmerce (existing portal) */
 :root,
 [data-theme='qmmerce'] {
   --bg: #08080d;
@@ -77,6 +77,10 @@
   padding: 0;
 }
 
+html {
+  font-size: 106.25%;
+}
+
 html,
 body {
   max-width: 100vw;
@@ -84,6 +88,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font);
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 

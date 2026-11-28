@@ -24,7 +24,7 @@ export const QUANTANITE_COLOR_PLATE = {
 export const PORTAL_THEMES: PortalThemeMeta[] = [
   {
     id: 'qmmerce',
-    label: "Q'mmerce",
+    label: 'Qmerce',
     description: 'Default dark — lime & violet accents',
     swatches: ['#08080d', '#c8f542', '#7c6cff'],
   },

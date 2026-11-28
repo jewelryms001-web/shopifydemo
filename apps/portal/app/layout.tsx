@@ -3,7 +3,7 @@ import { Providers } from './providers';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: "Q'mmerce",
+  title: 'Qmerce',
   description: 'Competitor URL to Shopify draft — lookups, listing copy, and product images.',
 };
 
