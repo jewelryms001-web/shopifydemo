@@ -129,7 +129,11 @@ const competitorCurrency = SCRAPE.mergeField(structured, scraped, 'competitor_cu
 const imageUrl = SCRAPE.pickImageUrl(scraped, row);
 const title = SCRAPE.mergeField(structured, scraped, 'title') || row.Title || '';
 const description = SCRAPE.mergeField(structured, scraped, 'description_plain', ['description']) || row.Description || '';
-const vendor = SCRAPE.mergeField(structured, scraped, 'vendor', ['brand']) || row.validated_vendor || '';
+// Portal Run / KMS domain map wrote Vendor on the sheet — do not overwrite with competitor internal codes (e.g. DD26).
+const vendor =
+  String(row.Vendor || row.validated_vendor || '').trim() ||
+  SCRAPE.mergeField(structured, scraped, 'vendor', ['brand']) ||
+  '';
 const tags = scraped.tags || '';
 const sizesArr = structured.sizes || scraped.sizes || [];
 const sizes = Array.isArray(sizesArr) ? sizesArr.join(', ') : String(sizesArr || '');
