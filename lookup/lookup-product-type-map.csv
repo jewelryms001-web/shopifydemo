@@ -12,6 +12,9 @@ jean,any,10,women,Women > Jeans > Straight,clothing_numeric,womens-bottoms,jean,
 pant,any,12,women,Women > Pants > Casual,clothing_alpha,womens-bottoms,pant,
 skirt,any,10,women,Women > Skirts > Casual,clothing_alpha,womens-bottoms,dress,
 legging,any,10,women,Women > Pants > Leggings,clothing_alpha,womens-bottoms,pant,
+sweatpant,any,8,women,Women > Pants > Casual,clothing_alpha,womens-bottoms,pant,Sweatpants — beats fleece fabric in title/URL
+sweatpants,any,8,women,Women > Pants > Casual,clothing_alpha,womens-bottoms,pant,
+/sweatpant,url,6,women,Women > Pants > Casual,clothing_alpha,womens-bottoms,pant,Slug organic-fleece-*-sweatpant
 bodysuit,any,10,women,Women > Intimates > Bodysuit,clothing_alpha,womens-intimates,shirt,Skims
 bra,any,10,women,Women > Intimates > Bra,clothing_alpha,womens-intimates,shirt,
 underwear,any,10,women,Women > Intimates > Underwear,clothing_alpha,womens-intimates,shirt,

@@ -405,9 +405,18 @@ export function resolveDisclosureFromLibrary(
   let bestRow: Record<string, string> | null = null;
   let bestPriority = -1;
 
+  const catHay = String(opts?.productCategory || '').toLowerCase();
+  const isBottomsGarment =
+    catHay.includes('pant') ||
+    catHay.includes('short') ||
+    catHay.includes('skirt') ||
+    catHay.includes('jean') ||
+    /\bsweatpants?\b/.test(searchText);
+
   for (const row of rows) {
     const kw = String(row.keyword || '').trim().toLowerCase();
     if (!kw || !disclosureKeywordMatches(searchText, kw)) continue;
+    if (kw === 'fleece' && isBottomsGarment) continue;
     const presetId = String(row.preset_id || '').trim();
     if (outerwearCtx && presetId === 'uk-shirts' && ['shirt', 'blouse', 'tee'].includes(kw)) {
       continue;
@@ -622,6 +631,20 @@ function keywordMatches(
     if (/\bshirt\b/.test(hay) && !/\bshorts\b/.test(hay) && !hay.includes('/shorts/')) return false;
     if (/\bshorts\b/.test(hay) || hay.includes('/shorts/')) return true;
     return /\bshort\b/.test(hay);
+  }
+
+  if (kw === 'dress' || kw === 'dresses') {
+    const hayDress = hay.replace(/\bdress\s+code\b/gi, ' ').replace(/\bdress\s+shirt\b/gi, ' ');
+    if (where === 'url') {
+      return /(?:^|\/|-)dress(?:es)?(?:-|\?|$|\/)/.test(hayDress) || hayDress.includes('/dresses/');
+    }
+    return /\bdress(?:es)?\b/.test(hayDress);
+  }
+
+  // Fleece fabric in sweatpants/joggers is not a fleece jacket (MATE, Everlane lounge).
+  if (kw === 'fleece') {
+    if (/\bsweatpants?\b/.test(hay) || /\bjoggers?\b/.test(hay) || /sweatpant/.test(hay)) return false;
+    return hay.includes('fleece');
   }
 
   if (kw.length <= 4) {
@@ -1128,20 +1151,20 @@ export async function computeProductEnrichment(
   const descOnly = opts?.description?.trim() || '';
 
   const everlaneHint = resolveEverlaneSlugHints(url, lookupGender);
-  const typeRow = pickBestMapRow(productTypes, url, lookupGender, searchText, titleOnly);
-  const typeRowWithoutDesc = descOnly
-    ? pickBestMapRow(productTypes, url, lookupGender, searchTextUrlTitle, titleOnly)
-    : typeRow;
-  const categoryFromDescription = Boolean(
-    typeRow &&
-      descOnly &&
-      (!typeRowWithoutDesc ||
-        (typeRow.keyword || '') !== (typeRowWithoutDesc.keyword || '') ||
-        (typeRow.product_type || '') !== (typeRowWithoutDesc.product_type || '')),
+  const typeRowFull = pickBestMapRow(productTypes, url, lookupGender, searchText, titleOnly);
+  const typeRowUrlTitle = pickBestMapRow(
+    productTypes,
+    url,
+    lookupGender,
+    searchTextUrlTitle,
+    titleOnly,
   );
+  // Description fills gaps only — do not override a URL/title category (e.g. “Dress Code” in copy).
+  const typeRow = typeRowUrlTitle ?? typeRowFull;
+  const categoryFromDescription = Boolean(descOnly && typeRow && !typeRowUrlTitle);
+  const ruleSearchText = categoryFromDescription ? searchText : searchTextUrlTitle;
   // Taxonomy: URL+title first; add peek/description when category needs copy (“tee” only in description).
-  const taxonomySearchText =
-    descOnly && (categoryFromDescription || !typeRowWithoutDesc) ? searchText : searchTextUrlTitle;
+  const taxonomySearchText = categoryFromDescription ? searchText : searchTextUrlTitle;
 
   const hintedFromRules = applyUrlCategoryHints(url, lookupGender, typeRow);
   const hinted = everlaneHint
@@ -1165,7 +1188,7 @@ export async function computeProductEnrichment(
 
   const categoryGender = detectGenderFromProductCategory(productCategory);
   const collGender = lookupGender ?? categoryGender;
-  const collRow = pickBestMapRow(collections, url, collGender, searchText, titleOnly);
+  const collRow = pickBestMapRow(collections, url, collGender, ruleSearchText, titleOnly);
   let collection = collRow?.collection_handle || collectionFromType;
   if ((everlaneHint || usedUrlCategoryHint) && collectionFromType) {
     collection = collectionFromType;
