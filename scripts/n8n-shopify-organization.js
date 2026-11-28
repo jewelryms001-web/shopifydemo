@@ -274,16 +274,35 @@ ORG.disclosureKeywordMatches = function disclosureKeywordMatches(searchText, key
   return search.includes(kw);
 };
 
-ORG.resolveDisclosureFromLibrary = function resolveDisclosureFromLibrary(searchText, variantProfile) {
-  const search = String(searchText || '').toLowerCase();
-  const profile = String(variantProfile || '').trim();
+ORG.disclosurePresetAnchor = function disclosurePresetAnchor(row) {
+  const vid = String(row['Variant preset ID'] || row.variant_preset_id || '').trim();
+  if (vid && vid.startsWith('uk-')) return vid;
+  const coll = String(row.Collection || row.collection || '').toLowerCase();
+  const cat = String(row['Product category'] || row.Type || '').toLowerCase();
+  if (coll.includes('outerwear')) return 'uk-outerwear';
+  if (coll.includes('dress')) return 'uk-dresses';
+  if (coll.includes('tops') || coll.includes('shirts') || coll.includes('intimates')) return 'uk-shirts';
+  if (coll.includes('pants') || coll.includes('bottoms')) {
+    if (cat.includes('jean') || cat.includes('denim')) return 'uk-jeans';
+    return 'uk-trousers';
+  }
+  if (coll.includes('shoe')) return 'uk-shoes';
+  if (coll.includes('accessories')) return 'uk-bags';
+  return '';
+};
+
+ORG.resolveDisclosureWithinPreset = function resolveDisclosureWithinPreset(searchText, presetId) {
+  const rows = (ORG.DISCLOSURE_LIBRARY || []).filter(
+    (r) => String(r.preset_id || '').trim() === presetId,
+  );
+  if (!rows.length) return null;
   let bestRow = null;
   let bestPriority = -1;
-  for (const row of ORG.DISCLOSURE_LIBRARY || []) {
+  for (const row of rows) {
     const kw = String(row.keyword || '').trim().toLowerCase();
-    if (!kw || !ORG.disclosureKeywordMatches(search, kw)) continue;
+    if (kw && !ORG.disclosureKeywordMatches(searchText, kw)) continue;
     const pri = parseInt(String(row.priority || '0'), 10);
-    if (pri > bestPriority) {
+    if (kw && pri > bestPriority) {
       bestPriority = pri;
       bestRow = row;
     }
@@ -294,9 +313,64 @@ ORG.resolveDisclosureFromLibrary = function resolveDisclosureFromLibrary(searchT
       disclosures: String(bestRow.disclosure_text || '').trim(),
     };
   }
-  const byProfile = (ORG.DISCLOSURE_LIBRARY || []).find(
-    (r) => String(r.match_profile || '').trim() === profile,
+  const sorted = rows.slice().sort(
+    (a, b) => parseInt(String(b.priority || '0'), 10) - parseInt(String(a.priority || '0'), 10),
   );
+  const pick = sorted.find((r) => String(r.keyword || '').trim()) || sorted[0];
+  return {
+    presetId: String(pick.preset_id || '').trim(),
+    disclosures: String(pick.disclosure_text || '').trim(),
+  };
+};
+
+ORG.isOuterwearDisclosureContext = function isOuterwearDisclosureContext(row, searchText) {
+  const cat = String(row['Product category'] || row.Type || '').toLowerCase();
+  const hay = `${cat} ${searchText}`.toLowerCase();
+  return /\b(blazer|jacket|coat|outerwear|hoodie|parka|bomber|puffer|trucker|fleece)\b/.test(hay);
+};
+
+ORG.resolveDisclosureFromLibrary = function resolveDisclosureFromLibrary(searchText, variantProfile, row) {
+  const search = String(searchText || '').toLowerCase();
+  const profile = String(variantProfile || '').trim();
+  const sheetRow = row && typeof row === 'object' ? row : {};
+  const anchor = ORG.disclosurePresetAnchor(sheetRow);
+  if (anchor) {
+    const anchored = ORG.resolveDisclosureWithinPreset(searchText, anchor);
+    if (anchored) return anchored;
+  }
+  const outerwearCtx = ORG.isOuterwearDisclosureContext(sheetRow, searchText);
+  let bestRow = null;
+  let bestPriority = -1;
+  for (const libRow of ORG.DISCLOSURE_LIBRARY || []) {
+    const kw = String(libRow.keyword || '').trim().toLowerCase();
+    if (!kw || !ORG.disclosureKeywordMatches(search, kw)) continue;
+    const presetId = String(libRow.preset_id || '').trim();
+    if (outerwearCtx && presetId === 'uk-shirts' && ['shirt', 'blouse', 'tee'].includes(kw)) continue;
+    const pri = parseInt(String(libRow.priority || '0'), 10);
+    if (pri > bestPriority) {
+      bestPriority = pri;
+      bestRow = libRow;
+    }
+  }
+  if (bestRow) {
+    return {
+      presetId: String(bestRow.preset_id || '').trim(),
+      disclosures: String(bestRow.disclosure_text || '').trim(),
+    };
+  }
+  const outerwearHint = /\b(blazer|jacket|coat|outerwear|hoodie|parka|bomber|puffer|trucker)\b/.test(
+    search,
+  );
+  const byProfile =
+    outerwearHint && profile === 'clothing_alpha'
+      ? (ORG.DISCLOSURE_LIBRARY || []).find(
+          (r) =>
+            String(r.match_profile || '').trim() === profile &&
+            String(r.preset_id || '').trim() === 'uk-outerwear',
+        )
+      : (ORG.DISCLOSURE_LIBRARY || []).find(
+          (r) => String(r.match_profile || '').trim() === profile,
+        );
   if (byProfile) {
     return {
       presetId: String(byProfile.preset_id || '').trim(),
@@ -317,7 +391,7 @@ ORG.resolveDisclosures = function resolveDisclosures(row, listing) {
   if (explicit) return explicit;
   const hay = ORG.buildTaxonomyHaystack(row, listing);
   const profile = String(row['Variant profile'] || row.variant_profile || '').trim();
-  const hit = ORG.resolveDisclosureFromLibrary(hay, profile);
+  const hit = ORG.resolveDisclosureFromLibrary(hay, profile, row);
   return hit.disclosures || '';
 };
 
