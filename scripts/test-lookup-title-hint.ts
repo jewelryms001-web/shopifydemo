@@ -32,5 +32,19 @@ const title = 'Controlled Desires Long Sleeve Blouse';
   assert.equal(matePeek.matched.categoryFromDescription, false);
   assert.equal(matePeek.matched.productTypeRule?.keyword, 'tee');
 
+  const matePantUrl = 'https://matethelabel.com/products/organic-fleece-relaxed-pocket-sweatpant-black';
+  const matePantTitle = 'Organic Fleece Relaxed Pocket Sweatpant';
+  const matePantDesc =
+    'Our bestselling sweatpant, updated with pockets and made from ultra-soft organic cotton fleece.';
+  const matePant = await computeProductEnrichment(matePantUrl, {
+    audienceGender: 'women',
+    title: matePantTitle,
+    description: matePantDesc,
+  });
+  assert.match(matePant.enrichment.Type, /Pants/i);
+  assert.equal(matePant.enrichment.Collection, 'womens-bottoms');
+  assert.equal(matePant.matched.productTypeRule?.keyword, 'sweatpant');
+  assert.equal(matePant.matched.promptId, 'womens-trouser-qa90');
+
   console.log('lookup title hint tests passed');
 })();

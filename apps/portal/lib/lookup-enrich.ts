@@ -405,9 +405,18 @@ export function resolveDisclosureFromLibrary(
   let bestRow: Record<string, string> | null = null;
   let bestPriority = -1;
 
+  const catHay = String(opts?.productCategory || '').toLowerCase();
+  const isBottomsGarment =
+    catHay.includes('pant') ||
+    catHay.includes('short') ||
+    catHay.includes('skirt') ||
+    catHay.includes('jean') ||
+    /\bsweatpants?\b/.test(searchText);
+
   for (const row of rows) {
     const kw = String(row.keyword || '').trim().toLowerCase();
     if (!kw || !disclosureKeywordMatches(searchText, kw)) continue;
+    if (kw === 'fleece' && isBottomsGarment) continue;
     const presetId = String(row.preset_id || '').trim();
     if (outerwearCtx && presetId === 'uk-shirts' && ['shirt', 'blouse', 'tee'].includes(kw)) {
       continue;
@@ -630,6 +639,12 @@ function keywordMatches(
       return /(?:^|\/|-)dress(?:es)?(?:-|\?|$|\/)/.test(hayDress) || hayDress.includes('/dresses/');
     }
     return /\bdress(?:es)?\b/.test(hayDress);
+  }
+
+  // Fleece fabric in sweatpants/joggers is not a fleece jacket (MATE, Everlane lounge).
+  if (kw === 'fleece') {
+    if (/\bsweatpants?\b/.test(hay) || /\bjoggers?\b/.test(hay) || /sweatpant/.test(hay)) return false;
+    return hay.includes('fleece');
   }
 
   if (kw.length <= 4) {

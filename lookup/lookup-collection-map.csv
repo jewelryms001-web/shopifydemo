@@ -25,6 +25,9 @@ skirt,any,10,women,womens-bottoms,womens-bottoms,
 short,any,10,women,womens-bottoms,womens-bottoms,
 legging,any,10,women,womens-bottoms,womens-bottoms,Lululemon — no activewear collection
 jogger,any,10,women,womens-bottoms,womens-bottoms,
+sweatpant,any,8,women,womens-bottoms,womens-bottoms,Fleece sweatpants — not outerwear
+sweatpants,any,8,women,womens-bottoms,womens-bottoms,
+/sweatpant,url,6,women,womens-bottoms,womens-bottoms,
 sports bra,any,10,women,womens-intimates,womens-intimates,
 bodysuit,any,10,women,womens-intimates,womens-intimates,Skims
 bra,any,10,women,womens-intimates,womens-intimates,
