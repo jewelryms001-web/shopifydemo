@@ -50,10 +50,10 @@ function PortalShellInner({ activeTab }: Props) {
         <div className={styles.brand}>
           <Link href={portalTabHref('product')} className={styles.brandLink}>
             <span className={styles.brandMark} aria-hidden>
-              <QmerceMark size={20} />
+              <QmerceMark size={24} />
             </span>
             <div>
-              <h1 className={styles.title}>Q&apos;merce</h1>
+              <h1 className={styles.title}>Qmerce</h1>
               <p className={styles.subtitle}>Competitor URL → draft listing on your store</p>
             </div>
           </Link>
@@ -69,32 +69,32 @@ function PortalShellInner({ activeTab }: Props) {
           {navLink(
             'product',
             'Product',
-            <Package size={16} aria-hidden />,
+            <Package size={18} aria-hidden />,
           )}
           {navLink(
             'batch',
             'Batch',
-            <Layers size={16} aria-hidden />,
+            <Layers size={18} aria-hidden />,
           )}
           {navLink(
             'lookups',
             'Lookups & KMS',
-            <SlidersHorizontal size={16} aria-hidden />,
+            <SlidersHorizontal size={18} aria-hidden />,
           )}
           {navLink(
             'credentials',
             'Connect',
-            <KeyRound size={16} aria-hidden />,
+            <KeyRound size={18} aria-hidden />,
           )}
           {navLink(
             'history',
             'History',
-            <Clock size={16} aria-hidden />,
+            <Clock size={18} aria-hidden />,
           )}
           {navLink(
             'analytics',
             'Analytics',
-            <BarChart3 size={16} aria-hidden />,
+            <BarChart3 size={18} aria-hidden />,
           )}
         </nav>
       </div>
