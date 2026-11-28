@@ -41,6 +41,8 @@ type PreviewResponse = {
   inputsUsed?: {
     title?: string;
     description?: string;
+    descriptionCharCount?: number;
+    peekDescriptionCap?: number;
     titleFromPeek?: boolean;
     descriptionFromPeek?: boolean;
   };
@@ -296,34 +298,6 @@ export function LookupsTab() {
               inputsUsed={preview.inputsUsed}
               lookupSource={preview.lookupSource}
             />
-            <h3 className={styles.lookupSubheading}>Rules that matched</h3>
-            <ul className={styles.lookupMatchList}>
-              <li>
-                Vendor:{' '}
-                {preview.matched.vendor
-                  ? `${preview.matched.vendor.vendor} (${preview.matched.vendor.domain})`
-                  : 'none — add domain row'}
-              </li>
-              <li>
-                Product type rule:{' '}
-                {preview.matched.productTypeRule?.keyword
-                  ? `keyword “${preview.matched.productTypeRule.keyword}” → ${preview.matched.productTypeRule.product_type}`
-                  : preview.matched.usedUrlCategoryHint
-                    ? 'URL hint (e.g. /dress/)'
-                    : 'none'}
-              </li>
-              <li>
-                Collection rule:{' '}
-                {preview.matched.collectionRule?.keyword
-                  ? `“${preview.matched.collectionRule.keyword}” → ${preview.matched.collectionRule.collection_handle}`
-                  : 'from product type row or hint'}
-              </li>
-              {preview.matched.taxonomyIndexScore != null && (
-                <li className={styles.lookupMono}>
-                  Taxonomy index score: {preview.matched.taxonomyIndexScore}
-                </li>
-              )}
-            </ul>
           </>
         )}
       </section>
