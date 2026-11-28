@@ -35,8 +35,29 @@ const baggyRow = {
   'Product category': 'Women > Jeans > Straight',
   'Variant profile': 'clothing_numeric',
 };
-const baggyHit = ORG.resolveDisclosureFromLibrary(baggyJeansUrl + ' Women > Jeans > Straight', 'clothing_numeric');
+const baggyHit = ORG.resolveDisclosureFromLibrary(
+  baggyJeansUrl + ' Women > Jeans > Straight',
+  'clothing_numeric',
+  baggyRow,
+);
 assert(baggyHit.presetId === 'uk-jeans', `baggy jeans → uk-jeans (got ${baggyHit.presetId})`);
 assert(!ORG.disclosureKeywordMatches('baggy-jeans', 'bag'), 'bag must not match inside baggy');
+
+const blazerRow = {
+  'Product URL': 'https://www.everlane.com/products/womens-oversized-blazer-stretch-linen-birch',
+  'Product category': 'Women > Outerwear > Blazer',
+  Collection: 'womens-outerwear',
+  'Variant preset ID': 'uk-outerwear',
+  'Variant profile': 'clothing_alpha',
+};
+const blazerHit = ORG.resolveDisclosureFromLibrary(
+  blazerRow['Product URL'] + ' ' + blazerRow['Product category'],
+  'clothing_alpha',
+  blazerRow,
+);
+assert(
+  blazerHit.presetId === 'uk-outerwear',
+  `blazer disclosure preset aligns with collection (got ${blazerHit.presetId})`,
+);
 
 console.log('All disclosure enrich tests passed');

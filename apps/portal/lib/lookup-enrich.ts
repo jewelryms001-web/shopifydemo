@@ -292,18 +292,110 @@ export function disclosureKeywordMatches(searchText: string, keyword: string): b
   return search.includes(kw);
 }
 
+export type DisclosureResolveOpts = {
+  variantPresetId?: string;
+  collection?: string;
+  productCategory?: string;
+};
+
+/** Same preset family as Variant preset / Collection + QA prompts (e.g. womens-outerwear → uk-outerwear). */
+export function disclosurePresetAnchor(opts: DisclosureResolveOpts): string {
+  const vid = String(opts.variantPresetId || '').trim();
+  if (vid && vid.startsWith('uk-')) return vid;
+  const coll = String(opts.collection || '').toLowerCase();
+  const cat = String(opts.productCategory || '').toLowerCase();
+  if (coll.includes('outerwear')) return 'uk-outerwear';
+  if (coll.includes('dress')) return 'uk-dresses';
+  if (coll.includes('tops') || coll.includes('shirts') || coll.includes('intimates')) {
+    return 'uk-shirts';
+  }
+  if (coll.includes('pants') || coll.includes('bottoms')) {
+    if (cat.includes('jean') || cat.includes('denim')) return 'uk-jeans';
+    return 'uk-trousers';
+  }
+  if (coll.includes('shoe')) return 'uk-shoes';
+  if (coll.includes('accessories')) return 'uk-bags';
+  return '';
+}
+
+function resolveDisclosureWithinPreset(
+  rows: Record<string, string>[],
+  searchText: string,
+  presetId: string,
+): { presetId: string; disclosures: string } | null {
+  const presetRows = rows.filter(
+    (r) => String(r.preset_id || '').trim() === presetId,
+  );
+  if (!presetRows.length) return null;
+
+  let bestRow: Record<string, string> | null = null;
+  let bestPriority = -1;
+  for (const row of presetRows) {
+    const kw = String(row.keyword || '').trim().toLowerCase();
+    if (kw && !disclosureKeywordMatches(searchText, kw)) continue;
+    const pri = parseInt(String(row.priority || '0'), 10);
+    if (kw && pri > bestPriority) {
+      bestPriority = pri;
+      bestRow = row;
+    }
+  }
+  if (bestRow) {
+    return {
+      presetId: String(bestRow.preset_id || '').trim(),
+      disclosures: String(bestRow.disclosure_text || '').trim(),
+    };
+  }
+
+  const sorted = [...presetRows].sort(
+    (a, b) =>
+      parseInt(String(b.priority || '0'), 10) - parseInt(String(a.priority || '0'), 10),
+  );
+  const withKw = sorted.find((r) => String(r.keyword || '').trim());
+  const pick = withKw || sorted[0];
+  return {
+    presetId: String(pick.preset_id || '').trim(),
+    disclosures: String(pick.disclosure_text || '').trim(),
+  };
+}
+
+function isOuterwearDisclosureContext(productCategory: string, searchText: string): boolean {
+  const hay = `${productCategory} ${searchText}`.toLowerCase();
+  return /\b(blazer|jacket|coat|outerwear|hoodie|parka|bomber|puffer|trucker|fleece)\b/.test(
+    hay,
+  );
+}
+
 /** Mirrors Google Sheet DisclosureLibrary formulas (Master_Sheetv1). */
 export function resolveDisclosureFromLibrary(
   rows: Record<string, string>[],
   searchText: string,
   variantProfile: string,
+  opts?: DisclosureResolveOpts,
 ): { presetId: string; disclosures: string } {
+  const anchor = disclosurePresetAnchor({
+    variantPresetId: opts?.variantPresetId,
+    collection: opts?.collection,
+    productCategory: opts?.productCategory,
+  });
+  if (anchor) {
+    const anchored = resolveDisclosureWithinPreset(rows, searchText, anchor);
+    if (anchored) return anchored;
+  }
+
+  const outerwearCtx = isOuterwearDisclosureContext(
+    opts?.productCategory || '',
+    searchText,
+  );
   let bestRow: Record<string, string> | null = null;
   let bestPriority = -1;
 
   for (const row of rows) {
     const kw = String(row.keyword || '').trim().toLowerCase();
     if (!kw || !disclosureKeywordMatches(searchText, kw)) continue;
+    const presetId = String(row.preset_id || '').trim();
+    if (outerwearCtx && presetId === 'uk-shirts' && ['shirt', 'blouse', 'tee'].includes(kw)) {
+      continue;
+    }
     const pri = parseInt(String(row.priority || '0'), 10);
     if (pri > bestPriority) {
       bestPriority = pri;
@@ -574,9 +666,17 @@ function resolveVariantPreset(
   }
 
   const matches = variants.filter((v) => (v.match_profile || '') === profile);
+  const isAlphaShirtOnly =
+    /\bshirt\b/.test(cat) && !cat.includes('sweatshirt') && !cat.includes('t-shirt');
   const isOuterwearJacket =
-    (cat.includes('jacket') || cat.includes('coat') || cat.includes('outerwear')) &&
-    !cat.includes('shirt');
+    (cat.includes('jacket') ||
+      cat.includes('coat') ||
+      cat.includes('outerwear') ||
+      cat.includes('blazer') ||
+      cat.includes('hoodie') ||
+      cat.includes('fleece') ||
+      cat.includes('sweatshirt')) &&
+    !isAlphaShirtOnly;
   if (isOuterwearJacket) {
     const outer = variants.find((v) => (v.preset_id || '') === 'uk-outerwear');
     if (outer) {
@@ -967,6 +1067,11 @@ export async function computeProductEnrichment(
     disclosureRows,
     disclosureSearch,
     variantProfile,
+    {
+      variantPresetId: variant.variantPresetId,
+      collection,
+      productCategory,
+    },
   );
 
   const out: SheetEnrichment = {

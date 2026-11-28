@@ -53,6 +53,10 @@ assert.equal(men.lookupGender, 'men');
   assert.match(wBlazer['Shopify Category'] || '', /aa-1-10-2-18/);
   assert.match(wBlazer['Product category'] || '', /Blazer/);
   assert.equal(wMatch.taxonomySource, 'keyword');
+  assert.equal(wBlazer.Collection, 'womens-outerwear');
+  assert.equal(wBlazer['Variant preset ID'], 'uk-outerwear');
+  assert.equal(wBlazer['Disclosure preset ID'], 'uk-outerwear');
+  assert.notEqual(wBlazer['Disclosure preset ID'], 'uk-shirts');
 
   const menSweaterSlug =
     'https://www.everlane.com/products/mens-organic-cotton-crew-sweater-navy';
@@ -63,6 +67,8 @@ assert.equal(men.lookupGender, 'men');
   assert.equal(menSw['Prompt ID'], 'mens-knit-qa90');
   assert.match(menSw['Shopify Category'] || '', /aa-1-13-12/);
   assert.equal(menSw.Collection, 'mens-outerwear');
+  assert.equal(menSw['Variant preset ID'], 'uk-outerwear');
+  assert.equal(menSw['Disclosure preset ID'], 'uk-outerwear');
 
   const womenSweaterSlug =
     'https://www.everlane.com/products/womens-cashmere-crew-sweater-navy';
@@ -73,6 +79,9 @@ assert.equal(men.lookupGender, 'men');
   assert.equal(wSw['Prompt ID'], 'womens-top-qa90');
   assert.match(wSw['Shopify Category'] || '', /aa-1-13-12/);
   assert.equal(wSw.Collection, 'womens-tops');
+  assert.equal(wSw['Variant preset ID'], 'uk-shirts');
+  assert.equal(wSw['Disclosure preset ID'], 'uk-shirts');
+  assert.notEqual(wSw['Disclosure preset ID'], 'uk-outerwear');
 
   console.log('All audience-gender tests passed');
 })();
