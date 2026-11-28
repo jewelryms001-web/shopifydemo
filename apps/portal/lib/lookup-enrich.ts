@@ -223,7 +223,13 @@ async function loadLookupTablesFromDb() {
     if (!vendorsUsable(vendors)) vendors = csv.vendors;
 
     let prompts = normalizePromptRows(asRows('prompt_library'));
-    if (!promptsUsable(prompts)) prompts = csv.prompts;
+    const outerwearPrompt = prompts.find(
+      (p) => (p.prompt_id || '') === 'womens-outerwear-qa90',
+    );
+    const staleOuterwearPrompt =
+      outerwearPrompt &&
+      !String(outerwearPrompt['Prompt Title'] || '').includes('coat/blazer');
+    if (!promptsUsable(prompts) || staleOuterwearPrompt) prompts = csv.prompts;
 
     let variants = normalizeVariantRows(asRows('variant_library'));
     if (
@@ -239,7 +245,7 @@ async function loadLookupTablesFromDb() {
       !disclosures.some(
         (d) =>
           (d.preset_id || '') === 'uk-outerwear' &&
-          String(d.keyword || '').toLowerCase() === 'jacket',
+          ['jacket', 'blazer'].includes(String(d.keyword || '').toLowerCase()),
       )
     ) {
       disclosures = csv.disclosures;
@@ -312,9 +318,19 @@ export function resolveDisclosureFromLibrary(
     };
   }
 
-  const byProfile = rows.find(
-    (r) => String(r.match_profile || '').trim() === variantProfile.trim(),
+  const profile = variantProfile.trim();
+  const search = String(searchText || '').toLowerCase();
+  const outerwearHint = /\b(blazer|jacket|coat|outerwear|hoodie|parka|bomber|puffer|trucker)\b/.test(
+    search,
   );
+  const byProfile =
+    outerwearHint && profile === 'clothing_alpha'
+      ? rows.find(
+          (r) =>
+            String(r.match_profile || '').trim() === profile &&
+            String(r.preset_id || '').trim() === 'uk-outerwear',
+        )
+      : rows.find((r) => String(r.match_profile || '').trim() === profile);
   if (byProfile) {
     return {
       presetId: String(byProfile.preset_id || '').trim(),
