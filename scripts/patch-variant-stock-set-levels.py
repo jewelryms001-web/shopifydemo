@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Set Shopify available stock at the shop location.
 
-API 2025-01 ignores variant.inventory_quantity. Use inventory_levels/set.
+API 2026-10 ignores variant.inventory_quantity. Use inventory_levels/set.
 SplitInBatches v3: output 0 is done, output 1 is loop — the stock loop was reversed,
 so the set call never ran and Available stayed 0.
 """
@@ -41,7 +41,7 @@ def shop_origin(stock: dict) -> str:
     marker = "/admin/api/"
     if marker in url:
         return url.split(marker)[0].lstrip("=")
-    return "https://8kqexi-2j.myshopify.com"
+    return "https://0kaz4e-ru.myshopify.com"
 
 
 def ensure_http(nodes, name, stock, spec_params, position):
@@ -88,7 +88,7 @@ def patch_workflow(path: Path) -> None:
         stock,
         {
             "method": "GET",
-            "url": f"{origin}/admin/api/2025-01/inventory_levels.json",
+            "url": f"{origin}/admin/api/2026-10/inventory_levels.json",
             "authentication": "predefinedCredentialType",
             "nodeCredentialType": "shopifyOAuth2Api",
             "sendQuery": True,
@@ -110,7 +110,7 @@ def patch_workflow(path: Path) -> None:
         stock,
         {
             "method": "POST",
-            "url": f"{origin}/admin/api/2025-01/inventory_levels/connect.json",
+            "url": f"{origin}/admin/api/2026-10/inventory_levels/connect.json",
             "authentication": "predefinedCredentialType",
             "nodeCredentialType": "shopifyOAuth2Api",
             "sendBody": True,
@@ -129,7 +129,7 @@ def patch_workflow(path: Path) -> None:
 
     stock_params = stock.setdefault("parameters", {})
     stock_params["method"] = "POST"
-    stock_params["url"] = f"{origin}/admin/api/2025-01/inventory_levels/set.json"
+    stock_params["url"] = f"{origin}/admin/api/2026-10/inventory_levels/set.json"
     stock_params["authentication"] = "predefinedCredentialType"
     stock_params["nodeCredentialType"] = "shopifyOAuth2Api"
     stock_params["sendBody"] = True

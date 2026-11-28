@@ -66,7 +66,7 @@ export function buildMangoLinenDemo(productUrl: string): ProductRecord {
     shopifyImageUrl:
       'https://cdn.shopify.com/s/files/1/0793/5734/5970/files/product_641bb51d-8970-41e2-9192-422b8cdd0c45.png?v=1790104252',
     shopifyProductUrl:
-      'https://8kqexi-2j.myshopify.com/products/lightweight-linen-shirt-for-men-in-light-blue',
+      'https://0kaz4e-ru.myshopify.com/products/lightweight-linen-shirt-for-men-in-light-blue',
     taxonomyCategoryGid: 'gid://shopify/TaxonomyCategory/aa-1-13-7',
     taxonomyCategoryName: 'Shirts',
     taxonomyCategoryPath: 'Apparel & Accessories > Clothing > Clothing Tops > Shirts',
