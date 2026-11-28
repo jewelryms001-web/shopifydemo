@@ -2353,6 +2353,74 @@
   border-radius: 6px;
   background: rgba(0, 0, 0, 0.2);
   border: 1px solid rgba(255, 255, 255, 0.08);
+  overflow-y: auto;
+}
+
+.lookupKeywordHit {
+  background: rgba(250, 204, 21, 0.35);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 0.12rem;
+}
+
+.lookupChain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.35rem 0.25rem;
+  margin-bottom: 0.65rem;
+}
+
+.lookupChainCell {
+  flex: 1 1 8.5rem;
+  min-width: 7rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.15);
+}
+
+.lookupChainLabel {
+  display: block;
+  font-size: 0.62rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin-bottom: 0.2rem;
+}
+
+.lookupChainValue {
+  font-size: 0.72rem;
+  word-break: break-word;
+  line-height: 1.35;
+}
+
+.lookupChainArrow {
+  align-self: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+  flex: 0 0 auto;
+}
+
+.lookupChainTax {
+  font-size: 0.75rem;
+  margin: 0;
+}
+
+.lookupChainOk {
+  color: #86efac;
+}
+
+.lookupChainWarn {
+  border-color: rgba(250, 204, 21, 0.55);
+  background: rgba(250, 204, 21, 0.08);
+  color: #fde68a;
+}
+
+.lookupChainBad {
+  border-color: rgba(248, 113, 113, 0.65);
+  background: rgba(248, 113, 113, 0.1);
+  color: #fecaca;
 }
 
 .lookupDlRowError {

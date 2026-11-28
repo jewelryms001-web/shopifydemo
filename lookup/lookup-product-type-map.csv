@@ -51,18 +51,23 @@ belt,any,10,men,Men > Accessories > Belt,one_size,mens-accessories,accessory,
 hat,any,10,men,Men > Accessories > Hat,one_size,mens-accessories,accessory,
 watch,any,10,men,Men > Accessories > Watch,one_size,mens-accessories,accessory,
 sweater,any,8,men,Men > Outerwear > Sweatshirt,clothing_alpha,mens-outerwear,sweater,Everlane / mens-sweaters
-swtr,any,5,men,Men > Outerwear > Sweatshirt,clothing_alpha,mens-outerwear,sweater,Everlane slug m-swtr
+swtr,any,5,men,Men > Outerwear > Sweatshirt,clothing_alpha,mens-sweaters,sweater,Everlane slug m-swtr
 sweatpant,any,8,men,Men > Pants > Casual,clothing_alpha,mens-pants,pant,Sweatpants
 sweatpants,any,8,men,Men > Pants > Casual,clothing_alpha,mens-pants,pant,
 /sweatpant,url,6,men,Men > Pants > Casual,clothing_alpha,mens-pants,pant,Everlane collection path
 /sweatshirt,url,6,men,Men > Outerwear > Hoodie,clothing_alpha,mens-outerwear,sweatshirt,Hoodies collection
-fzip,any,5,women,Women > Tops > Sweater,clothing_alpha,womens-tops,sweater,Everlane f-swtr-*-fzip slug
-full-zip,title,6,women,Women > Tops > Sweater,clothing_alpha,womens-tops,sweater,Title Full-Zip Sweater
-sweater,any,8,women,Women > Tops > Sweater,clothing_alpha,womens-tops,sweater,Everlane womens-sweaters
-cardigan,title,9,women,Women > Tops > Sweater,clothing_alpha,womens-tops,sweater,
+fzip,any,5,women,Women > Tops > Sweater,clothing_alpha,womens-sweaters,sweater,Everlane f-swtr-*-fzip slug
+full-zip,title,6,women,Women > Tops > Sweater,clothing_alpha,womens-sweaters,sweater,Title Full-Zip Sweater
+sweater,any,8,women,Women > Tops > Sweater,clothing_alpha,womens-sweaters,sweater,
+cardigan,title,9,women,Women > Tops > Sweater,clothing_alpha,womens-sweaters,sweater,
+midi-skirt,url,4,women,Women > Skirts > Midi,clothing_alpha,womens-bottoms,skirt,URL midi-skirt not midi dress
+btm,url,4,women,Women > Pants > Casual,clothing_alpha,womens-bottoms,pant,Everlane f-btm
+drs,url,4,women,Women > Dresses > Casual,clothing_alpha,womens-dresses,dress,Everlane f-drs
+otwr,url,4,women,Women > Outerwear > Jacket,clothing_alpha,womens-outerwear,jacket,Everlane f-otwr
+btm,url,4,men,Men > Pants > Casual,clothing_alpha,mens-bottoms,pant,Everlane m-btm default bottoms
 active-lounge,url,6,women,Women > Outerwear > Fleece,clothing_alpha,womens-outerwear,jacket,Everlane fleece & lounge
-/sweaters,url,7,women,Women > Tops > Sweater,clothing_alpha,womens-tops,sweater,Collection URLs
-/sweaters,url,7,men,Men > Outerwear > Sweatshirt,clothing_alpha,mens-outerwear,sweater,
+/sweaters,url,7,women,Women > Tops > Sweater,clothing_alpha,womens-sweaters,sweater,
+/sweaters,url,7,men,Men > Outerwear > Sweatshirt,clothing_alpha,mens-sweaters,sweater,
 kids dress,title,5,kids,Kids > Dresses > Casual,clothing_alpha,kids,dress,
 girls dress,title,5,kids,Kids > Girls > Dress,clothing_alpha,kids,dress,
 boys shirt,title,5,kids,Kids > Boys > Shirt,clothing_alpha,kids,shirt,

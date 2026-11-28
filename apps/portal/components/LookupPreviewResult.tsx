@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { LOOKUP_PREVIEW_SECTIONS } from '@/lib/lookup-preview-fields';
 import { collectLookupAlignmentIssues, lookupFieldHighlights } from '@/lib/lookup-alignment-warnings';
 import { LookupCollapsible } from './LookupCollapsible';
@@ -24,6 +25,10 @@ type Matched = {
   variantPresetId?: string;
   promptId?: string;
   disclosurePresetId?: string;
+  everlaneSlugTokens?: string[];
+  urlHintReason?: string;
+  ruleKeywordInUrl?: string;
+  ruleKeywordInTitle?: string;
 };
 
 type InputsUsed = {
@@ -72,6 +77,66 @@ function displayValue(key: string, pack: Record<string, string>, matched: Matche
 
 function isLongPromptKey(key: string) {
   return key.startsWith('Prompt ') && key !== 'Prompt ID';
+}
+
+function ChainRow({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: string;
+  tone?: 'error' | 'warn';
+}) {
+  return (
+    <div
+      className={`${styles.lookupChainCell}${
+        tone === 'error' ? ` ${styles.lookupChainBad}` : tone === 'warn' ? ` ${styles.lookupChainWarn}` : ''
+      }`}
+    >
+      <span className={styles.lookupChainLabel}>{label}</span>
+      <span className={styles.lookupChainValue}>{value}</span>
+    </div>
+  );
+}
+
+function highlightKeywordsInText(text: string, keywords: string[]) {
+  const kws = [...new Set(keywords.map((k) => k.trim().toLowerCase()).filter(Boolean))].sort(
+    (a, b) => b.length - a.length,
+  );
+  if (!kws.length) return text;
+  const lower = text.toLowerCase();
+  const parts: { start: number; end: number; kw: string }[] = [];
+  for (const kw of kws) {
+    let idx = 0;
+    while (idx < lower.length) {
+      const at = lower.indexOf(kw, idx);
+      if (at < 0) break;
+      parts.push({ start: at, end: at + kw.length, kw });
+      idx = at + kw.length;
+    }
+  }
+  if (!parts.length) return text;
+  parts.sort((a, b) => a.start - b.start);
+  const merged: typeof parts = [];
+  for (const p of parts) {
+    const last = merged[merged.length - 1];
+    if (last && p.start < last.end) continue;
+    merged.push(p);
+  }
+  const nodes: ReactNode[] = [];
+  let cursor = 0;
+  merged.forEach((p, i) => {
+    if (p.start > cursor) nodes.push(text.slice(cursor, p.start));
+    nodes.push(
+      <mark key={`${p.kw}-${i}`} className={styles.lookupKeywordHit}>
+        {text.slice(p.start, p.end)}
+      </mark>,
+    );
+    cursor = p.end;
+  });
+  if (cursor < text.length) nodes.push(text.slice(cursor));
+  return nodes;
 }
 
 function SectionFields({
@@ -146,6 +211,14 @@ export function LookupPreviewResult({
       : [];
   const hasProblems = alignment.some((i) => i.severity !== 'info') || nonCriticalEmpty.length > 0;
 
+  const urlKeywords = [
+    ...(matched.everlaneSlugTokens || []),
+    matched.productTypeRule?.keyword,
+    matched.collectionRule?.keyword,
+    matched.productTypeRule?.shopify_taxonomy_keyword,
+    matched.ruleKeywordInUrl,
+  ].filter(Boolean) as string[];
+
   const inputWarnings: string[] = [];
   if (!inputsUsed?.title) {
     inputWarnings.push(
@@ -201,6 +274,59 @@ export function LookupPreviewResult({
         )}
       </LookupCollapsible>
 
+      <LookupCollapsible title="Lookup chain" badge="category → store → AI → care" defaultOpen={hasProblems}>
+        <div className={styles.lookupChain}>
+          <ChainRow
+            label="Product category"
+            value={pack['Product category'] || pack.Type || '—'}
+            tone={fieldHighlights['Product category']}
+          />
+          <span className={styles.lookupChainArrow} aria-hidden>
+            →
+          </span>
+          <ChainRow label="Collection" value={pack.Collection || '—'} tone={fieldHighlights.Collection} />
+          <span className={styles.lookupChainArrow} aria-hidden>
+            →
+          </span>
+          <ChainRow
+            label="Prompt"
+            value={pack['Prompt ID'] || matched.promptId || '—'}
+            tone={fieldHighlights['Prompt ID']}
+          />
+          <span className={styles.lookupChainArrow} aria-hidden>
+            →
+          </span>
+          <ChainRow
+            label="Variant preset"
+            value={pack['Variant preset ID'] || matched.variantPresetId || '—'}
+            tone={fieldHighlights['Variant preset ID']}
+          />
+          <span className={styles.lookupChainArrow} aria-hidden>
+            →
+          </span>
+          <ChainRow
+            label="Disclosure preset"
+            value={pack['Disclosure preset ID'] || matched.disclosurePresetId || '—'}
+            tone={fieldHighlights['Disclosure preset ID']}
+          />
+        </div>
+        <p className={styles.lookupChainTax}>
+          <strong>Shopify taxonomy:</strong>{' '}
+          <span
+            className={
+              fieldHighlights['Shopify Category'] === 'error'
+                ? styles.lookupChainBad
+                : fieldHighlights['Shopify Category'] === 'warn'
+                  ? styles.lookupChainWarn
+                  : styles.lookupChainOk
+            }
+          >
+            {matched.shopifyCategoryPath || pack['Shopify Category'] || '— not resolved —'}
+          </span>
+          {matched.taxonomySource ? ` (${matched.taxonomySource})` : ''}
+        </p>
+      </LookupCollapsible>
+
       <LookupCollapsible
         title="Inputs used for matching"
         badge={inputsUsed?.title ? 'title + URL' : 'URL only'}
@@ -220,10 +346,25 @@ export function LookupPreviewResult({
                 ? ' (from page peek)'
                 : ''}
         </p>
+        {pack['Product URL'] && (
+          <p className={styles.lookupMono}>
+            <strong>URL:</strong>{' '}
+            {highlightKeywordsInText(pack['Product URL'], urlKeywords)}
+            {matched.ruleKeywordInTitle && !inputsUsed?.title
+              ? ' — paste title for title-only rules'
+              : ''}
+          </p>
+        )}
         {inputsUsed?.title && (
           <p className={styles.lookupMono}>
-            <strong>Title:</strong> {inputsUsed.title}
+            <strong>Title:</strong>{' '}
+            {highlightKeywordsInText(inputsUsed.title, [
+              ...urlKeywords,
+              matched.ruleKeywordInTitle || '',
+              matched.productTypeRule?.keyword || '',
+            ])}
             {inputsUsed.titleFromPeek ? ' (peek)' : ''}
+            {matched.ruleKeywordInTitle ? ` — matched “${matched.ruleKeywordInTitle}”` : ''}
           </p>
         )}
         {inputsUsed?.description && (

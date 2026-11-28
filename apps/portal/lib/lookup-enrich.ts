@@ -12,6 +12,7 @@ import {
   taxonomyGidAllowedForAudience,
 } from './taxonomy-suggest';
 import { normalizeProductUrl } from './sheet-to-product';
+import { resolveEverlaneSlugHints } from './everlane-slug-hints';
 import {
   normalizeDisclosureRows,
   normalizePromptRows,
@@ -71,6 +72,10 @@ export type EnrichmentMatchTrace = {
   taxonomySource: 'keyword' | 'index' | '';
   taxonomyIndexScore: number | null;
   disclosurePresetId: string;
+  everlaneSlugTokens: string[];
+  urlHintReason: string;
+  ruleKeywordInUrl: string;
+  ruleKeywordInTitle: string;
 };
 
 export const LOOKUP_DATASET_LABELS: Record<string, string> = {
@@ -598,6 +603,7 @@ function keywordMatches(
   matchWhere: string,
   searchText: string,
   url: string,
+  titleOnly: string,
 ) {
   const kw = keyword.trim().toLowerCase();
   if (!kw) return false;
@@ -606,7 +612,7 @@ function keywordMatches(
     where === 'url'
       ? url.toLowerCase()
       : where === 'title'
-        ? searchText.toLowerCase()
+        ? titleOnly.toLowerCase()
         : `${searchText} ${url}`.toLowerCase();
 
   // "short" in lookup tables must not match short-sleeve shirts (Everlane linen-ss-shirt, titles).
@@ -629,11 +635,12 @@ function pickBestMapRow(
   url: string,
   urlGender: 'men' | 'women' | 'kids' | null,
   searchText: string,
+  titleOnly: string,
 ) {
   const hits = rows
     .filter((r) => genderMatches(r.gender || '', urlGender))
     .filter((r) =>
-      keywordMatches(r.keyword || '', r.match_where || 'any', searchText, url),
+      keywordMatches(r.keyword || '', r.match_where || 'any', searchText, url, titleOnly),
     )
     .map((r) => ({
       row: r,
@@ -769,11 +776,11 @@ function applyUrlCategoryHints(
     /\bmens[-/]/.test(u) ||
     /\/products\/m-/i.test(u)
   ) {
-    if (/\b(swtr|sweater|pullover|pull-ls|hoodie|fleece|sweatshirt)\b/.test(u)) {
+    if (/\b(swtr|sweater|pullover|pull-ls|hoodie|fleece|sweatshirt|fullzip|rollneck)\b/.test(u)) {
       return {
         product_type: 'Men > Outerwear > Sweatshirt',
         variant_profile: 'clothing_alpha',
-        collection_handle: 'mens-outerwear',
+        collection_handle: 'mens-sweaters',
       };
     }
     if (u.includes('oxford') || u.includes('-oxford-'))
@@ -1050,12 +1057,22 @@ export async function computeProductEnrichment(
   // scores and lets an odd leaf override the keyword match. Feed it URL + title only.
   const taxonomySearchText = buildSearchText(url, { title: opts?.title });
 
-  const typeRow = pickBestMapRow(productTypes, url, lookupGender, searchText);
-  const hinted = applyUrlCategoryHints(url, lookupGender, typeRow);
+  const titleOnly = opts?.title?.trim() || '';
+  const everlaneHint = resolveEverlaneSlugHints(url, lookupGender);
+  const typeRow = pickBestMapRow(productTypes, url, lookupGender, searchText, titleOnly);
+  const hintedFromRules = applyUrlCategoryHints(url, lookupGender, typeRow);
+  const hinted = everlaneHint
+    ? {
+        product_type: everlaneHint.product_type,
+        variant_profile: everlaneHint.variant_profile,
+        collection_handle: everlaneHint.collection_handle,
+      }
+    : hintedFromRules;
   const usedUrlCategoryHint = Boolean(
-    hinted &&
-      (hinted.product_type !== typeRow?.product_type ||
-        hinted.collection_handle !== typeRow?.collection_handle),
+    everlaneHint ||
+      (hintedFromRules &&
+        (hintedFromRules.product_type !== typeRow?.product_type ||
+          hintedFromRules.collection_handle !== typeRow?.collection_handle)),
   );
   const productCategory = hinted?.product_type || typeRow?.product_type || '';
   const variantProfile =
@@ -1065,8 +1082,11 @@ export async function computeProductEnrichment(
 
   const categoryGender = detectGenderFromProductCategory(productCategory);
   const collGender = lookupGender ?? categoryGender;
-  const collRow = pickBestMapRow(collections, url, collGender, searchText);
+  const collRow = pickBestMapRow(collections, url, collGender, searchText, titleOnly);
   let collection = collRow?.collection_handle || collectionFromType;
+  if ((everlaneHint || usedUrlCategoryHint) && collectionFromType) {
+    collection = collectionFromType;
+  }
   if (
     collectionFromType &&
     isOuterwearProductCategory(productCategory) &&
@@ -1168,6 +1188,21 @@ export async function computeProductEnrichment(
       taxonomySource: taxonomy.taxonomySource,
       taxonomyIndexScore: taxonomy.indexScore,
       disclosurePresetId: disclosure.presetId,
+      everlaneSlugTokens: everlaneHint?.slugTokens ?? [],
+      urlHintReason: everlaneHint?.reason || (usedUrlCategoryHint ? 'URL category hint' : ''),
+      ruleKeywordInUrl:
+        typeRow?.keyword &&
+        keywordMatches(typeRow.keyword, 'url', searchText, url, titleOnly)
+          ? typeRow.keyword
+          : collRow?.keyword &&
+              keywordMatches(collRow.keyword, 'url', searchText, url, titleOnly)
+            ? collRow.keyword
+            : '',
+      ruleKeywordInTitle:
+        typeRow?.keyword &&
+        keywordMatches(typeRow.keyword, 'title', searchText, url, titleOnly)
+          ? typeRow.keyword
+          : '',
     },
   };
 }
