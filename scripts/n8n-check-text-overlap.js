@@ -12,6 +12,10 @@ const TITLE_JACCARD_STOP = new Set([
   'the', 'and', 'for', 'with', 'in', 'a', 'an', 'of', 'to', 'your', 'our',
   'tee', 'top', 'dress', 'jean', 'jeans', 'pant', 'pants', 'short', 'shorts',
   'sleeve', 'sleeves', 'long', 'chambray',
+  // Outerwear — factual type/fabric words repeat in any accurate paraphrase title
+  'jacket', 'jackets', 'coat', 'coats', 'outerwear', 'field', 'utility', 'chore',
+  'cotton', 'organic', 'twill', 'denim', 'wool', 'linen', 'nylon', 'polyester',
+  'hoodie', 'hoodies', 'parka', 'bomber', 'blazer', 'windbreaker', 'trench', 'puffer',
 ]);
 
 function stripTitleColorSuffix(title) {

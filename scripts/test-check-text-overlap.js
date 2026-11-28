@@ -6,12 +6,15 @@ const path = require('node:path');
 const js = fs.readFileSync(path.join(__dirname, 'n8n-check-text-overlap.js'), 'utf8');
 const fnBody = js.replace(/^\/\/ Injected.*\n/, '');
 const THRESHOLDS = { jaccardTitle: 0.45 };
-const TITLE_JACCARD_STOP = new Set([
-  'shirt', 'shirts', 'oxford', 'lightweight', 'oversized', 'mens', 'men', 'womens', 'women',
-  'the', 'and', 'for', 'with', 'in', 'a', 'an', 'of', 'to', 'your', 'our',
-  'tee', 'top', 'dress', 'jean', 'jeans', 'pant', 'pants', 'short', 'shorts',
-  'sleeve', 'sleeves', 'long', 'chambray',
-]);
+// Keep in sync with n8n-check-text-overlap.js TITLE_JACCARD_STOP
+const stopBlock = js.match(/const TITLE_JACCARD_STOP = new Set\(\[([\s\S]*?)\]\);/)?.[1] || '';
+const TITLE_JACCARD_STOP = new Set(
+  [...stopBlock.matchAll(/'([^']+)'/g)].map((m) => m[1]),
+);
+if (TITLE_JACCARD_STOP.size < 20) {
+  console.error('FAIL: could not parse TITLE_JACCARD_STOP from n8n-check-text-overlap.js');
+  process.exit(1);
+}
 
 function normalizeText(t) {
   return String(t || '')
@@ -67,5 +70,16 @@ if (pct2 >= 45) {
   process.exit(1);
 }
 console.log('Everlane short-sleeve title Jaccard', pct2 + '% — OK');
+
+const source3 = 'Organic Cotton Twill Field Jacket | Coffee Bean';
+const generated3 = "Women's Organic Cotton Brown Field Jacket";
+const orig3 = titleWordsForJaccard(normalizeText(stripTitleColorSuffix(source3)));
+const gen3 = titleWordsForJaccard(normalizeText(generated3));
+const pct3 = Math.round(jaccardSimilarity(orig3, gen3) * 100);
+if (pct3 >= 45) {
+  console.error('FAIL: Everlane field jacket title Jaccard still too high:', pct3, orig3, gen3);
+  process.exit(1);
+}
+console.log('Everlane field jacket title Jaccard', pct3 + '% — OK');
 
 console.log('n8n-check-text-overlap.js syntax OK:', fnBody.includes('titleWordsForJaccard'));
