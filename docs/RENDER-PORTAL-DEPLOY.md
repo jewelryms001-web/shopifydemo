@@ -48,7 +48,7 @@ Repo root [`render.yaml`](../render.yaml) describes the same Node service (`runt
 | Default on Render (`RENDER=true`) | Same as `true` unless you set `PORTAL_AUTO_SEED_LOOKUPS=false`. |
 | Vercel / local | Off unless you set `PORTAL_AUTO_SEED_LOOKUPS=true`. |
 
-Manual one-off (no redeploy): `cd apps/portal && npm run db:seed-lookups`
+Manual one-off (no redeploy): `cd apps/portal && npm run db:seed-lookups` (uses `scripts/seed-portal-lookups.mjs` inside the portal package so `@prisma/client` resolves on Render).
 
 **Note:** auto-seed replaces DB lookup tables on every deploy — **Lookups & KMS** edits saved in the portal UI are lost on the next deploy unless you also commit the same change to git CSVs or turn auto-seed off.
 

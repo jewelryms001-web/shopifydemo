@@ -12,7 +12,7 @@
     "postinstall": "prisma generate && node -e \"try{require('better-sqlite3');console.log('better-sqlite3 ok')}catch(e){console.warn('better-sqlite3 build:',e.message);process.exit(0)}\"",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "db:seed-lookups": "npx tsx ../../scripts/seed-portal-lookups.ts",
+    "db:seed-lookups": "node scripts/seed-portal-lookups.mjs",
     "db:status": "prisma migrate status"
   },
   "pnpm": {

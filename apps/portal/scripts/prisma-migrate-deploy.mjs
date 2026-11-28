@@ -59,6 +59,6 @@ function shouldAutoSeedLookups() {
 
 if (shouldAutoSeedLookups()) {
   console.log('[lookups] PORTAL_AUTO_SEED_LOOKUPS — seeding lookup_datasets from repo CSVs…');
-  run('npx tsx ../../scripts/seed-portal-lookups.ts');
+  run('node scripts/seed-portal-lookups.mjs');
   console.log('[lookups] seed OK');
 }

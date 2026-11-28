@@ -1,7 +1,8 @@
 #!/usr/bin/env npx tsx
 /**
  * Seed lookup_datasets from repo CSV/JSON.
- * Run: cd apps/portal && npx tsx ../../scripts/seed-portal-lookups.ts
+ * Run: cd apps/portal && npm run db:seed-lookups
+ * (Production uses apps/portal/scripts/seed-portal-lookups.mjs — local dev may use this tsx entry.)
  */
 import fs from 'node:fs';
 import path from 'node:path';
