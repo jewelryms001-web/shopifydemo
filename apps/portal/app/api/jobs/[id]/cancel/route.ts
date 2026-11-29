@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+import { markBatchItemForJobTerminal } from '@/lib/batch-item-terminal';
+import { refreshBatchCountsForJob } from '@/lib/batches-pg';
 import { getJob, updateJobStatus } from '@/lib/jobs-pg';
 
 export const runtime = 'nodejs';
@@ -19,11 +21,11 @@ export async function POST(_req: Request, { params }: Params) {
     return NextResponse.json({ ok: true, jobId: id, status: 'failed' });
   }
 
-  await updateJobStatus(
-    id,
-    'failed',
-    'Cancelled in portal — the engine may still be running. Use Refresh sheet when the row updates, then RETRY if needed.',
-  );
+  const message =
+    'Cancelled in portal — the engine may still be running. Use Refresh sheet when the row updates, then RETRY if needed.';
+  await updateJobStatus(id, 'failed', message);
+  await markBatchItemForJobTerminal(id, 'failed', message);
+  await refreshBatchCountsForJob(id).catch(() => undefined);
 
   return NextResponse.json({
     ok: true,

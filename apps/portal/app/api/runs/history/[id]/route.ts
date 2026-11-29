@@ -34,6 +34,7 @@ export async function GET(_req: Request, { params }: Params) {
     row.job_created_at,
     row.batch_started_at,
     row.batch_finished_at,
+    row.job_updated_at,
   );
   if (!run) {
     return NextResponse.json({ error: 'Invalid snapshot payload' }, { status: 500 });

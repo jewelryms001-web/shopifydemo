@@ -227,7 +227,7 @@ export async function getBatchWithItems(
     where: { id, tenant_id: tenantId },
     include: {
       created_by: { select: { display_name: true } },
-      items: { orderBy: { position: 'asc' }, include: { job: { select: { id: true } } } },
+      items: { orderBy: { position: 'asc' }, include: { job: { select: { id: true, status: true } } } },
     },
   });
   if (!b) return null;
@@ -249,6 +249,86 @@ export async function getBatchWithItems(
       peek: (it.peek_json as unknown as ProductPeek | null) ?? null,
     })),
   };
+}
+
+export async function refreshBatchCountsById(batchId: string) {
+  const prisma = getPrisma();
+  if (!prisma) return;
+  const fresh = await prisma.batchItem.findMany({
+    where: { batch_id: batchId },
+    select: { status: true },
+  });
+  const complete = fresh.filter((i) => i.status === 'complete').length;
+  const failed = fresh.filter((i) => i.status === 'failed').length;
+  const still = fresh.some((i) => ['pending', 'queued', 'running'].includes(i.status));
+  const prev = await prisma.batch.findUnique({ where: { id: batchId }, select: { status: true } });
+  await prisma.batch.update({
+    where: { id: batchId },
+    data: {
+      complete_count: complete,
+      failed_count: failed,
+      status:
+        prev?.status === 'cancelled'
+          ? 'cancelled'
+          : still
+            ? 'running'
+            : complete + failed > 0
+              ? 'complete'
+              : 'ready',
+    },
+  });
+}
+
+export async function refreshBatchCountsForJob(jobId: string) {
+  const prisma = getPrisma();
+  if (!prisma) return;
+  const job = await prisma.productJob.findUnique({
+    where: { id: jobId },
+    select: { batch_item: { select: { batch_id: true } } },
+  });
+  const batchId = job?.batch_item?.batch_id;
+  if (batchId) await refreshBatchCountsById(batchId);
+}
+
+/** Skip pending URLs and stop tracking in-flight ones (does not kill n8n). */
+export async function cancelBatchRemaining(batchId: string, tenantId = DEFAULT_TENANT_ID) {
+  const prisma = getPrisma();
+  if (!prisma) throw new Error('DATABASE_URL not set');
+  const batch = await prisma.batch.findFirst({
+    where: { id: batchId, tenant_id: tenantId },
+    include: {
+      items: {
+        where: { status: { in: ['pending', 'queued', 'running'] } },
+        include: { job: true },
+      },
+    },
+  });
+  if (!batch) throw new Error('Batch not found');
+
+  const cancelMsg =
+    'Cancelled in portal — the engine may still be running. Use Refresh sheet when the row updates, then RETRY if needed.';
+
+  for (const item of batch.items) {
+    if (item.status === 'pending') {
+      await prisma.batchItem.update({
+        where: { id: item.id },
+        data: { status: 'skipped', skip_reason: 'Batch cancelled', finished_at: new Date() },
+      });
+      continue;
+    }
+    if (item.job && (item.job.status === 'running' || item.job.status === 'queued')) {
+      const { updateJobStatus } = await import('./jobs-pg');
+      await updateJobStatus(item.job.id, 'failed', cancelMsg);
+      const { markBatchItemForJobTerminal } = await import('./batch-item-terminal');
+      await markBatchItemForJobTerminal(item.job.id, 'failed', cancelMsg);
+    }
+  }
+
+  await prisma.batch.update({
+    where: { id: batchId },
+    data: { status: 'cancelled' },
+  });
+  await refreshBatchCountsById(batchId);
 }
 
 export async function deleteBatch(id: string, tenantId = DEFAULT_TENANT_ID): Promise<boolean> {
