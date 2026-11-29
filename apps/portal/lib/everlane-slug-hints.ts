@@ -384,7 +384,7 @@ export function resolveEverlaneSlugHints(
     }
     if (
       /\bpoplin\b/.test(slug) ||
-      /\bcorduroy\b/.test(sourceTitle.toLowerCase()) ||
+      /\bcorduroy\b/.test((sourceTitle ?? '').toLowerCase()) ||
       /^m-btdn.*shrt/.test(slug) ||
       (slug.includes('fic-shrt') && /^m-btdn/.test(slug))
     ) {
