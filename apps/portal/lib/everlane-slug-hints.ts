@@ -133,6 +133,29 @@ function withHoodieCopyFacts<T extends EverlaneSlugHint>(hint: T, slug: string, 
   return { ...hint, copyFacts: [...(hint.copyFacts ?? []), ...copyFacts] };
 }
 
+function everlaneLinenShirtCopyFacts(sourceTitle = ''): string[] {
+  const hay = sourceTitle.toLowerCase();
+  const facts = [
+    'Everlane linen short-sleeve: mens-shirt QA. FORBIDDEN title leads from source: "The Classic Short-Sleeve Shirt in Linen", opening with "Classic" or "Classic Breathable Linen".',
+    'Use a new structure (e.g. "Relaxed European Linen Button-Down — Short Sleeves" or "Easy-Wear Linen Camp Shirt — Stripe") — not the pipe-colour Everlane pattern.',
+    'Paraphrase body: no 5-word phrases from "naturally breathable", "short-sleeve linen button down", "classic warm-weather choice".',
+    'No 6+ consecutive words from Source Title or Source Description (FAIL_COPY / title Jaccard ≥45%).',
+  ];
+  if (/\bstripe\b/.test(hay) || /\bcheck\b/.test(hay)) {
+    facts.push('Stripe/check variant: say stripe or check when factual; still do not copy the full source title.');
+  }
+  return facts;
+}
+
+function everlaneFlannelShirtCopyFacts(): string[] {
+  return [
+    'Everlane brushed flannel (m-btdn fla-btn): mens-shirt QA. Source title is often only "Brushed Flannel Shirt" — do NOT reuse both "brushed" and "flannel" as the title spine.',
+    'FORBIDDEN titles like "Comfortable Brown Brushed Flannel Shirt" or any title that keeps both distinctive source words "brushed" and "flannel". Prefer e.g. "Soft-Touch Organic Cotton Work Shirt — Long Sleeves"; colour only from Colors/image.',
+    'Paraphrase body: no 5-word runs from "soft on both sides", "brushed on both sides", "super-soft comfortable feel", "wear it over a tee with jeans and boots".',
+    'No 6+ consecutive words from Source Title or Source Description (FAIL_COPY threshold).',
+  ];
+}
+
 function productSlug(url: string): string {
   const u = url.toLowerCase();
   const i = u.indexOf('/products/');
@@ -397,7 +420,22 @@ export function resolveEverlaneSlugHints(
         copyFacts: [
           'Product is a woven shirt (corduroy or poplin) — use mens-shirt QA; do not describe as linen or basic cotton tee.',
           'Pinwale corduroy: mention corduroy texture and long sleeves; forbid linen-only wording.',
+          'No 6+ consecutive words from Source Title or Source Description (FAIL_COPY threshold).',
         ],
+      };
+    }
+    if (
+      /\bflannel\b/.test(slug) ||
+      slug.includes('fla-btn') ||
+      /\bflannel\b/.test((sourceTitle ?? '').toLowerCase())
+    ) {
+      return {
+        ...tok('flannel'),
+        product_type: 'Men > Shirts > Casual',
+        variant_profile: 'clothing_alpha',
+        collection_handle: 'mens-shirts',
+        reason: 'Everlane brushed flannel (m-btdn fla-btn) → mens-shirt-qa90',
+        copyFacts: everlaneFlannelShirtCopyFacts(),
       };
     }
     if (
@@ -430,6 +468,7 @@ export function resolveEverlaneSlugHints(
         variant_profile: 'clothing_alpha',
         collection_handle: 'mens-shirts',
         reason: 'Everlane linen shirt slug',
+        copyFacts: everlaneLinenShirtCopyFacts(sourceTitle),
       };
     }
     if (

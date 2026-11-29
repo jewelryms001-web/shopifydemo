@@ -93,4 +93,46 @@ if (pct4 >= 45) {
 }
 console.log('Everlane linen blazer title Jaccard', pct4 + '% — OK');
 
+const sourceLinen = 'The Classic Short-Sleeve Shirt in Linen | White';
+const badLinen = 'Classic Breathable Linen Shirt — Short Sleeves';
+const goodLinen = 'Relaxed European Linen Button-Down — Short Sleeves';
+const origLinen = titleWordsForJaccard(normalizeText(stripTitleColorSuffix(sourceLinen)));
+const badLinenPct = Math.round(
+  jaccardSimilarity(origLinen, titleWordsForJaccard(normalizeText(badLinen))) * 100,
+);
+const goodLinenPct = Math.round(
+  jaccardSimilarity(origLinen, titleWordsForJaccard(normalizeText(goodLinen))) * 100,
+);
+if (badLinenPct < 45) {
+  console.error('FAIL: bad linen title should exceed Jaccard threshold:', badLinenPct, badLinen);
+  process.exit(1);
+}
+if (goodLinenPct >= 45) {
+  console.error('FAIL: good linen paraphrase should stay under Jaccard threshold:', goodLinenPct, goodLinen);
+  process.exit(1);
+}
+console.log('Everlane linen SS bad title Jaccard', badLinenPct + '% (should fail QA)');
+console.log('Everlane linen SS good title Jaccard', goodLinenPct + '% — OK');
+
+const sourceFlannel = 'Brushed Flannel Shirt | Coffee Plum';
+const badFlannel = 'Comfortable Brown Brushed Flannel Shirt with Long Sleeves';
+const goodFlannel = 'Soft-Touch Organic Cotton Work Shirt — Long Sleeves';
+const origFlannel = titleWordsForJaccard(normalizeText(stripTitleColorSuffix(sourceFlannel)));
+const badFlannelPct = Math.round(
+  jaccardSimilarity(origFlannel, titleWordsForJaccard(normalizeText(badFlannel))) * 100,
+);
+const goodFlannelPct = Math.round(
+  jaccardSimilarity(origFlannel, titleWordsForJaccard(normalizeText(goodFlannel))) * 100,
+);
+if (badFlannelPct < 45) {
+  console.error('FAIL: bad flannel title should exceed Jaccard threshold:', badFlannelPct);
+  process.exit(1);
+}
+if (goodFlannelPct >= 45) {
+  console.error('FAIL: good flannel paraphrase should stay under Jaccard threshold:', goodFlannelPct);
+  process.exit(1);
+}
+console.log('Everlane flannel bad title Jaccard', badFlannelPct + '% (should fail QA)');
+console.log('Everlane flannel good title Jaccard', goodFlannelPct + '% — OK');
+
 console.log('n8n-check-text-overlap.js syntax OK:', fnBody.includes('titleWordsForJaccard'));
