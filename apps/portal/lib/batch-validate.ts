@@ -81,11 +81,11 @@ export function batchMaxUrlsForRequest(mode: 'quick' | 'full' | undefined, sourc
   return BATCH_MAX_URLS;
 }
 
-/** Concurrent n8n runs per quick batch (1 = finish pipeline, then start next). */
+/** Concurrent n8n runs per quick batch (default 5 = all quick slots hit n8n together). */
 export function quickBatchConcurrencyLimit(): number {
   const raw = process.env.BATCH_QUICK_CONCURRENCY?.trim();
-  const n = raw ? Number(raw) : 1;
-  if (!Number.isFinite(n)) return 1;
+  const n = raw ? Number(raw) : BATCH_QUICK_MAX;
+  if (!Number.isFinite(n)) return BATCH_QUICK_MAX;
   return Math.min(BATCH_QUICK_MAX, Math.max(1, Math.floor(n)));
 }
 
