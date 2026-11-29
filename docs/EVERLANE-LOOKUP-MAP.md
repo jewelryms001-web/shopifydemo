@@ -17,7 +17,9 @@ Maps [everlane.com](https://www.everlane.com/) nav to **sheet / portal** fields.
 | Everlane | Your collection | Prompt ID |
 |----------|-----------------|-----------|
 | Tees | `mens-tees` | `mens-tee-qa90` · variant `uk-tees` |
-| Shirts | `mens-shirts` | `mens-shirt-qa90` · variant `uk-shirts` |
+| Shirts (corduroy, poplin, oxford) | `mens-shirts` | `mens-shirt-qa90` · variant `uk-shirts` |
+| Linen shirts (`linen-ss`, linen in slug) | `mens-shirts` | `mens-shirt-qa90` (not `mango-linen-qa90`) |
+| Thermal / waffle knit crews | `mens-sweaters` | `mens-sweater-qa90` |
 | Sweaters / hoodies / fleece | `mens-sweaters` | `mens-sweater-qa90` · variant `uk-sweaters` |
 | Denim / easy pant | `mens-pants` | `mens-jeans-qa90` / `mens-pants-qa90` |
 | Joggers / m-btm casual | `mens-bottoms` | `mens-bottoms-qa90` |

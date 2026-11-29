@@ -866,14 +866,25 @@ function applyUrlCategoryHints(
         collection_handle: 'mens-shirts',
       };
     if (
-      u.includes('-shirt') ||
-      u.includes('/shirt') ||
       u.includes('linen-ss') ||
-      u.includes('/linen/') ||
-      u.includes('linen-shirt')
+      u.includes('linen-shirt') ||
+      (u.includes('/linen/') && (u.includes('/shirt') || u.includes('/shirts/'))) ||
+      (/\blinen\b/.test(u) && u.includes('shirt') && !u.includes('poplin'))
     )
       return {
         product_type: 'Men > Shirts > Linen',
+        variant_profile: 'clothing_alpha',
+        collection_handle: 'mens-shirts',
+      };
+    if (
+      u.includes('-shirt') ||
+      u.includes('/shirt') ||
+      u.includes('poplin') ||
+      u.includes('corduroy') ||
+      u.includes('fic-shrt')
+    )
+      return {
+        product_type: 'Men > Shirts > Casual',
         variant_profile: 'clothing_alpha',
         collection_handle: 'mens-shirts',
       };
@@ -984,11 +995,11 @@ function resolvePromptId(
       /\/men\/|\/mens\//.test(u) ||
       /\/products\/m-/i.test(u));
 
-  if (
-    (cat.includes('linen') && cat.includes('shirt')) ||
-    (u.includes('/linen/') && (u.includes('/shirt') || u.includes('/shirts/')))
-  )
-    return 'mango-linen-qa90';
+  const mangoLinen =
+    u.includes('mango.com') &&
+    ((cat.includes('linen') && cat.includes('shirt')) ||
+      (u.includes('/linen/') && (u.includes('/shirt') || u.includes('/shirts/'))));
+  if (mangoLinen) return 'mango-linen-qa90';
 
   if (coll === 'mens-tees' || (isMen && (cat.includes('t-shirt') || (/\btee\b/.test(cat) && !cat.includes('sweater')))))
     return 'mens-tee-qa90';
@@ -1253,6 +1264,9 @@ export async function computeProductEnrichment(
     } else if (promptId === 'womens-outerwear-qa90' || promptId === 'mens-outerwear-qa90') {
       prompts['Prompt Description'] =
         `${base}\n\nEverlane outerwear facts: ${everlaneHint.copyFacts.join(' ')}`.trim();
+    } else if (promptId === 'mens-shirt-qa90' || promptId === 'womens-top-qa90') {
+      prompts['Prompt Description'] =
+        `${base}\n\nEverlane shirt facts: ${everlaneHint.copyFacts.join(' ')}`.trim();
     }
   }
   const taxonomy = resolveShopifyCategoryWithSuggest(
