@@ -352,12 +352,43 @@ export function resolveEverlaneSlugHints(
       };
     }
     if (
+      /\b(waffle|thermal)\b/.test(slug) &&
+      !/(?:^|-)tee(?:-|$)/.test(slug) &&
+      !slug.includes('rugby-tee')
+    ) {
+      return {
+        ...tok('waffle'),
+        product_type: 'Men > Outerwear > Sweatshirt',
+        variant_profile: 'clothing_alpha',
+        collection_handle: 'mens-sweaters',
+        reason: 'Everlane thermal/waffle knit → mens-sweaters (not tee)',
+      };
+    }
+    if (
+      /\bpoplin\b/.test(slug) ||
+      /\bcorduroy\b/.test(sourceTitle.toLowerCase()) ||
+      /^m-btdn.*shrt/.test(slug) ||
+      (slug.includes('fic-shrt') && /^m-btdn/.test(slug))
+    ) {
+      return {
+        ...tok(slug.includes('fic-shrt') ? 'shrt' : 'shirt'),
+        product_type: 'Men > Shirts > Casual',
+        variant_profile: 'clothing_alpha',
+        collection_handle: 'mens-shirts',
+        reason: 'Everlane woven shirt (corduroy / poplin / m-btdn shrt) → mens-shirt-qa90',
+        copyFacts: [
+          'Product is a woven shirt (corduroy or poplin) — use mens-shirt QA; do not describe as linen or basic cotton tee.',
+          'Pinwale corduroy: mention corduroy texture and long sleeves; forbid linen-only wording.',
+        ],
+      };
+    }
+    if (
       !(slug.includes('sweater') || slug.includes('swtr')) &&
       (/^m-t-/.test(slug) ||
         /(?:^|-)rugby-tee/.test(slug) ||
         /(?:^|-)tee(?:-|$)/.test(slug) ||
         slug.includes('cotton-crew') ||
-        (/(?:^|-)crew(?:-|$)/.test(slug) && !slug.includes('rollneck')))
+        (/(?:^|-)crew(?:-|$)/.test(slug) && !slug.includes('rollneck') && !slug.includes('waffle')))
     ) {
       return {
         ...tok(slug.includes('cotton-crew') || slug.includes('crew') ? 'crew' : 'tee'),
@@ -370,12 +401,17 @@ export function resolveEverlaneSlugHints(
             : 'Everlane crew-neck slug without “tee”',
       };
     }
-    if (slug.includes('linen-ss') || slug.includes('popover-shirt') || /^m-btdn/.test(slug)) {
+    if (
+      slug.includes('linen-ss') ||
+      slug.includes('popover-shirt') ||
+      (/\blinen\b/.test(slug) && /\bshirt\b/.test(slug))
+    ) {
       return {
         ...tok('shirt'),
         product_type: 'Men > Shirts > Linen',
         variant_profile: 'clothing_alpha',
         collection_handle: 'mens-shirts',
+        reason: 'Everlane linen shirt slug',
       };
     }
     if (
