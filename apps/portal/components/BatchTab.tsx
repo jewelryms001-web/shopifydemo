@@ -327,7 +327,7 @@ export function BatchTab() {
       const queuedPending =
         typeof data.dispatch?.queuedPending === 'number' ? data.dispatch.queuedPending : 0;
       const failed = Array.isArray(data.dispatch?.failed) ? data.dispatch.failed.length : 0;
-      const slots = data.batch?.concurrencyLimit ?? 1;
+      const slots = data.batch?.concurrencyLimit ?? BATCH_QUICK_MAX;
       const doneBefore = data.report?.counts?.alreadyDone ?? 0;
       if (started > 0 || queuedPending > 0) {
         setNotice(
@@ -379,8 +379,9 @@ export function BatchTab() {
         <p className={styles.analysisIntro}>
           <ListChecks size={16} aria-hidden />
           <span>
-            <strong>Quick test</strong> — paste up to <strong>{BATCH_QUICK_MAX} URLs</strong> (one n8n pipeline
-            at a time by default). <strong>Full batch</strong> — CSV template up to <strong>{BATCH_MAX_URLS}</strong>.
+            <strong>Quick test</strong> — paste up to <strong>{BATCH_QUICK_MAX} URLs</strong>; Run batch fires up to{' '}
+            <strong>{BATCH_QUICK_MAX} parallel n8n runs</strong> (sheet prep is still one row at a time, then each
+            webhook). <strong>Full batch</strong> — CSV up to <strong>{BATCH_MAX_URLS}</strong> (serial by default).
             Check reads each page for Men / Women / Kids; <strong>Recheck</strong> refreshes Postgres history without
             re-scraping pages.
           </span>
@@ -748,8 +749,8 @@ export function BatchTab() {
                               <>
                                 <p className={styles.batchPeekMeta}>
                                   Up to <strong>{openBatch.batch.concurrencyLimit}</strong> n8n run
-                                  {openBatch.batch.concurrencyLimit === 1 ? '' : 's'} at a time — next URL starts when
-                                  one finishes. Polls every 4s. History stores finished jobs.
+                                  {openBatch.batch.concurrencyLimit === 1 ? '' : 's'} in parallel; extra URLs wait until
+                                  a slot opens. Polls every 4s.
                                 </p>
                                 <table className={styles.historyTable}>
                                   <thead>

@@ -1,6 +1,10 @@
 #!/usr/bin/env npx tsx
 import assert from 'node:assert/strict';
-import { BATCH_QUICK_MAX, normalizePasteUrls } from '../apps/portal/lib/batch-validate';
+import {
+  BATCH_QUICK_MAX,
+  normalizePasteUrls,
+  quickBatchConcurrencyLimit,
+} from '../apps/portal/lib/batch-validate';
 
 const a = 'https://www.everlane.com/products/f-tee-1';
 const b = 'https://www.everlane.com/products/f-tee-2';
@@ -19,5 +23,8 @@ assert.equal(trim.text.split('\n').length, BATCH_QUICK_MAX);
 
 const aud = normalizePasteUrls(`${a}, women`, BATCH_QUICK_MAX);
 assert.match(aud.text, /, women$/);
+
+delete process.env.BATCH_QUICK_CONCURRENCY;
+assert.equal(quickBatchConcurrencyLimit(), BATCH_QUICK_MAX);
 
 console.log('test-batch-paste-normalize: OK');
