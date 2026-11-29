@@ -1890,7 +1890,7 @@
     },
     {
       "parameters": {
-        "amount": 0.35,
+        "amount": 0.75,
         "unit": "seconds"
       },
       "type": "n8n-nodes-base.wait",
@@ -2301,8 +2301,8 @@
         "jsonBody": "={{ { location_id: $json.location_id, inventory_item_id: $json.inventory_item_id } }}",
         "options": {
           "retry": {
-            "maxTries": 4,
-            "waitBetweenTries": 2000
+            "maxTries": 6,
+            "waitBetweenTries": 5000
           }
         }
       },
@@ -2547,6 +2547,21 @@
       ],
       "id": "side-node-5dacc7befd7a",
       "name": "Apply side result"
+    },
+    {
+      "parameters": {
+        "amount": 0.55,
+        "unit": "seconds"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -80,
+        -120
+      ],
+      "id": "241b8445-f184-441c-8bc2-c8f0ae67e73f",
+      "name": "Wait before connect inventory",
+      "webhookId": "4c7e9f7d-5469-4b59-86aa-84b3f43894c9"
     }
   ],
   "connections": {
@@ -2893,7 +2908,7 @@
       "main": [
         [
           {
-            "node": "Connect variant inventory",
+            "node": "Wait before connect inventory",
             "type": "main",
             "index": 0
           }
@@ -3598,6 +3613,17 @@
         [
           {
             "node": "Upload AI view to Cloudinary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait before connect inventory": {
+      "main": [
+        [
+          {
+            "node": "Connect variant inventory",
             "type": "main",
             "index": 0
           }

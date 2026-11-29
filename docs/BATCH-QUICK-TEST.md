@@ -21,7 +21,7 @@ Flow:
 3. When the portal marks an item **complete** or **failed** (sheet sync), it starts the next `pending` item.
 4. Saved batch poll (`GET /api/batches/:id`) also calls the dispatcher so the queue moves without keeping the tab open.
 
-**Shopify (theoretical):** each product run issues many REST/GraphQL calls (create, images ~2.5s apart, variant stock one-by-one). n8n already serializes images and stock **inside** one execution. Quick batch default **5** means five full pipelines can overlap on the store — watch n8n for **429**; set `BATCH_QUICK_CONCURRENCY=1` if you need serial.
+**Shopify (theoretical):** each product run issues many REST/GraphQL calls (create, images ~2.5s apart, variant stock one-by-one). **Inventory `connect.json` is ~2 calls/second per app** — with 6 variants × (connect + set), one product can issue 12+ inventory calls. **5 parallel runs** often trigger **429** on `Connect variant inventory` (metadata lands in Shopify, images or stock loop may fail). For hoodie batches use **2–3** on **n8n runs at a time**; re-import workflow after inventory pace patches.
 
 **n8n Cloud:** your plan caps concurrent workflow executions — quick batch with 5 URLs uses up to **5 n8n slots** when the default is left alone.
 

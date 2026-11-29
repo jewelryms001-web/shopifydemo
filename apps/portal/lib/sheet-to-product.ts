@@ -276,16 +276,30 @@ export function isSheetRowWaitingForShopify(row: Record<string, string>) {
  * Portal Run is terminal when n8n sets Batch run = DONE (not on early draft URL alone).
  * Gateway mannequin (Image views status READY) also requires a Shopify CDN image URL on the sheet.
  */
-export function isSheetRowComplete(row: Record<string, string>) {
-  const batch = String(row['Batch run'] || '').trim().toUpperCase();
-  if (batch !== 'DONE') return false;
-
+function sheetRowCompleteViewsOk(row: Record<string, string>) {
   const viewsStatus = String(row['Image views status'] || '').trim().toUpperCase();
   if (viewsStatus === 'READY') {
     const shopifyImg = String(row['Shopify Image URL'] || '').trim().toLowerCase();
     if (!shopifyImg.includes('cdn.shopify.com')) return false;
   }
   return true;
+}
+
+export function isSheetRowComplete(row: Record<string, string>) {
+  const batch = String(row['Batch run'] || '').trim().toUpperCase();
+  if (batch === 'DONE') return sheetRowCompleteViewsOk(row);
+
+  const status = String(row['Status'] || '').trim().toUpperCase();
+  const shopifyUrl = normalizeSheetCellUrl(row['Shopify Product URL'] || '');
+  const qa = String(row['QA Status'] || '').trim().toUpperCase();
+  if (
+    status === 'LIVE_DRAFT' &&
+    shopifyUrl.startsWith('http') &&
+    (qa === 'PASS' || qa === 'PASS_NO_IMAGE')
+  ) {
+    return sheetRowCompleteViewsOk(row);
+  }
+  return false;
 }
 
 /** Enough sheet data to show a live preview while n8n is still running. */
