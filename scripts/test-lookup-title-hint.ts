@@ -45,6 +45,23 @@ const title = 'Controlled Desires Long Sleeve Blouse';
   assert.equal(matePant.enrichment.Collection, 'womens-bottoms');
   assert.equal(matePant.matched.productTypeRule?.keyword, 'sweatpant');
   assert.equal(matePant.matched.promptId, 'womens-trouser-qa90');
+  assert.equal(
+    matePant.enrichment['Variant preset ID'],
+    'uk-trousers',
+    'women’s pants should not use uk-shirts',
+  );
+  assert.equal(matePant.enrichment['Disclosure preset ID'], 'uk-trousers');
+
+  const everlaneBarrel =
+    'https://www.everlane.com/products/womens-anywhere-barrel-pant-black';
+  const everlaneBarrelPack = await computeProductEnrichment(everlaneBarrel, {
+    audienceGender: 'women',
+    title: 'The Anywhere Barrel Pant | Black',
+  });
+  assert.equal(everlaneBarrelPack.enrichment.Collection, 'womens-bottoms');
+  assert.equal(everlaneBarrelPack.enrichment['Variant preset ID'], 'uk-trousers');
+  assert.equal(everlaneBarrelPack.enrichment['Disclosure preset ID'], 'uk-trousers');
+  assert.equal(everlaneBarrelPack.matched.promptId, 'womens-trouser-qa90');
 
   const usUrl =
     'https://www.universalstandard.com/products/carol-high-rise-super-stretch-jeans-after-hours';
