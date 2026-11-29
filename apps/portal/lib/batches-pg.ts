@@ -1,10 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import type { BatchValidatedRow, LiveUrlLookup } from './batch-validate';
-import {
-  fullBatchConcurrencyLimit,
-  normalizeBatchUrl,
-  quickBatchConcurrencyLimit,
-} from './batch-validate';
+import { normalizeBatchUrl, resolveBatchConcurrencyLimit } from './batch-validate';
 import { getPrisma } from './prisma';
 import type { ProductPeek } from './product-peek-types';
 import type { ProductRecord } from './product-types';
@@ -121,12 +117,18 @@ export async function createBatchFromReport(input: {
   tenantId?: string;
   /** quick = paste test (≤5); full = CSV / large paste. */
   batchMode?: 'quick' | 'full';
+  concurrencyLimit?: number;
 }): Promise<BatchSummary> {
   const prisma = getPrisma();
   if (!prisma) throw new Error('DATABASE_URL not set');
   const tenantId = input.tenantId ?? DEFAULT_TENANT_ID;
   const batchId = crypto.randomUUID();
   const runnable = input.rows.filter((r) => r.willRun);
+  const batchMode = input.batchMode === 'full' ? 'full' : 'quick';
+  const concurrency_limit = resolveBatchConcurrencyLimit(input.concurrencyLimit, {
+    mode: batchMode,
+    willRun: runnable.length,
+  });
 
   // Duplicates share normalized_url with their first copy; keep only one row per URL per batch.
   const seen = new Set<string>();
@@ -163,10 +165,7 @@ export async function createBatchFromReport(input: {
         status: 'ready',
         source: input.source,
         total_count: runnable.length,
-        concurrency_limit:
-          input.batchMode === 'quick' || input.source === 'paste'
-            ? quickBatchConcurrencyLimit()
-            : fullBatchConcurrencyLimit(),
+        concurrency_limit,
       },
       include: { created_by: { select: { display_name: true } } },
     });

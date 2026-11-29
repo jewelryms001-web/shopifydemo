@@ -81,7 +81,7 @@ export function batchMaxUrlsForRequest(mode: 'quick' | 'full' | undefined, sourc
   return BATCH_MAX_URLS;
 }
 
-/** Concurrent n8n runs per quick batch (default 5 = all quick slots hit n8n together). */
+/** Env fallback when the client does not send `concurrencyLimit` (quick paste). */
 export function quickBatchConcurrencyLimit(): number {
   const raw = process.env.BATCH_QUICK_CONCURRENCY?.trim();
   const n = raw ? Number(raw) : BATCH_QUICK_MAX;
@@ -89,12 +89,29 @@ export function quickBatchConcurrencyLimit(): number {
   return Math.min(BATCH_QUICK_MAX, Math.max(1, Math.floor(n)));
 }
 
-/** Concurrent n8n runs for CSV / full batch uploads. */
+/** Env fallback when the client does not send `concurrencyLimit` (CSV / full). */
 export function fullBatchConcurrencyLimit(): number {
   const raw = process.env.BATCH_CSV_CONCURRENCY?.trim();
   const n = raw ? Number(raw) : 1;
   if (!Number.isFinite(n)) return 1;
   return Math.min(BATCH_MAX_URLS, Math.max(1, Math.floor(n)));
+}
+
+export type BatchConcurrencyMode = 'quick' | 'full';
+
+/**
+ * Clamp operator choice + env fallback. Never above URL count (5 URLs + 4 slots → 4 cap).
+ */
+export function resolveBatchConcurrencyLimit(
+  requested: number | undefined,
+  opts: { mode: BatchConcurrencyMode; willRun: number },
+): number {
+  const cap = opts.mode === 'quick' ? BATCH_QUICK_MAX : BATCH_MAX_URLS;
+  const fallback = opts.mode === 'quick' ? quickBatchConcurrencyLimit() : fullBatchConcurrencyLimit();
+  const n = requested !== undefined ? Number(requested) : fallback;
+  if (!Number.isFinite(n)) return Math.min(fallback, cap, Math.max(1, opts.willRun));
+  const slotCeiling = opts.willRun > 0 ? Math.min(cap, opts.willRun) : cap;
+  return Math.min(slotCeiling, Math.max(1, Math.floor(n)));
 }
 
 export const BATCH_TEMPLATE_HEADERS = [

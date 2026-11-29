@@ -4,14 +4,15 @@ Portal **Quick test** mode on the Batch tab:
 
 - Paste up to **5** competitor URLs (auto-normalized to one per line).
 - **Check URLs** / **Recheck** against Postgres (history, already running).
-- **Run batch** starts n8n with **up to 5 parallel executions** for a full quick batch (default).
+- **Run batch** uses **n8n runs at a time** on the Batch tab (your choice 1–5 for quick test). Example: 5 URLs with **4** slots → four webhooks now, fifth when one finishes.
 
 ## Concurrency (n8n + Shopify)
 
-| Env | Default | Meaning |
-|-----|---------|---------|
-| `BATCH_QUICK_CONCURRENCY` | `5` | Max simultaneous n8n executions per quick batch (1–5). Set `1` to finish one product before starting the next. |
-| `BATCH_CSV_CONCURRENCY` | `1` | Same for CSV / full batch (1–30). |
+| Control | Meaning |
+|---------|---------|
+| **Batch tab → n8n runs at a time** | Stored on the batch as `concurrency_limit` (main control). |
+| `BATCH_QUICK_CONCURRENCY` | Fallback only when an API client omits `concurrencyLimit` (quick). |
+| `BATCH_CSV_CONCURRENCY` | Fallback for full batch API clients (default 1). |
 
 Flow:
 

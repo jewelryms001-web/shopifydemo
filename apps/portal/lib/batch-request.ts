@@ -24,6 +24,8 @@ export type BatchUploadBody = {
   peek?: boolean;
   /** Re-run validation; page peeks use the in-process cache when still warm. */
   recheck?: boolean;
+  /** Parallel n8n executions for this batch (portal UI sets this; server clamps). */
+  concurrencyLimit?: number;
   name?: string;
 };
 
