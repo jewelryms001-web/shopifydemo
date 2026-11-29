@@ -150,6 +150,37 @@ function withHoodieCopyFacts<T extends EverlaneSlugHint>(hint: T, slug: string, 
   return { ...hint, copyFacts: [...(hint.copyFacts ?? []), ...copyFacts] };
 }
 
+function everlaneBottomsCopyFacts(slug: string, sourceTitle = ''): string[] {
+  const hay = `${slug} ${sourceTitle}`.toLowerCase();
+  const facts: string[] = [
+    'No 6+ consecutive words from Source Title or Source Description (FAIL_COPY). Keep title Jaccard overlap well under 50% — change word order; use trousers/pants interchangeably when accurate.',
+    'Do not mirror Everlane pipe-colour title pattern or lift multi-word chains from the scrape title.',
+  ];
+  if (hay.includes('barrel') || slug.includes('barrel-pant')) {
+    facts.push(
+      'Barrel-leg pant: paraphrase curved leg and rise — forbidden near-copy titles like "Barrel-Leg Trousers in Black Organic Cotton".',
+    );
+  }
+  if (
+    /(?:^|-)pnt(?:-|$)/.test(slug) ||
+    /(?:^|-)btm(?:-|$)/.test(slug) ||
+    /^[fm]-btm/.test(slug)
+  ) {
+    facts.push(
+      'Everlane bottoms codes (f-btm / btm = bottom, pnt = pant): stay on trousers/pants QA — fit names (everyday, utility, barrel) in fresh wording.',
+    );
+  }
+  if (hay.includes('sateen') || hay.includes('organic cotton')) {
+    facts.push('Organic cotton / sateen twill: mention fabric once in rephrased sentences, not copied PDP clauses.');
+  }
+  return facts;
+}
+
+function withBottomsCopyFacts<T extends EverlaneSlugHint>(hint: T, slug: string, sourceTitle?: string): T {
+  const copyFacts = everlaneBottomsCopyFacts(slug, sourceTitle);
+  return copyFacts.length ? { ...hint, copyFacts } : hint;
+}
+
 function everlaneLinenShirtCopyFacts(sourceTitle = ''): string[] {
   const hay = sourceTitle.toLowerCase();
   const facts = [
@@ -295,12 +326,21 @@ export function resolveEverlaneSlugHints(
       );
     }
     if (/^f-btm/.test(slug) || /(?:^|-)btm(?:-|$)/.test(slug)) {
-      return {
-        ...tok('btm'),
-        product_type: 'Women > Pants > Casual',
-        variant_profile: 'clothing_alpha',
-        collection_handle: 'womens-bottoms',
-      };
+      const jean = /(?:^|-)jean(?:-|$)/.test(slug);
+      const pantToken = /(?:^|-)pnt(?:-|$)/.test(slug);
+      return withBottomsCopyFacts(
+        {
+          ...tok(pantToken ? 'pnt' : 'btm'),
+          product_type: jean ? 'Women > Jeans > Straight' : 'Women > Pants > Casual',
+          variant_profile: jean ? 'clothing_numeric' : 'clothing_alpha',
+          collection_handle: 'womens-bottoms',
+          reason: pantToken
+            ? 'Everlane f-btm + pnt (pant) → womens-bottoms'
+            : 'Everlane f-btm (bottom) → womens-bottoms',
+        },
+        slug,
+        sourceTitle,
+      );
     }
     if (/^f-t-/.test(slug) || /(?:^|-)box-cut-tee/.test(slug) || /(?:^|-)tee(?:-|$)/.test(slug)) {
       return {
@@ -337,15 +377,23 @@ export function resolveEverlaneSlugHints(
         };
       }
     }
-    if (/(?:^|-)(jean|jeans|straight-jeans|wide-leg-pant|barrel-pant|utility-barrel)/.test(slug)) {
-      return {
-        ...tok(slug.includes('jean') ? 'jean' : 'pant'),
-        product_type: slug.includes('jean')
-          ? 'Women > Jeans > Straight'
-          : 'Women > Pants > Casual',
-        variant_profile: slug.includes('jean') ? 'clothing_numeric' : 'clothing_alpha',
-        collection_handle: 'womens-bottoms',
-      };
+    if (
+      /(?:^|-)(jean|jeans|straight-jeans|wide-leg-pant|barrel-pant|utility-barrel|pnt)/.test(slug)
+    ) {
+      const jean = slug.includes('jean');
+      return withBottomsCopyFacts(
+        {
+          ...tok(jean ? 'jean' : slug.includes('pnt') ? 'pnt' : 'pant'),
+          product_type: jean ? 'Women > Jeans > Straight' : 'Women > Pants > Casual',
+          variant_profile: jean ? 'clothing_numeric' : 'clothing_alpha',
+          collection_handle: 'womens-bottoms',
+          reason: slug.includes('barrel-pant')
+            ? 'Everlane barrel pant slug'
+            : 'Everlane womens pant slug',
+        },
+        slug,
+        sourceTitle,
+      );
     }
     if (slug.includes('fitted-shirt') || slug.includes('boatneck')) {
       return {
@@ -402,22 +450,34 @@ export function resolveEverlaneSlugHints(
     }
     if (/^m-btm/.test(slug) || /(?:^|-)btm(?:-|$)/.test(slug)) {
       const explicitJean = /\b(jean|jeans|denim)\b/.test(slug) && !slug.includes('jkt');
-      const explicitPantName = /\beasy-pant\b/.test(slug) || /mens-easy-pant/.test(slug);
+      const explicitPantName =
+        /\beasy-pant\b/.test(slug) ||
+        /mens-easy-pant/.test(slug) ||
+        /(?:^|-)pnt(?:-|$)/.test(slug);
       if (explicitJean || explicitPantName) {
-        return {
-          ...tok(explicitJean ? 'jean' : 'pant'),
-          product_type: explicitJean ? 'Men > Jeans > Straight' : 'Men > Pants > Casual',
-          variant_profile: explicitJean ? 'clothing_numeric' : 'clothing_alpha',
-          collection_handle: 'mens-pants',
-        };
+        return withBottomsCopyFacts(
+          {
+            ...tok(explicitJean ? 'jean' : 'pnt'),
+            product_type: explicitJean ? 'Men > Jeans > Straight' : 'Men > Pants > Casual',
+            variant_profile: explicitJean ? 'clothing_numeric' : 'clothing_alpha',
+            collection_handle: 'mens-pants',
+            reason: 'Everlane m-btm + pant token → mens-pants',
+          },
+          slug,
+          sourceTitle,
+        );
       }
-      return {
-        ...tok('btm'),
-        product_type: 'Men > Pants > Casual',
-        variant_profile: 'clothing_alpha',
-        collection_handle: 'mens-bottoms',
-        reason: 'Everlane m-btm (no explicit jean/pant name) → mens-bottoms',
-      };
+      return withBottomsCopyFacts(
+        {
+          ...tok('btm'),
+          product_type: 'Men > Pants > Casual',
+          variant_profile: 'clothing_alpha',
+          collection_handle: 'mens-bottoms',
+          reason: 'Everlane m-btm (bottom) → mens-bottoms',
+        },
+        slug,
+        sourceTitle,
+      );
     }
     if (/\bjogger\b/.test(slug) || slug.includes('terry-jogger')) {
       return {

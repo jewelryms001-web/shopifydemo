@@ -1342,6 +1342,13 @@ export async function computeProductEnrichment(
     } else if (promptId === 'mens-shirt-qa90' || promptId === 'womens-top-qa90') {
       prompts['Prompt Description'] =
         `${base}\n\nEverlane shirt facts: ${everlaneHint.copyFacts.join(' ')}`.trim();
+    } else if (
+      promptId === 'womens-trouser-qa90' ||
+      promptId === 'mens-pants-qa90' ||
+      promptId === 'mens-bottoms-qa90'
+    ) {
+      prompts['Prompt Description'] =
+        `${base}\n\nEverlane bottoms facts: ${everlaneHint.copyFacts.join(' ')}`.trim();
     }
   }
   const taxonomy = resolveShopifyCategoryWithSuggest(
