@@ -220,7 +220,9 @@ export function BatchTab() {
   }
 
   function onPasteEvent(raw: string) {
-    const { text, trimmed, deduped } = normalizePasteUrls(raw, urlCap);
+    const existing = pasteText.trim();
+    const merged = existing ? `${existing}\n${raw.trim()}` : raw;
+    const { text, trimmed, deduped } = normalizePasteUrls(merged, urlCap);
     lastNormalizedPaste.current = text;
     setPasteText(text);
     resetReport();
@@ -509,7 +511,7 @@ export function BatchTab() {
               }}
               placeholder={
                 batchMode === 'quick'
-                  ? `Paste up to ${BATCH_QUICK_MAX} product URLs (messy paste OK — we split to one per line)\nhttps://www.everlane.com/products/…`
+                  ? `One URL per line — or paste another URL anytime (appends, does not replace)\nhttps://www.everlane.com/products/…`
                   : 'https://www.fashionnova.com/products/…\nhttps://www.everlane.com/products/…, women'
               }
               spellCheck={false}
