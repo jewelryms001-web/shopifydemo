@@ -1267,12 +1267,6 @@ export async function computeProductEnrichment(
     } else if (promptId === 'mens-shirt-qa90' || promptId === 'womens-top-qa90') {
       prompts['Prompt Description'] =
         `${base}\n\nEverlane shirt facts: ${everlaneHint.copyFacts.join(' ')}`.trim();
-    } else if (promptId === 'mens-sweater-qa90' && everlaneHint.copyFacts?.length) {
-      const baseDesc = prompts['Prompt Description'] || '';
-      if (!baseDesc.includes('Everlane sweater facts') && !baseDesc.includes('Everlane hoodie')) {
-        prompts['Prompt Description'] =
-          `${baseDesc}\n\nEverlane hoodie/sweater facts: ${everlaneHint.copyFacts.join(' ')}`.trim();
-      }
     }
   }
   const taxonomy = resolveShopifyCategoryWithSuggest(
