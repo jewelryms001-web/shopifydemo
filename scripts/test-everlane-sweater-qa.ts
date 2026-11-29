@@ -33,5 +33,15 @@ const sourceTitle = 'The Cashmere Crew | Soft Stripe';
   assert.equal(menSwtr.matched.promptId, 'mens-sweater-qa90');
   assert.match(menSwtr.enrichment['Prompt Description'] || '', /cashmere/i);
 
+  const halfZip = await computeProductEnrichment(
+    'https://www.everlane.com/products/f-swtr-boi-hzip-ls-pch',
+    { title: 'The Half-Zip Sweater in Luxe Merino | Pale Peach' },
+  );
+  assert.equal(halfZip.matched.promptId, 'womens-sweater-qa90');
+  const halfDesc = halfZip.enrichment['Prompt Description'] || '';
+  assert.match(halfDesc, /half-zip/i, 'half-zip fact required for hzip slug');
+  assert.match(halfDesc, /merino/i, 'merino fact required for Luxe Merino title');
+  assert.match(halfDesc, /NOT full-zip/i);
+
   console.log('everlane sweater QA tests passed');
 })();

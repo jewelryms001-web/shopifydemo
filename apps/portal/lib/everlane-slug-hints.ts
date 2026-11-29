@@ -76,6 +76,10 @@ function everlaneSweaterCopyFacts(slug: string, sourceTitle = ''): string[] {
       'Everlane slug/token ecm or title cashmere: keep cashmere in title, body, and tags — do not shrink to generic knit only.',
     );
   }
+  const halfZip =
+    /(?:^|-)hzip(?:-|$)/.test(slug) ||
+    hay.includes('half-zip') ||
+    hay.includes('half zip');
   const fullZip =
     /(?:^|-)fzip(?:-|$)/.test(slug) ||
     hay.includes('full zip') ||
@@ -83,8 +87,21 @@ function everlaneSweaterCopyFacts(slug: string, sourceTitle = ''): string[] {
     hay.includes('fullzip');
   const crew =
     /(?:^|-)cr(?:-|$)/.test(slug) ||
-    (hay.includes('crew') && !hay.includes('cardigan'));
-  if (fullZip) {
+    (hay.includes('crew') && !hay.includes('cardigan') && !halfZip && !fullZip);
+  const merinoOnly =
+    (hay.includes('merino') || hay.includes('luxe merino')) &&
+    !/(?:^|-)ecm(?:-|$)/.test(slug) &&
+    !hay.includes('cashmere');
+  if (halfZip || hay.includes('half-zip sweater')) {
+    facts.push(
+      'Half-zip knit (hzip slug or “Half-Zip” in title): use half-zip / zip-neck wording — NOT full-zip, NOT cashmere unless ecm slug or source says cashmere.',
+    );
+    if (merinoOnly) {
+      facts.push(
+        'Luxe Merino / merino wool from scrape — name merino or wool in title, tags, and body; oversized or relaxed fit when stated; cropped length when stated.',
+      );
+    }
+  } else if (fullZip) {
     facts.push('Full-zip knit: cardigan or zip-front wording is allowed when factual.');
   } else if (crew) {
     facts.push(
