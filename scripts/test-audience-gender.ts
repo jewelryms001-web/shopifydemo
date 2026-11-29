@@ -34,6 +34,23 @@ assert.equal(men.lookupGender, 'men');
   assert.equal(everlaneMen.lookupGender, 'men');
   assert.equal(everlaneMen.audienceSource, 'url');
 
+  const everlaneFPuffer =
+    'https://www.everlane.com/products/f-otwr-mlc-puff-sht-blk';
+  const everlaneF = resolveLookupGender(everlaneFPuffer, 'auto');
+  assert.equal(everlaneF.lookupGender, 'women');
+  assert.equal(everlaneF.audienceSource, 'url');
+  assert.equal(everlaneF.canRun, true);
+
+  const { enrichment: puffPack, matched: puffMatch } = await computeProductEnrichment(
+    everlaneFPuffer,
+    { title: 'EverPuff™ Cloud Short Puffer | Black' },
+  );
+  assert.equal(puffMatch.detectedFromUrl, 'women');
+  assert.equal(puffMatch.audienceSource, 'url');
+  assert.equal(puffPack.Collection, 'womens-outerwear');
+  assert.equal(puffPack['Prompt ID'], 'womens-outerwear-qa90');
+  assert.match(puffPack['Shopify Category'] || '', /aa-1-10-2-9/);
+
   const { enrichment: evEnrich } = await computeProductEnrichment(everlaneMenSweater, {
     audienceGender: 'men',
   });

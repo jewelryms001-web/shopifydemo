@@ -483,13 +483,16 @@ function resolveShopifyCategoryGid(
   if (kw) candidates.push(kw);
   const cat = productCategory.toLowerCase();
   const u = url.toLowerCase();
+  const puffHint = u.includes('puff') || cat.includes('puffer');
+  if (puffHint) candidates.unshift('puffer', 'puff');
   if (u.includes('trucker') || cat.includes('trucker')) candidates.unshift('trucker');
   if (u.includes('blazer') || cat.includes('blazer')) candidates.unshift('blazer');
   const everlaneJktSlug = /(?:^|[-/])jkt(?:[-/]|$)/.test(u);
   if (
-    everlaneJktSlug ||
-    u.includes('jacket') ||
-    (cat.includes('outerwear') && cat.includes('jacket'))
+    !puffHint &&
+    (everlaneJktSlug ||
+      u.includes('jacket') ||
+      (cat.includes('outerwear') && cat.includes('jacket') && !cat.includes('puffer')))
   ) {
     candidates.unshift('jacket', 'coat', 'field-jacket');
   }
@@ -515,7 +518,7 @@ function resolveShopifyCategoryGid(
   if (cat.includes('t-shirt') || cat.includes('tee')) candidates.push('t-shirt', 'tshirt');
   if (cat.includes('hoodie') || cat.includes('fleece') || cat.includes('sweatshirt'))
     candidates.push('hoodie', 'sweatshirt');
-  if (cat.includes('jacket') || cat.includes('coat')) candidates.push('jacket', 'coat');
+  if (!puffHint && (cat.includes('jacket') || cat.includes('coat'))) candidates.push('jacket', 'coat');
   if (cat.includes('shoe') || cat.includes('sneaker') || cat.includes('boot'))
     candidates.push('sneaker', 'shoe');
   if (cat.includes('bag')) candidates.push('bag');
@@ -1242,12 +1245,15 @@ export async function computeProductEnrichment(
   const variant = resolveVariantPreset(variantProfile, productCategory, url);
   const promptId = resolvePromptId(productCategory, url, lookupGender, collection);
   const prompts = promptFields(promptId);
-  if (
-    everlaneHint?.copyFacts?.length &&
-    (promptId === 'womens-sweater-qa90' || promptId === 'mens-sweater-qa90')
-  ) {
+  if (everlaneHint?.copyFacts?.length) {
     const base = prompts['Prompt Description'] || '';
-    prompts['Prompt Description'] = `${base}\n\nEverlane sweater facts: ${everlaneHint.copyFacts.join(' ')}`.trim();
+    if (promptId === 'womens-sweater-qa90' || promptId === 'mens-sweater-qa90') {
+      prompts['Prompt Description'] =
+        `${base}\n\nEverlane sweater facts: ${everlaneHint.copyFacts.join(' ')}`.trim();
+    } else if (promptId === 'womens-outerwear-qa90' || promptId === 'mens-outerwear-qa90') {
+      prompts['Prompt Description'] =
+        `${base}\n\nEverlane outerwear facts: ${everlaneHint.copyFacts.join(' ')}`.trim();
+    }
   }
   const taxonomy = resolveShopifyCategoryWithSuggest(
     typeRow,

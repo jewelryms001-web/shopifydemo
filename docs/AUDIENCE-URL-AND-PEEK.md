@@ -21,6 +21,7 @@ Current rules (pathname + handle) also match:
 - **`/women-`**, **`/women/`**, **`/womens-`**, **`/womens/`**
 - Same idea for **men**, **kids**, **boys**, **girls**, **children**
 - **`womens-`** / **`mens-`** in product handles (e.g. Tecovas)
+- Everlane short slugs: **`/products/f-…`** → women, **`/products/m-…`** → men (e.g. `f-otwr-…`, `m-swtr-…`)
 
 **Women is checked before men** so paths like `/women-…` never hit men patterns.
 
