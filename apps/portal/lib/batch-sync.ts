@@ -1,4 +1,6 @@
+import { continueBatchDispatch } from './batch-dispatch';
 import type { BatchItemRow, BatchSummary } from './batches-pg';
+import { getIntegrationMode } from './integration';
 import { getBatchWithItems } from './batches-pg';
 import { findSheetRowByUrl, sheetsConfigured } from './google-sheets';
 import { finalizeJobFromSheetRow } from './job-sheet-finalize';
@@ -55,6 +57,11 @@ export async function syncBatchProgress(batchId: string): Promise<{
   const prisma = getPrisma();
   if (!prisma) return null;
 
+  const batchMeta = await prisma.batch.findUnique({
+    where: { id: batchId },
+    select: { created_by_qa_user_id: true, status: true },
+  });
+
   if (sheetsConfigured()) {
     const items = await prisma.batchItem.findMany({
       where: { batch_id: batchId },
@@ -96,13 +103,37 @@ export async function syncBatchProgress(batchId: string): Promise<{
     });
     const complete = fresh.filter((i) => i.status === 'complete').length;
     const failed = fresh.filter((i) => i.status === 'failed').length;
-    const still = fresh.some((i) => i.status === 'pending' || i.status === 'queued' || i.status === 'running');
+    const pending = fresh.filter((i) => i.status === 'pending').length;
+    const inFlight = fresh.filter((i) => i.status === 'queued' || i.status === 'running').length;
+    const stillActive = pending > 0 || inFlight > 0;
+
+    if (
+      batchMeta?.created_by_qa_user_id &&
+      pending > 0 &&
+      getIntegrationMode() === 'n8n'
+    ) {
+      try {
+        await continueBatchDispatch(batchId, batchMeta.created_by_qa_user_id);
+      } catch (e) {
+        console.error('[syncBatchProgress] continue dispatch', batchId, e);
+      }
+    }
+
+    const freshAfter = await prisma.batchItem.findMany({
+      where: { batch_id: batchId },
+      select: { status: true },
+    });
+    const complete2 = freshAfter.filter((i) => i.status === 'complete').length;
+    const failed2 = freshAfter.filter((i) => i.status === 'failed').length;
+    const still2 = freshAfter.some((i) =>
+      ['pending', 'queued', 'running'].includes(i.status),
+    );
     await prisma.batch.update({
       where: { id: batchId },
       data: {
-        complete_count: complete,
-        failed_count: failed,
-        status: still ? 'running' : complete + failed > 0 ? 'complete' : 'ready',
+        complete_count: complete2,
+        failed_count: failed2,
+        status: still2 ? 'running' : complete2 + failed2 > 0 ? 'complete' : stillActive ? 'running' : 'ready',
       },
     });
   }

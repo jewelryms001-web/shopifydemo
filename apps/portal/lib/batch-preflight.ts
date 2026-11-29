@@ -1,6 +1,7 @@
 import { rerunRowSet, rowsFromUploadBody, type BatchUploadBody } from './batch-request';
 import {
   applyPeeksToReport,
+  batchMaxUrlsForRequest,
   rowsToPeek,
   validateBatchRows,
   type BatchValidationReport,
@@ -26,6 +27,7 @@ export async function runBatchPreflight(
   body: BatchUploadBody,
   opts: { deadlineMs?: number; concurrency?: number } = {},
 ): Promise<BatchPreflight> {
+  const recheck = Boolean(body.recheck);
   const { rows, source, error } = rowsFromUploadBody(body);
   const peeks = new Map<number, ProductPeek>();
   if (error && rows.length === 0) {
@@ -36,7 +38,8 @@ export async function runBatchPreflight(
   const live = dbChecked
     ? await lookupLiveUrls(rows.map((r) => r.url))
     : { running: new Set<string>(), done: new Map() };
-  let report = validateBatchRows(rows, live, { rerunRows: rerunRowSet(body) });
+  const maxUrls = batchMaxUrlsForRequest(body.mode, source);
+  let report = validateBatchRows(rows, live, { maxUrls, rerunRows: rerunRowSet(body) });
 
   if (body.peek !== false && report.blockingErrors.every((e) => e.startsWith('Nothing to run'))) {
     const targets = rowsToPeek(report);
@@ -50,7 +53,10 @@ export async function runBatchPreflight(
             titleHint: r.titleHint,
           },
         })),
-        { concurrency: opts.concurrency ?? 6, deadlineMs: opts.deadlineMs ?? 40_000 },
+        {
+          concurrency: opts.concurrency ?? 6,
+          deadlineMs: recheck ? 12_000 : opts.deadlineMs ?? 40_000,
+        },
       );
       for (const [k, v] of results) peeks.set(Number(k), v);
       report = applyPeeksToReport(report, peeks);

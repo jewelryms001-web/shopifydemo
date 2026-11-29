@@ -5,7 +5,11 @@ import {
   type BatchInputRow,
 } from './batch-validate';
 
+export type BatchUploadMode = 'quick' | 'full';
+
 export type BatchUploadBody = {
+  /** Quick test = paste, max 5 URLs; full = CSV or paste up to 30. */
+  mode?: BatchUploadMode;
   /** Raw CSV text (client reads the file and sends its contents). */
   csv?: string;
   /** Paste box: one URL per line. */
@@ -18,6 +22,8 @@ export type BatchUploadBody = {
   audienceOverrides?: Record<string, string>;
   /** Skip the page peek (pure validation only). Default: peek. */
   peek?: boolean;
+  /** Re-run validation; page peeks use the in-process cache when still warm. */
+  recheck?: boolean;
   name?: string;
 };
 

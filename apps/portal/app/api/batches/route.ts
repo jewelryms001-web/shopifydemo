@@ -27,7 +27,7 @@ export async function GET() {
 
 /**
  * Re-validates server-side (the report from /validate is never trusted), saves the batch, then
- * sends each Will-run URL to n8n (sheet prep + webhook), one after another.
+ * starts Will-run URLs toward n8n (sheet prep + webhook), respecting batch concurrency_limit.
  */
 export async function POST(req: Request) {
   const auth = await requireQaSession();
@@ -63,6 +63,7 @@ export async function POST(req: Request) {
       source,
       rows: report.rows,
       createdByQaUserId: auth,
+      batchMode: body.mode === 'full' ? 'full' : body.mode === 'quick' || source === 'paste' ? 'quick' : 'full',
     });
     const dispatch =
       getIntegrationMode() === 'n8n' && report.counts.willRun > 0

@@ -1,6 +1,10 @@
 import type { Prisma } from '@prisma/client';
 import type { BatchValidatedRow, LiveUrlLookup } from './batch-validate';
-import { normalizeBatchUrl } from './batch-validate';
+import {
+  fullBatchConcurrencyLimit,
+  normalizeBatchUrl,
+  quickBatchConcurrencyLimit,
+} from './batch-validate';
 import { getPrisma } from './prisma';
 import type { ProductPeek } from './product-peek-types';
 import type { ProductRecord } from './product-types';
@@ -115,6 +119,8 @@ export async function createBatchFromReport(input: {
   rows: BatchValidatedRow[];
   createdByQaUserId: string;
   tenantId?: string;
+  /** quick = paste test (≤5); full = CSV / large paste. */
+  batchMode?: 'quick' | 'full';
 }): Promise<BatchSummary> {
   const prisma = getPrisma();
   if (!prisma) throw new Error('DATABASE_URL not set');
@@ -157,7 +163,10 @@ export async function createBatchFromReport(input: {
         status: 'ready',
         source: input.source,
         total_count: runnable.length,
-        concurrency_limit: 1,
+        concurrency_limit:
+          input.batchMode === 'quick' || input.source === 'paste'
+            ? quickBatchConcurrencyLimit()
+            : fullBatchConcurrencyLimit(),
       },
       include: { created_by: { select: { display_name: true } } },
     });
