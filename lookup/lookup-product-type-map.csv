@@ -24,6 +24,8 @@ jkt,any,4,women,Women > Outerwear > Jacket,clothing_alpha,womens-outerwear,jacke
 jkt,any,4,men,Men > Outerwear > Jacket,clothing_alpha,mens-outerwear,jacket,Everlane slug jkt
 jacket,any,10,women,Women > Outerwear > Jacket,clothing_alpha,womens-outerwear,jacket,
 coat,any,10,women,Women > Outerwear > Coat,clothing_alpha,womens-outerwear,coat,
+long-liner,url,6,women,Women > Outerwear > Jacket,clothing_alpha,womens-outerwear,jacket,Everlane ReNew liner — beats crew-neck tee peek
+liner,url,5,women,Women > Outerwear > Jacket,clothing_alpha,womens-outerwear,jacket,Slug *-liner-*
 blazer,any,8,women,Women > Outerwear > Blazer,clothing_alpha,womens-outerwear,blazer,Blazers taxonomy — not Sport Jackets
 blazer,title,7,women,Women > Outerwear > Blazer,clothing_alpha,womens-outerwear,blazer,Title/slug oversized blazer
 hoodie,any,10,women,Women > Outerwear > Hoodie,clothing_alpha,womens-outerwear,jacket,

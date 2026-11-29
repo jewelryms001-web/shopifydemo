@@ -650,6 +650,18 @@ function keywordMatches(
     return hay.includes('fleece');
   }
 
+  if (kw === 'crew' || kw === 'crew neck') {
+    const u = url.toLowerCase();
+    if (/(?:^|-)liner(?:-|$)/.test(u) || u.includes('long-liner') || /\bjacket\b/.test(u)) {
+      return false;
+    }
+  }
+
+  if (kw === 'tee' || kw === 't-shirt') {
+    const u = url.toLowerCase();
+    if (/(?:^|-)liner(?:-|$)/.test(u) || u.includes('long-liner')) return false;
+  }
+
   // “shirt” must not match t-shirt / sweatshirt (Skims long-sleeve tee titles & slugs).
   if (kw === 'shirt' || kw === 'shirts') {
     if (/\bt[- ]?shirts?\b/.test(hay) || /\bsweatshirts?\b/.test(hay) || /(?:^|\/|-)t-shirt/.test(hay)) {

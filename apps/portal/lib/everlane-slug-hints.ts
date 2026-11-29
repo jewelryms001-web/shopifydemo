@@ -36,6 +36,21 @@ function everlaneOuterwearProductType(
 function everlaneOuterwearCopyFacts(slug: string, sourceTitle = ''): string[] {
   const hay = `${slug} ${sourceTitle}`.toLowerCase();
   const facts: string[] = [];
+  const isBlazer = hay.includes('blazer');
+  if (isBlazer) {
+    facts.push(
+      'Blazer (tencel, wool, herringbone, double-breasted): title and body must stay blazer/structured jacket — paraphrase lapels, button stance, lining, pockets, fabric hand.',
+      'FORBIDDEN verbatim Everlane blazer copy: reuse of source title word chains (e.g. “Double-Breasted Blazer in Light Gray Stripes”), pipe-colour title pattern, 4+ consecutive words from Source Title (FAIL_COPY).',
+      'Use a new title spine: material + blazer + closure + colour — not the PDP title order.',
+    );
+  }
+  const isLiner = slug.includes('long-liner') || /(?:^|-)liner(?:-|$)/.test(slug) || /\blong liner\b/.test(hay);
+  if (isLiner) {
+    facts.push(
+      'ReNew long liner is a lightweight recycled nylon jacket/liner layer — NOT a t-shirt, NOT “crew neck long tee”.',
+      'Title must reference liner or lightweight jacket; mention ReNew/recycled insulation when factual.',
+    );
+  }
   const isPuff =
     slug.includes('puff') || /\bpuffer\b/.test(hay) || hay.includes('everpuff');
   if (isPuff) {
@@ -61,7 +76,13 @@ function withOuterwearCopyFacts<T extends EverlaneSlugHint>(
   slug: string,
   sourceTitle?: string,
 ): T {
-  if (!/(?:^|-)otwr(?:-|$)/.test(slug) && !/^f-otwr/.test(slug) && !/^m-otwr/.test(slug)) {
+  const isOtwr =
+    /(?:^|-)otwr(?:-|$)/.test(slug) || /^f-otwr/.test(slug) || /^m-otwr/.test(slug);
+  const isReadableOuterwear =
+    slug.includes('blazer') ||
+    slug.includes('long-liner') ||
+    /(?:^|-)liner(?:-|$)/.test(slug);
+  if (!isOtwr && !isReadableOuterwear) {
     return hint;
   }
   const copyFacts = everlaneOuterwearCopyFacts(slug, sourceTitle);
@@ -228,6 +249,32 @@ export function resolveEverlaneSlugHints(
         variant_profile: 'clothing_alpha',
         collection_handle: 'womens-intimates',
       };
+    }
+    if (slug.includes('blazer')) {
+      return withOuterwearCopyFacts(
+        {
+          ...tok('blazer'),
+          product_type: everlaneOuterwearProductType('women', slug, sourceTitle),
+          variant_profile: 'clothing_alpha',
+          collection_handle: 'womens-outerwear',
+          reason: 'Everlane womens blazer slug',
+        },
+        slug,
+        sourceTitle,
+      );
+    }
+    if (slug.includes('long-liner') || /(?:^|-)liner(?:-|$)/.test(slug)) {
+      return withOuterwearCopyFacts(
+        {
+          ...tok('liner'),
+          product_type: 'Women > Outerwear > Jacket',
+          variant_profile: 'clothing_alpha',
+          collection_handle: 'womens-outerwear',
+          reason: 'Everlane long liner jacket (not tee)',
+        },
+        slug,
+        sourceTitle,
+      );
     }
     if (
       (/(?:^|-)jkt(?:-|$)/.test(slug) || slug.includes('-jkt-')) &&

@@ -25,5 +25,28 @@ const sourceDesc =
   assert.match(promptDesc, /Everlane outerwear facts/i);
   assert.match(promptDesc, /hold in heat|funnel neck/i);
 
+  const tencelBlazer = await computeProductEnrichment(
+    'https://www.everlane.com/products/womens-tencel-double-breasted-blazer-heather-steel',
+    {
+      audienceGender: 'women',
+      title: 'Double-Breasted Blazer in Light Gray Stripes',
+    },
+  );
+  assert.equal(tencelBlazer.matched.promptId, 'womens-outerwear-qa90');
+  assert.match(tencelBlazer.enrichment['Prompt Description'] || '', /FAIL_COPY|Double-Breasted Blazer/i);
+  assert.match(tencelBlazer.enrichment['Prompt Description'] || '', /Everlane outerwear facts/i);
+
+  const longLiner = await computeProductEnrichment(
+    'https://www.everlane.com/products/womens-renew-long-liner-black',
+    {
+      audienceGender: 'women',
+      title: 'The ReNew Long Liner | Black',
+      description: 'Crew neck long liner recycled nylon',
+    },
+  );
+  assert.equal(longLiner.matched.promptId, 'womens-outerwear-qa90', longLiner.matched.promptId);
+  assert.equal(longLiner.enrichment.Collection, 'womens-outerwear');
+  assert.match(longLiner.enrichment['Prompt Description'] || '', /NOT a t-shirt|long liner/i);
+
   console.log('everlane puffer QA tests passed');
 })();
