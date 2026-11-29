@@ -17,6 +17,10 @@ const TITLE_JACCARD_STOP = new Set([
   'cotton', 'organic', 'twill', 'denim', 'wool', 'linen', 'nylon', 'polyester',
   'hoodie', 'hoodies', 'parka', 'bomber', 'blazer', 'blazers', 'windbreaker', 'trench', 'puffer',
   'stretch', 'beige', 'birch', 'single', 'breasted', 'lined',
+  // Sweaters — factual type/yarn/neckline words repeat in accurate paraphrase titles
+  'sweater', 'sweaters', 'cashmere', 'merino', 'crew', 'knit', 'knitwear', 'pullover',
+  'cardigan', 'slim', 'stripe', 'striped', 'wool', 'fleece', 'rollneck', 'turtleneck',
+  'neck',
 ]);
 
 function stripTitleColorSuffix(title) {
