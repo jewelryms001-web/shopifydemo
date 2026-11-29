@@ -115,6 +115,24 @@ function withSweaterCopyFacts<T extends EverlaneSlugHint>(hint: T, slug: string,
   return copyFacts.length ? { ...hint, copyFacts } : hint;
 }
 
+function everlaneHoodieCopyFacts(slug: string, sourceTitle = ''): string[] {
+  const hay = `${slug} ${sourceTitle}`.toLowerCase();
+  const facts = [
+    'Do not mirror Everlane title pattern "Product Name | Color" — use a new structure (e.g. lead with colour + garment type).',
+    'FORBIDDEN high-overlap title phrases from source: Luxe Fleece, Full-Zip Hoodie, Off Duty, Twill Terry, pipe-colour split title.',
+    'No 6+ consecutive words from Source Title or Source Description (FAIL_COPY / title Jaccard).',
+  ];
+  if (/\bfull[- ]?zip\b/.test(hay) || hay.includes('fullzip')) {
+    facts.push('Full-zip: say zip-front hoodie when factual; do not copy "Luxe Fleece" marketing line.');
+  }
+  return facts;
+}
+
+function withHoodieCopyFacts<T extends EverlaneSlugHint>(hint: T, slug: string, sourceTitle?: string): T {
+  const copyFacts = everlaneHoodieCopyFacts(slug, sourceTitle);
+  return { ...hint, copyFacts: [...(hint.copyFacts ?? []), ...copyFacts] };
+}
+
 function productSlug(url: string): string {
   const u = url.toLowerCase();
   const i = u.indexOf('/products/');
@@ -419,13 +437,17 @@ export function resolveEverlaneSlugHints(
       !slug.includes('jkt') &&
       !/^m-otwr/.test(slug)
     ) {
-      return {
-        ...tok('hoodie'),
-        product_type: 'Men > Outerwear > Sweatshirt',
-        variant_profile: 'clothing_alpha',
-        collection_handle: 'mens-sweaters',
-        reason: 'Everlane hoodie/fleece title slug → mens-sweaters',
-      };
+      return withHoodieCopyFacts(
+        {
+          ...tok('hoodie'),
+          product_type: 'Men > Outerwear > Sweatshirt',
+          variant_profile: 'clothing_alpha',
+          collection_handle: 'mens-sweaters',
+          reason: 'Everlane hoodie/fleece title slug → mens-sweaters',
+        },
+        slug,
+        sourceTitle,
+      );
     }
   }
 
