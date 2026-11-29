@@ -1,0 +1,37 @@
+#!/usr/bin/env npx tsx
+import assert from 'node:assert/strict';
+import { computeProductEnrichment } from '../apps/portal/lib/lookup-enrich';
+
+const everlaneCashmereCrew =
+  'https://www.everlane.com/products/f-swtr-ecm-cr-ls-obstrip';
+const sourceTitle = 'The Cashmere Crew | Soft Stripe';
+
+(async () => {
+  const pack = await computeProductEnrichment(everlaneCashmereCrew, {
+    title: sourceTitle,
+    description: 'Our best-selling cashmere crew with a doubled neckline.',
+  });
+
+  assert.equal(pack.matched.promptId, 'womens-sweater-qa90');
+  assert.equal(pack.enrichment.Collection, 'womens-sweaters');
+  assert.match(pack.enrichment.Type, /Sweater/i);
+  assert.ok(
+    pack.matched.everlaneSlugTokens.includes('swtr'),
+    'expected swtr slug token',
+  );
+
+  const promptDesc = pack.enrichment['Prompt Description'] || '';
+  assert.match(promptDesc, /cashmere/i, 'prompt should require cashmere fact');
+  assert.match(promptDesc, /cardigan/i, 'prompt should forbid cardigan on crew');
+  assert.match(promptDesc, /FAIL_COPY|6\+ consecutive/i);
+  assert.match(promptDesc, /stripe/i);
+
+  const menSwtr = await computeProductEnrichment(
+    'https://www.everlane.com/products/m-swtr-ecm-cr-ls-dgrn',
+    { title: 'The Cashmere Crew Sweater' },
+  );
+  assert.equal(menSwtr.matched.promptId, 'mens-sweater-qa90');
+  assert.match(menSwtr.enrichment['Prompt Description'] || '', /cashmere/i);
+
+  console.log('everlane sweater QA tests passed');
+})();

@@ -35,6 +35,7 @@ jobs:
           npx tsx scripts/test-audience-gender.ts
           npx tsx scripts/test-taxonomy-suggest.ts
           npx tsx scripts/test-lookup-title-hint.ts
+          npx tsx scripts/test-everlane-sweater-qa.ts
           npx tsx scripts/test-run-history-timing.ts
 
       - name: Validate Shopify taxonomy GID map

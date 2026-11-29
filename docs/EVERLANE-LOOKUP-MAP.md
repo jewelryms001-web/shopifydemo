@@ -44,6 +44,16 @@ Maps [everlane.com](https://www.everlane.com/) nav to **sheet / portal** fields.
 | blazer | aa-1-10-2-18 | Blazers |
 | field-jacket | aa-1-10-2-13 | Trench Coats (configured) |
 | sweater / swtr | aa-1-13-12 | Sweaters |
+
+### Everlane short slug tokens (sweaters)
+
+| Token | Meaning | QA hint |
+|-------|---------|---------|
+| `ecm` | Cashmere | Keep “cashmere” in copy — do not genericize to “knit” only |
+| `cr` | Crew neck pullover | No “cardigan” unless `fzip` or source says cardigan |
+| `fzip` | Full zip | Cardigan / zip-front language OK |
+| `ls` | Long sleeve | Match sleeve length in title and alt |
+| `obstrip` | Stripe pattern | Mention stripe when factual |
 | sweatshirt | aa-1-13-14 | Sweatshirts |
 | jacket (generic) | aa-1-10-2-11 | Sport Jackets |
 

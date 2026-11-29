@@ -9,7 +9,56 @@ export type EverlaneSlugHint = {
   /** Tokens we matched in the URL (for preview highlighting). */
   slugTokens: string[];
   reason: string;
+  /** Extra QA instructions appended to sweater prompt descriptions. */
+  copyFacts?: string[];
 };
+
+function everlaneSweaterCopyFacts(slug: string, sourceTitle = ''): string[] {
+  const hay = `${slug} ${sourceTitle}`.toLowerCase();
+  const facts: string[] = [];
+  if (/(?:^|-)ecm(?:-|$)/.test(slug) || hay.includes('cashmere')) {
+    facts.push(
+      'Everlane slug/token ecm or title cashmere: keep cashmere in title, body, and tags — do not shrink to generic knit only.',
+    );
+  }
+  const fullZip =
+    /(?:^|-)fzip(?:-|$)/.test(slug) ||
+    hay.includes('full zip') ||
+    hay.includes('full-zip') ||
+    hay.includes('fullzip');
+  const crew =
+    /(?:^|-)cr(?:-|$)/.test(slug) ||
+    (hay.includes('crew') && !hay.includes('cardigan'));
+  if (fullZip) {
+    facts.push('Full-zip knit: cardigan or zip-front wording is allowed when factual.');
+  } else if (crew) {
+    facts.push(
+      'Crew-neck pullover (cr slug or crew in title): forbidden — cardigan in title, tags, or description unless source explicitly says cardigan.',
+    );
+  }
+  if (/(?:^|-)ls(?:-|$)/.test(slug) || hay.includes('long sleeve') || hay.includes('long-sleeve')) {
+    facts.push('Long sleeve — match sleeve length in title and image alt.');
+  }
+  if (slug.includes('obstrip') || hay.includes('stripe')) {
+    facts.push('Striped pattern — mention stripe/striped when factual from scrape or slug.');
+  }
+  if (slug.includes('slim') || /(?:^|-)slm(?:-|$)/.test(slug)) {
+    facts.push('Slim fit silhouette — paraphrase slim fit; do not copy Everlane marketing phrases.');
+  }
+  facts.push(
+    'FORBIDDEN verbatim Everlane sweater copy: best-selling, doubled neckline, thoughtful construction, pass it down, wear it forever, our softest.',
+  );
+  facts.push('No 6+ consecutive words from Source Title or Source Description (FAIL_COPY threshold).');
+  return facts;
+}
+
+function withSweaterCopyFacts<T extends EverlaneSlugHint>(hint: T, slug: string, sourceTitle?: string): T {
+  if (!/(?:^|-)swtr(?:-|$)/.test(slug) && !/^f-swtr/.test(slug) && !/^m-swtr/.test(slug)) {
+    return hint;
+  }
+  const copyFacts = everlaneSweaterCopyFacts(slug, sourceTitle);
+  return copyFacts.length ? { ...hint, copyFacts } : hint;
+}
 
 function productSlug(url: string): string {
   const u = url.toLowerCase();
@@ -25,6 +74,7 @@ function productSlug(url: string): string {
 export function resolveEverlaneSlugHints(
   url: string,
   lookupGender: AudienceGender | null,
+  sourceTitle?: string,
 ): EverlaneSlugHint | null {
   const u = url.toLowerCase();
   if (!u.includes('everlane.com')) return null;
@@ -79,12 +129,16 @@ export function resolveEverlaneSlugHints(
       };
     }
     if (/^f-swtr/.test(slug) || /(?:^|-)swtr(?:-|$)/.test(slug)) {
-      return {
-        ...tok('swtr'),
-        product_type: 'Women > Tops > Sweater',
-        variant_profile: 'clothing_alpha',
-        collection_handle: 'womens-sweaters',
-      };
+      return withSweaterCopyFacts(
+        {
+          ...tok('swtr'),
+          product_type: 'Women > Tops > Sweater',
+          variant_profile: 'clothing_alpha',
+          collection_handle: 'womens-sweaters',
+        },
+        slug,
+        sourceTitle,
+      );
     }
     if (/^f-drs/.test(slug) || /(?:^|-)drs(?:-|$)/.test(slug)) {
       return {
@@ -179,15 +233,19 @@ export function resolveEverlaneSlugHints(
   if (men) {
     if (/^m-swtr/.test(slug) || /(?:^|-)swtr(?:-|$)/.test(slug)) {
       const hoodieKnit = /\b(hoodie|fleece|fullzip|rollneck|crew)\b/.test(slug);
-      return {
-        ...tok('swtr'),
-        product_type: hoodieKnit ? 'Men > Outerwear > Sweatshirt' : 'Men > Outerwear > Sweatshirt',
-        variant_profile: 'clothing_alpha',
-        collection_handle: 'mens-sweaters',
-        reason: hoodieKnit
-          ? 'Everlane knit/hoodie → mens-sweaters'
-          : 'Everlane m-swtr → mens-sweaters',
-      };
+      return withSweaterCopyFacts(
+        {
+          ...tok('swtr'),
+          product_type: hoodieKnit ? 'Men > Outerwear > Sweatshirt' : 'Men > Outerwear > Sweatshirt',
+          variant_profile: 'clothing_alpha',
+          collection_handle: 'mens-sweaters',
+          reason: hoodieKnit
+            ? 'Everlane knit/hoodie → mens-sweaters'
+            : 'Everlane m-swtr → mens-sweaters',
+        },
+        slug,
+        sourceTitle,
+      );
     }
     if (/^m-otwr/.test(slug) || /(?:^|-)otwr(?:-|$)/.test(slug) || slug.includes('coach-jacket')) {
       return {

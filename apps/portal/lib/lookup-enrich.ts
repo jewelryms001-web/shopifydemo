@@ -1158,7 +1158,7 @@ export async function computeProductEnrichment(
   const titleOnly = opts?.title?.trim() || '';
   const descOnly = opts?.description?.trim() || '';
 
-  const everlaneHint = resolveEverlaneSlugHints(url, lookupGender);
+  const everlaneHint = resolveEverlaneSlugHints(url, lookupGender, titleOnly);
   const typeRowFull = pickBestMapRow(productTypes, url, lookupGender, searchText, titleOnly);
   const typeRowUrlTitle = pickBestMapRow(
     productTypes,
@@ -1242,6 +1242,13 @@ export async function computeProductEnrichment(
   const variant = resolveVariantPreset(variantProfile, productCategory, url);
   const promptId = resolvePromptId(productCategory, url, lookupGender, collection);
   const prompts = promptFields(promptId);
+  if (
+    everlaneHint?.copyFacts?.length &&
+    (promptId === 'womens-sweater-qa90' || promptId === 'mens-sweater-qa90')
+  ) {
+    const base = prompts['Prompt Description'] || '';
+    prompts['Prompt Description'] = `${base}\n\nEverlane sweater facts: ${everlaneHint.copyFacts.join(' ')}`.trim();
+  }
   const taxonomy = resolveShopifyCategoryWithSuggest(
     typeRow,
     productCategory,
