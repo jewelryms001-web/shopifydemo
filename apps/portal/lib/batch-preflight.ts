@@ -6,6 +6,7 @@ import {
   validateBatchRows,
   type BatchValidationReport,
 } from './batch-validate';
+import { reconcileTerminalJobsForUrls } from './batch-reconcile-jobs';
 import { lookupLiveUrls } from './batches-pg';
 import { peekMany, type ProductPeek } from './product-peek';
 import { postgresConfigured } from './prisma';
@@ -35,6 +36,9 @@ export async function runBatchPreflight(
   }
 
   const dbChecked = postgresConfigured();
+  if (dbChecked && rows.length > 0) {
+    await reconcileTerminalJobsForUrls(rows.map((r) => r.url));
+  }
   const live = dbChecked
     ? await lookupLiveUrls(rows.map((r) => r.url))
     : { running: new Set<string>(), done: new Map() };

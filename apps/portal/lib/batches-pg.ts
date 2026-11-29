@@ -25,16 +25,16 @@ export async function lookupLiveUrls(
   const unique = [...new Set(normalizedUrls.filter(Boolean))];
   if (!prisma || unique.length === 0) return { running, done };
 
-  const [liveJobs, liveItems, snapshots] = await Promise.all([
+  const [jobRows, itemRows, snapshots] = await Promise.all([
     prisma.productJob.findMany({
-      where: { status: { in: LIVE_JOB_STATUSES } },
-      select: { product_url: true },
+      select: { product_url: true, status: true, created_at: true },
       orderBy: { created_at: 'desc' },
-      take: 500,
+      take: 1500,
     }),
     prisma.batchItem.findMany({
-      where: { tenant_id: tenantId, status: { in: LIVE_ITEM_STATUSES }, normalized_url: { in: unique } },
-      select: { normalized_url: true },
+      where: { tenant_id: tenantId, normalized_url: { in: unique } },
+      select: { normalized_url: true, status: true, created_at: true },
+      orderBy: { created_at: 'desc' },
     }),
     prisma.runSheetSnapshot.findMany({
       orderBy: { created_at: 'desc' },
@@ -44,11 +44,25 @@ export async function lookupLiveUrls(
   ]);
 
   const wanted = new Set(unique);
-  for (const j of liveJobs) {
+
+  const latestJobByNorm = new Map<string, string>();
+  for (const j of jobRows) {
     const n = normalizeBatchUrl(j.product_url).normalized;
-    if (wanted.has(n)) running.add(n);
+    if (!wanted.has(n) || latestJobByNorm.has(n)) continue;
+    latestJobByNorm.set(n, j.status);
   }
-  for (const it of liveItems) running.add(it.normalized_url);
+  for (const [n, status] of latestJobByNorm) {
+    if (LIVE_JOB_STATUSES.includes(status as (typeof LIVE_JOB_STATUSES)[number])) running.add(n);
+  }
+
+  const latestItemByNorm = new Map<string, string>();
+  for (const it of itemRows) {
+    if (!wanted.has(it.normalized_url) || latestItemByNorm.has(it.normalized_url)) continue;
+    latestItemByNorm.set(it.normalized_url, it.status);
+  }
+  for (const [n, status] of latestItemByNorm) {
+    if (LIVE_ITEM_STATUSES.includes(status as (typeof LIVE_ITEM_STATUSES)[number])) running.add(n);
+  }
 
   for (const s of snapshots) {
     const n = normalizeBatchUrl(s.product_url).normalized;

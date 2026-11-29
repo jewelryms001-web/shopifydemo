@@ -444,9 +444,21 @@ export function validateBatchRows(
 
   const willRun = rows.filter((r) => r.willRun).length;
   if (duplicates > 0) warnings.push(`${duplicates} duplicate URL${duplicates === 1 ? '' : 's'} removed — first copy kept.`);
-  if (alreadyRunning > 0) warnings.push(`${alreadyRunning} URL${alreadyRunning === 1 ? '' : 's'} already running — skipped.`);
-  if (alreadyDone > 0) warnings.push(`${alreadyDone} URL${alreadyDone === 1 ? '' : 's'} finished earlier — skipped unless you tick Re-run.`);
-  if (blockingErrors.length === 0 && willRun === 0) {
+  if (alreadyRunning > 0) {
+    warnings.push(
+      `${alreadyRunning} URL${alreadyRunning === 1 ? '' : 's'} already running — skipped (wait for n8n, or click Recheck if the sheet already shows QA FAIL / DONE).`,
+    );
+  }
+  if (alreadyDone > 0) {
+    warnings.push(
+      `${alreadyDone} URL${alreadyDone === 1 ? '' : 's'} finished earlier — skipped unless you tick Re-run.`,
+    );
+  }
+  if (blockingErrors.length === 0 && willRun === 0 && alreadyRunning === submitted && submitted > 0) {
+    blockingErrors.push(
+      'Nothing to run — every URL still has an open job in Postgres. This is not a duplicate-paste issue. Wait for n8n to finish, then Recheck.',
+    );
+  } else if (blockingErrors.length === 0 && willRun === 0) {
     blockingErrors.push('Nothing to run — every row is invalid, duplicate, already running, or already done.');
   }
 
