@@ -241,7 +241,8 @@ async function loadLookupTablesFromDb() {
     let variants = normalizeVariantRows(asRows('variant_library'));
     if (
       !variantsUsable(variants) ||
-      !variants.some((v) => (v.preset_id || '') === 'uk-outerwear')
+      !variants.some((v) => (v.preset_id || '') === 'uk-outerwear') ||
+      !variants.some((v) => (v.preset_id || '') === 'uk-trousers')
     ) {
       variants = csv.variants;
     }
@@ -711,10 +712,60 @@ function buildSearchText(url: string, opts?: LookupEnrichOpts) {
   return [url, opts?.title, opts?.description].filter(Boolean).join(' ').trim();
 }
 
+function isJeanCategory(productCategory: string, url: string) {
+  const cat = productCategory.toLowerCase();
+  const u = url.toLowerCase();
+  return cat.includes('jean') || (cat.includes('denim') && /\/jeans?\//.test(u));
+}
+
+/** Alpha or numeric pants / skirts / shorts — not woven shirts (uk-shirts fallback). */
+function isBottomsGarmentCategory(
+  productCategory: string,
+  url: string,
+  collectionHandle = '',
+) {
+  const cat = productCategory.toLowerCase();
+  const coll = collectionHandle.toLowerCase();
+  const u = url.toLowerCase();
+  if (isJeanCategory(productCategory, url)) return false;
+  if (/\bshirt\b/.test(cat) && !cat.includes('sweatshirt')) return false;
+  const shorts =
+    (cat.includes('short') && !cat.includes('shirt') && !cat.includes('sleeve')) ||
+    (/\bshorts\b/.test(u) && !u.includes('short-sleeve') && !u.includes('shortsleeve'));
+  return (
+    cat.includes('pant') ||
+    cat.includes('trouser') ||
+    cat.includes('chino') ||
+    cat.includes('legging') ||
+    cat.includes('skirt') ||
+    shorts ||
+    coll.includes('bottoms') ||
+    coll === 'mens-pants' ||
+    coll === 'mens-bottoms' ||
+    /\/pant/.test(u) ||
+    /womens-.*-pant/.test(u)
+  );
+}
+
+function variantPresetRow(variants: Record<string, string>[], presetId: string) {
+  const pick = variants.find((v) => (v.preset_id || '') === presetId);
+  if (!pick) return null;
+  return {
+    variantPresetId: pick.preset_id || '',
+    option1Name: pick.option1_name || '',
+    option1Values: pick.option1_values || '',
+    option2Name: pick.option2_name || '',
+    option2Values: pick.option2_values || '',
+    option3Name: pick.option3_name || '',
+    option3Values: pick.option3_values || '',
+  };
+}
+
 function resolveVariantPreset(
   variantProfile: string,
   productCategory: string,
   url: string,
+  collectionHandle = '',
 ) {
   const { variants } = loadLookupTables();
   const profile = variantProfile.trim();
@@ -765,18 +816,21 @@ function resolveVariantPreset(
       !cat.includes('coat') &&
       !cat.includes('blazer'));
   if (isKnitSweater && profile === 'clothing_alpha') {
-    const knitPreset = variants.find((v) => (v.preset_id || '') === 'uk-sweaters');
-    if (knitPreset) {
-      return {
-        variantPresetId: knitPreset.preset_id || '',
-        option1Name: knitPreset.option1_name || '',
-        option1Values: knitPreset.option1_values || '',
-        option2Name: knitPreset.option2_name || '',
-        option2Values: knitPreset.option2_values || '',
-        option3Name: knitPreset.option3_name || '',
-        option3Values: knitPreset.option3_values || '',
-      };
-    }
+    const knit = variantPresetRow(variants, 'uk-sweaters');
+    if (knit) return knit;
+  }
+
+  if (profile === 'clothing_numeric' && isJeanCategory(productCategory, url)) {
+    const jeans = variantPresetRow(variants, 'uk-jeans');
+    if (jeans) return jeans;
+  }
+
+  if (
+    (profile === 'clothing_alpha' || profile === 'clothing_numeric') &&
+    isBottomsGarmentCategory(productCategory, url, collectionHandle)
+  ) {
+    const trousers = variantPresetRow(variants, 'uk-trousers');
+    if (trousers) return trousers;
   }
 
   const matches = variants.filter((v) => (v.match_profile || '') === profile);
@@ -1253,7 +1307,7 @@ export async function computeProductEnrichment(
     vendorMatch?.vendor ||
     String(opts?.pageVendor || '').trim() ||
     '';
-  const variant = resolveVariantPreset(variantProfile, productCategory, url);
+  const variant = resolveVariantPreset(variantProfile, productCategory, url, collection);
   const promptId = resolvePromptId(productCategory, url, lookupGender, collection);
   const prompts = promptFields(promptId);
   if (everlaneHint?.copyFacts?.length) {
