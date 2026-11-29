@@ -8,6 +8,7 @@ export type AudienceChoice = 'auto' | AudienceGender;
  * Examples that must match:
  * - `/collections/women-dresses/...` (LA Apparel — `women-dresses`, not `/women/`)
  * - `/products/womens-vintage-...` (Tecovas — `womens-` in handle)
+ * - Everlane short handles: `/products/f-…` (women), `/products/m-…` (men)
  * Order: women before men so `/women-…` never hits men rules.
  */
 export function detectGenderFromUrl(url: string): AudienceGender | null {
@@ -25,7 +26,8 @@ export function detectGenderFromUrl(url: string): AudienceGender | null {
     /\/women(?:\/|[-_])/.test(u) ||
     /\/womens(?:\/|[-_])/.test(u) ||
     /(?:^|[/?#&])womens[-_]/.test(u) ||
-    /\/mujer(?:\/|[-_])/.test(u)
+    /\/mujer(?:\/|[-_])/.test(u) ||
+    /\/products\/f-/i.test(path)
   ) {
     return 'women';
   }
@@ -286,6 +288,6 @@ export function resolveLookupGender(
     canRun: false,
     audienceSource: 'unset',
     message:
-      'This URL has no /men/, /women/, or /kids/ path. Choose Men, Women, or Kids before Run.',
+      'This URL has no audience path (e.g. /women/, /mens-, Everlane f-/m- slug). Choose Men, Women, or Kids before Run.',
   };
 }

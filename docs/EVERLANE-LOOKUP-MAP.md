@@ -7,7 +7,7 @@ Maps [everlane.com](https://www.everlane.com/) nav to **sheet / portal** fields.
 ## Rules
 
 - **Disclosure preset ID** should match **Variant preset ID** and your **Collection** (same family as the QA prompt). Preview anchors disclosures to `Variant preset ID` / collection, not global keyword priority alone — so blazers in `womens-outerwear` stay `uk-outerwear`, not `uk-shirts` when “shirt” appears in scrape text.
-- **Audience:** `womens-…` / `mens-…` in product slug; men also `…/products/m-…`.
+- **Audience:** `womens-…` / `mens-…` in product slug; short slugs `…/products/f-…` (women) and `…/products/m-…` (men) — portal **Auto** picks these from the URL.
 - **Taxonomy:** curated **keyword** GID wins over `taxonomy-apparel-leaves.json` index score in preview.
 - **QA:** `Source Title` + `Source Description` (competitor text) vs AI listing; specialist prompts in `sheet-prompt-library.csv`.
 - **Collections:** sheet uses **your** Shopify handles (`mens-shirts`, `womens-outerwear`), not Everlane collection URLs.
