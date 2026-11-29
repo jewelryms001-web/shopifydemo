@@ -6,6 +6,10 @@ jumpsuit,any,10,women,Women > Jumpsuits > Casual,clothing_alpha,womens-dresses,d
 blouse,any,10,women,Women > Tops > Blouse,clothing_alpha,womens-tops,shirt,
 shirt,any,12,women,Women > Shirts > Casual,clothing_alpha,womens-shirts,shirt,Use womens-shirts collection when created in Shopify
 tee,any,10,women,Women > Tops > T-Shirt,clothing_alpha,womens-tees,t-shirt,
+tank,any,9,women,Women > Tops > T-Shirt,clothing_alpha,womens-tees,t-shirt,Tanks — not sweater store type
+tank,url,8,women,Women > Tops > T-Shirt,clothing_alpha,womens-tees,t-shirt,Slug *-tank-*
+caftan,any,9,women,Women > Tops > Shirt,clothing_alpha,womens-tops,shirt,Knit caftan tops — not sweaters
+caftan,title,8,women,Women > Tops > Shirt,clothing_alpha,womens-tops,shirt,
 t-shirt,any,10,women,Women > Tops > T-Shirt,clothing_alpha,womens-tees,t-shirt,
 crew neck,any,8,women,Women > Tops > T-Shirt,clothing_alpha,womens-tees,t-shirt,Description-only tee signals
 jean,any,10,women,Women > Jeans > Straight,clothing_numeric,womens-bottoms,jean,

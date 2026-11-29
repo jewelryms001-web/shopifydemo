@@ -65,5 +65,29 @@ const urls = {
   );
   assert.equal(flannelEnriched.matched.promptId, 'mens-shirt-qa90');
 
+  const storeSweaters = 'Store type: Sweaters · Everlane';
+  const linenTank = await computeProductEnrichment(
+    'https://www.everlane.com/products/womens-lace-trimmed-tank-in-fine-linen-bone',
+    {
+      audienceGender: 'women',
+      title: 'Lace-Trimmed Tank in Fine Linen | Bone',
+      description: storeSweaters,
+    },
+  );
+  assert.equal(linenTank.enrichment.Collection, 'womens-tees', linenTank.enrichment.Collection);
+  assert.equal(linenTank.matched.promptId, 'womens-tee-qa90', linenTank.matched.promptId);
+
+  const caftan = await computeProductEnrichment(
+    'https://www.everlane.com/products/womens-cotton-knit-caftan-top-bone',
+    {
+      audienceGender: 'women',
+      title: 'The Cotton Knit Caftan Top | Bone',
+      description: storeSweaters,
+    },
+  );
+  assert.equal(caftan.enrichment.Collection, 'womens-tops', caftan.enrichment.Collection);
+  assert.equal(caftan.matched.promptId, 'womens-top-qa90', caftan.matched.promptId);
+  assert.ok(!/Sweater/i.test(caftan.enrichment.Type), caftan.enrichment.Type);
+
   console.log('everlane shirt lookup tests passed');
 })();
