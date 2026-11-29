@@ -9,6 +9,94 @@ import type { ProductPeek } from './product-peek-types';
 /** Hard cap per upload — reject, never truncate (docs/BATCH-UPLOAD-AND-MULTI-TENANT-PLAN.md §2). */
 export const BATCH_MAX_URLS = 30;
 
+/** Quick-test paste on the Batch tab (docs/BATCH-QUICK-TEST.md). */
+export const BATCH_QUICK_MAX = 5;
+
+const PASTE_URL_RE = /https?:\/\/[^\s,;\t]+/gi;
+
+export type NormalizePasteResult = {
+  text: string;
+  /** Non-empty URL lines after dedupe (may exceed max before trim). */
+  found: number;
+  deduped: number;
+  trimmed: number;
+};
+
+/**
+ * Turn messy paste (multiple URLs per line, spaces, Excel cells) into one URL per line.
+ * Optional audience suffix is taken from the first `,` / tab after each URL on that fragment.
+ */
+export function normalizePasteUrls(text: string, maxUrls = BATCH_QUICK_MAX): NormalizePasteResult {
+  const entries: { url: string; audience?: string }[] = [];
+  const seenNorm = new Set<string>();
+  let rawUrlCount = 0;
+
+  function pushUrl(rawUrl: string, audience?: string) {
+    rawUrlCount += 1;
+    const url = rawUrl.trim();
+    if (!url) return;
+    const { normalized, error } = normalizeBatchUrl(url);
+    if (error || !normalized) {
+      entries.push({ url, audience: audience?.trim() || undefined });
+      return;
+    }
+    if (seenNorm.has(normalized)) return;
+    seenNorm.add(normalized);
+    entries.push({ url, audience: audience?.trim() || undefined });
+  }
+
+  const raw = String(text ?? '');
+  for (const line of raw.split(/\r?\n/)) {
+    const t = line.trim();
+    if (!t) continue;
+    const matches = [...t.matchAll(PASTE_URL_RE)];
+    if (matches.length === 0) continue;
+    for (let i = 0; i < matches.length; i++) {
+      const m = matches[i];
+      const url = m[0];
+      const afterUrl = t.slice(m.index! + url.length);
+      const aud =
+        i === 0 && /^[,\t;]/.test(afterUrl)
+          ? afterUrl.replace(/^[,\t;]\s*/, '').split(/[,\t;]/)[0]?.trim()
+          : undefined;
+      pushUrl(url, aud);
+    }
+  }
+
+  const found = entries.length;
+  const kept = entries.slice(0, maxUrls);
+  const trimmed = Math.max(0, found - kept.length);
+  const lines = kept.map((e) => (e.audience ? `${e.url}, ${e.audience}` : e.url));
+  return {
+    text: lines.join('\n'),
+    found,
+    deduped: Math.max(0, rawUrlCount - found),
+    trimmed,
+  };
+}
+
+/** How many competitor URLs may be submitted for this batch request. */
+export function batchMaxUrlsForRequest(mode: 'quick' | 'full' | undefined, source: 'csv' | 'paste' | 'json'): number {
+  if (mode === 'quick' || (mode !== 'full' && source === 'paste')) return BATCH_QUICK_MAX;
+  return BATCH_MAX_URLS;
+}
+
+/** Concurrent n8n runs per quick batch (1 = finish pipeline, then start next). */
+export function quickBatchConcurrencyLimit(): number {
+  const raw = process.env.BATCH_QUICK_CONCURRENCY?.trim();
+  const n = raw ? Number(raw) : 1;
+  if (!Number.isFinite(n)) return 1;
+  return Math.min(BATCH_QUICK_MAX, Math.max(1, Math.floor(n)));
+}
+
+/** Concurrent n8n runs for CSV / full batch uploads. */
+export function fullBatchConcurrencyLimit(): number {
+  const raw = process.env.BATCH_CSV_CONCURRENCY?.trim();
+  const n = raw ? Number(raw) : 1;
+  if (!Number.isFinite(n)) return 1;
+  return Math.min(BATCH_MAX_URLS, Math.max(1, Math.floor(n)));
+}
+
 export const BATCH_TEMPLATE_HEADERS = [
   'Product URL',
   'Audience (optional)',

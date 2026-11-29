@@ -29,6 +29,7 @@ jobs:
           node scripts/test-shopify-variants.js
           node scripts/test-shopify-organization.js
           node scripts/test-batch-validate.js
+          npx tsx scripts/test-batch-paste-normalize.ts
           node scripts/test-check-text-overlap.js
           node scripts/test-disclosure-enrich.js
           node scripts/test-scrape-extractors.js

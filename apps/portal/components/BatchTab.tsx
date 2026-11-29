@@ -2,8 +2,9 @@
 
 import { ChevronDown, ChevronRight, Download, FileUp, ListChecks, RefreshCw, Save, Trash2 } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { BatchUploadMode } from '@/lib/batch-request';
 import type { BatchValidatedRow, BatchValidationReport } from '@/lib/batch-validate';
-import { BATCH_MAX_URLS } from '@/lib/batch-validate';
+import { BATCH_MAX_URLS, BATCH_QUICK_MAX, normalizePasteUrls } from '@/lib/batch-validate';
 import type { BatchSummary } from '@/lib/batches-pg';
 import { peekAudienceLabel } from '@/lib/product-peek-types';
 import styles from './portal.module.css';
@@ -98,7 +99,8 @@ function lookupsLine(row: BatchValidatedRow) {
 }
 
 export function BatchTab() {
-  const [mode, setMode] = useState<Mode>('csv');
+  const [batchMode, setBatchMode] = useState<BatchUploadMode>('quick');
+  const [mode, setMode] = useState<Mode>('paste');
   const [csvText, setCsvText] = useState('');
   const [csvName, setCsvName] = useState<string | null>(null);
   const [pasteText, setPasteText] = useState('');
@@ -117,6 +119,9 @@ export function BatchTab() {
   const [openBatch, setOpenBatch] = useState<OpenBatch | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const autoOpened = useRef(false);
+  const lastNormalizedPaste = useRef('');
+
+  const urlCap = batchMode === 'quick' ? BATCH_QUICK_MAX : BATCH_MAX_URLS;
 
   const loadBatches = useCallback(async () => {
     setBatchesLoading(true);
@@ -173,14 +178,52 @@ export function BatchTab() {
   }, [openBatchId]);
 
   const inputBody = useMemo(() => {
-    const base: Record<string, unknown> = { rerunRows: [...rerunRows], audienceOverrides };
-    if (mode === 'csv') base.csv = csvText;
+    const base: Record<string, unknown> = {
+      mode: batchMode,
+      rerunRows: [...rerunRows],
+      audienceOverrides,
+    };
+    if (batchMode === 'full' && mode === 'csv') base.csv = csvText;
     else base.paste = pasteText;
     if (batchName.trim()) base.name = batchName.trim();
     return base;
-  }, [mode, csvText, pasteText, rerunRows, audienceOverrides, batchName]);
+  }, [batchMode, mode, csvText, pasteText, rerunRows, audienceOverrides, batchName]);
 
-  const hasInput = mode === 'csv' ? csvText.trim().length > 0 : pasteText.trim().length > 0;
+  const hasInput =
+    batchMode === 'full' && mode === 'csv' ? csvText.trim().length > 0 : pasteText.trim().length > 0;
+
+  function onPasteBoxChange(next: string) {
+    const changedSet = next.trim() !== lastNormalizedPaste.current.trim();
+    setPasteText(next);
+    if (changedSet) resetReport();
+  }
+
+  function onPasteBoxBlur() {
+    const { text } = normalizePasteUrls(pasteText, urlCap);
+    if (text !== pasteText.trim() && text !== pasteText) {
+      lastNormalizedPaste.current = text;
+      setPasteText(text);
+    } else {
+      lastNormalizedPaste.current = pasteText;
+    }
+  }
+
+  function onPasteEvent(raw: string) {
+    const { text, trimmed, deduped } = normalizePasteUrls(raw, urlCap);
+    lastNormalizedPaste.current = text;
+    setPasteText(text);
+    resetReport();
+    if (trimmed > 0 || deduped > 0) {
+      setNotice(
+        [
+          trimmed > 0 ? `Kept first ${urlCap} URLs.` : '',
+          deduped > 0 ? `${deduped} duplicate${deduped === 1 ? '' : 's'} removed.` : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
+      );
+    }
+  }
 
   function resetReport() {
     setReport(null);
@@ -205,15 +248,20 @@ export function BatchTab() {
     setCsvName(file.name);
   }
 
-  async function check(nextRerun?: Set<number>, nextOverrides?: Record<string, AudiencePick>) {
+  async function check(
+    nextRerun?: Set<number>,
+    nextOverrides?: Record<string, AudiencePick>,
+    opts?: { recheck?: boolean },
+  ) {
     setChecking(true);
     setError(null);
-    setNotice(null);
+    if (!opts?.recheck) setNotice(null);
     try {
       const body = {
         ...inputBody,
         rerunRows: [...(nextRerun ?? rerunRows)],
         audienceOverrides: nextOverrides ?? audienceOverrides,
+        recheck: opts?.recheck ? true : undefined,
       };
       const res = await fetch('/api/batches/validate', {
         method: 'POST',
@@ -239,14 +287,13 @@ export function BatchTab() {
     if (next.has(sourceRow)) next.delete(sourceRow);
     else next.add(sourceRow);
     setRerunRows(next);
-    void check(next);
+    void check(next, undefined, { recheck: Boolean(report) });
   }
 
-  /** Re-validates; peeks are cached server-side so this is quick. */
   function pickAudience(sourceRow: number, value: AudiencePick) {
     const next = { ...audienceOverrides, [String(sourceRow)]: value };
     setAudienceOverrides(next);
-    void check(undefined, next);
+    void check(undefined, next, { recheck: Boolean(report) });
   }
 
   function currentPick(row: BatchValidatedRow): AudiencePick {
@@ -277,11 +324,16 @@ export function BatchTab() {
         return;
       }
       const started = Array.isArray(data.dispatch?.started) ? data.dispatch.started.length : 0;
+      const queuedPending =
+        typeof data.dispatch?.queuedPending === 'number' ? data.dispatch.queuedPending : 0;
       const failed = Array.isArray(data.dispatch?.failed) ? data.dispatch.failed.length : 0;
+      const slots = data.batch?.concurrencyLimit ?? 1;
       const doneBefore = data.report?.counts?.alreadyDone ?? 0;
-      if (started > 0) {
+      if (started > 0 || queuedPending > 0) {
         setNotice(
-          `Started ${started} URL${started === 1 ? '' : 's'} in the processing engine (one run each).${
+          `Engine: ${started} started now (max ${slots} at a time).${
+            queuedPending > 0 ? ` ${queuedPending} waiting in queue.` : ''
+          }${
             doneBefore
               ? ` ${doneBefore} already finished — tick Re-run if you want those again.`
               : ''
@@ -327,9 +379,10 @@ export function BatchTab() {
         <p className={styles.analysisIntro}>
           <ListChecks size={16} aria-hidden />
           <span>
-            Up to <strong>{BATCH_MAX_URLS} competitor URLs</strong> per batch. Download the template, paste URLs
-            in the <strong>Product URL</strong> column, upload, check, save. <strong>Check URLs</strong> also
-            reads each page title to guess Men / Women / Kids — override any guess in the Audience column.
+            <strong>Quick test</strong> — paste up to <strong>{BATCH_QUICK_MAX} URLs</strong> (one n8n pipeline
+            at a time by default). <strong>Full batch</strong> — CSV template up to <strong>{BATCH_MAX_URLS}</strong>.
+            Check reads each page for Men / Women / Kids; <strong>Recheck</strong> refreshes Postgres history without
+            re-scraping pages.
           </span>
         </p>
         <a className={styles.textToolBtn} href="/api/batches/template" download>
@@ -346,20 +399,40 @@ export function BatchTab() {
 
       <section className={styles.analyticsFilters} aria-label="Batch input">
         <label className={styles.analyticsFilterField}>
-          Input
+          Batch type
           <select
             className={styles.analyticsSelect}
-            value={mode}
+            value={batchMode}
             onChange={(e) => {
-              setMode(e.target.value as Mode);
+              const next = e.target.value as BatchUploadMode;
+              setBatchMode(next);
+              if (next === 'quick') setMode('paste');
               resetReport();
               setError(null);
+              setNotice(null);
             }}
           >
-            <option value="csv">CSV file (template)</option>
-            <option value="paste">Paste URLs (one per line)</option>
+            <option value="quick">Quick test (paste, max {BATCH_QUICK_MAX})</option>
+            <option value="full">Full batch (CSV or paste, max {BATCH_MAX_URLS})</option>
           </select>
         </label>
+        {batchMode === 'full' && (
+          <label className={styles.analyticsFilterField}>
+            Input
+            <select
+              className={styles.analyticsSelect}
+              value={mode}
+              onChange={(e) => {
+                setMode(e.target.value as Mode);
+                resetReport();
+                setError(null);
+              }}
+            >
+              <option value="csv">CSV file (template)</option>
+              <option value="paste">Paste URLs (one per line)</option>
+            </select>
+          </label>
+        )}
         <label className={styles.analyticsFilterField}>
           Batch name (optional)
           <input
@@ -370,7 +443,7 @@ export function BatchTab() {
             maxLength={120}
           />
         </label>
-        {mode === 'csv' ? (
+        {batchMode === 'full' && mode === 'csv' ? (
           <label className={styles.analyticsFilterField} style={{ gridColumn: '1 / -1' }}>
             CSV file
             <input
@@ -389,13 +462,22 @@ export function BatchTab() {
             URLs
             <textarea
               className={styles.authInput}
-              rows={8}
+              rows={batchMode === 'quick' ? 6 : 8}
               value={pasteText}
-              onChange={(e) => {
-                setPasteText(e.target.value);
-                resetReport();
+              onChange={(e) => onPasteBoxChange(e.target.value)}
+              onBlur={onPasteBoxBlur}
+              onPaste={(e) => {
+                const raw = e.clipboardData.getData('text');
+                if (raw.includes('http')) {
+                  e.preventDefault();
+                  onPasteEvent(raw);
+                }
               }}
-              placeholder={'https://www.fashionnova.com/products/…\nhttps://www.everlane.com/products/…, women'}
+              placeholder={
+                batchMode === 'quick'
+                  ? `Paste up to ${BATCH_QUICK_MAX} product URLs (messy paste OK — we split to one per line)\nhttps://www.everlane.com/products/…`
+                  : 'https://www.fashionnova.com/products/…\nhttps://www.everlane.com/products/…, women'
+              }
               spellCheck={false}
             />
           </label>
@@ -404,13 +486,30 @@ export function BatchTab() {
           <button
             type="button"
             className={styles.runBtn}
-            onClick={() => check()}
+            onClick={() => {
+              const t = normalizePasteUrls(pasteText, urlCap).text;
+              if (t !== pasteText) {
+                lastNormalizedPaste.current = t;
+                setPasteText(t);
+              }
+              void check();
+            }}
             disabled={!hasInput || checking}
           >
             <span className={styles.runBtnInner}>
               {checking ? <RefreshCw size={16} className={styles.spinIcon} aria-hidden /> : <FileUp size={16} aria-hidden />}
               {checking ? 'Checking & reading pages…' : 'Check URLs'}
             </span>
+          </button>
+          <button
+            type="button"
+            className={styles.textToolBtn}
+            onClick={() => void check(undefined, undefined, { recheck: true })}
+            disabled={!report || !hasInput || checking}
+            title="Re-read run history from Postgres; keeps cached page titles"
+          >
+            <RefreshCw size={14} aria-hidden />
+            Recheck
           </button>
           <button
             type="button"
@@ -648,8 +747,9 @@ export function BatchTab() {
                             {openBatch && openBatch.batch.id === b.id && (
                               <>
                                 <p className={styles.batchPeekMeta}>
-                                  Live sheet for each URL — refreshes every 4s while something is still running.
-                                  Finished rows are saved to History.
+                                  Up to <strong>{openBatch.batch.concurrencyLimit}</strong> n8n run
+                                  {openBatch.batch.concurrencyLimit === 1 ? '' : 's'} at a time — next URL starts when
+                                  one finishes. Polls every 4s. History stores finished jobs.
                                 </p>
                                 <table className={styles.historyTable}>
                                   <thead>
@@ -683,7 +783,7 @@ export function BatchTab() {
                                                 ? styles.historyPillPass
                                                 : item.status === 'failed'
                                                   ? styles.historyPillFail
-                                                  : item.status === 'running'
+                                                  : item.status === 'running' || item.status === 'queued'
                                                     ? styles.historyPillWarn
                                                     : styles.historyPillMuted
                                             }`}
