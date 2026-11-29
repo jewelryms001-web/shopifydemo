@@ -659,6 +659,27 @@ function keywordMatches(
     return /\bshirts?\b/.test(hay);
   }
 
+  // Everlane PDP “Store type: Sweaters” must not override tank / caftan / woven shirt slugs & titles.
+  if (kw === 'sweater' || kw === 'sweaters' || kw === 'swtr') {
+    const garment = `${url} ${titleOnly}`.toLowerCase();
+    if (/\btank\b/.test(garment) || /(?:^|-)tank(?:-|$)/.test(url.toLowerCase())) return false;
+    if (/\bcaftan\b/.test(garment)) return false;
+    if (
+      /\bshirt\b/.test(garment) &&
+      !/\bsweatshirt\b/.test(garment) &&
+      !/\bsweater\b/.test(garment)
+    ) {
+      return false;
+    }
+    if (
+      /store type:\s*sweaters?\b/i.test(hay) &&
+      !/\bsweater\b/.test(garment) &&
+      (/\btank\b/.test(garment) || /\bcaftan\b/.test(garment))
+    ) {
+      return false;
+    }
+  }
+
   if (kw.length <= 4) {
     const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     return new RegExp(`\\b${escaped}s?\\b`, 'i').test(hay);
