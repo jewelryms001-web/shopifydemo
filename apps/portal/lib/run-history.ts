@@ -12,10 +12,12 @@ export type RunHistoryTiming = {
 export function deriveRunHistoryTiming(input: {
   snapshotCreatedAt: string;
   jobCreatedAt?: string | null;
+  jobUpdatedAt?: string | null;
   batchStartedAt?: string | null;
   batchFinishedAt?: string | null;
 }): RunHistoryTiming | null {
-  const finishedAt = input.batchFinishedAt || input.snapshotCreatedAt;
+  const finishedAt =
+    input.batchFinishedAt || input.jobUpdatedAt || input.snapshotCreatedAt;
   const startedAt = input.batchStartedAt || input.jobCreatedAt || null;
   if (!startedAt) return null;
   const startMs = new Date(startedAt).getTime();
@@ -81,12 +83,14 @@ export function summarizeRunHistoryRow(
   jobCreatedAt: string | null = null,
   batchStartedAt: string | null = null,
   batchFinishedAt: string | null = null,
+  jobUpdatedAt: string | null = null,
 ): RunHistoryRow | null {
   const p = productFromPayload(payload);
   if (!p) return null;
   const timing = deriveRunHistoryTiming({
     snapshotCreatedAt: createdAt,
     jobCreatedAt,
+    jobUpdatedAt,
     batchStartedAt,
     batchFinishedAt,
   });

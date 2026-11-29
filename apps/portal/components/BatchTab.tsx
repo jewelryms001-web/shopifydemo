@@ -1,6 +1,19 @@
 'use client';
 
-import { ChevronDown, ChevronRight, Download, FileUp, ListChecks, RefreshCw, Save, Trash2 } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronRight,
+  Download,
+  FileUp,
+  ListChecks,
+  Octagon,
+  RefreshCw,
+  Save,
+  Square,
+  Trash2,
+} from 'lucide-react';
+import { HistoryRunDuration } from './HistoryRunDuration';
+import { formatElapsedMs, formatRunDurationLabel } from '@/lib/run-progress-ui';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { BatchUploadMode } from '@/lib/batch-request';
 import type { BatchValidatedRow, BatchValidationReport } from '@/lib/batch-validate';
@@ -27,6 +40,8 @@ type BatchLive = {
   aiScore: string;
   shopifyProductUrl: string;
   imageUrl: string;
+  sheetTerminal?: boolean;
+  waitingForShopify?: boolean;
 };
 
 type OpenBatchItem = {
@@ -37,6 +52,9 @@ type OpenBatchItem = {
   audienceOverride: string | null;
   titleHint: string | null;
   errorMessage: string | null;
+  jobId: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
   peek: { title?: string } | null;
   live: BatchLive | null;
 };
@@ -174,7 +192,15 @@ export function BatchTab() {
         setOpenBatch(data as OpenBatch);
         setBatches((prev) => prev.map((b) => (b.id === data.batch?.id ? data.batch : b)));
         const items = (data.items || []) as OpenBatchItem[];
-        const still = items.some((i) => i.status === 'pending' || i.status === 'queued' || i.status === 'running');
+        const batchStatus = String(data.batch?.status || '');
+        const stillItem = items.some(
+          (i) =>
+            i.status === 'pending' ||
+            i.status === 'queued' ||
+            i.status === 'running' ||
+            (i.live?.sheetTerminal && i.status !== 'complete' && i.status !== 'failed'),
+        );
+        const still = batchStatus === 'running' || stillItem;
         if (still) timer = window.setTimeout(tick, 4000);
       } catch {
         /* next manual refresh */
@@ -186,6 +212,55 @@ export function BatchTab() {
       window.clearTimeout(timer);
     };
   }, [openBatchId]);
+
+  async function cancelOpenBatch(batchId: string) {
+    if (!window.confirm('Cancel remaining URLs in this batch? In-flight n8n runs may keep going on the sheet.')) {
+      return;
+    }
+    try {
+      const res = await fetch(`/api/batches/${batchId}/cancel`, { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Cancel failed');
+      await loadBatches();
+      if (openBatchId === batchId) {
+        const fresh = await fetch(`/api/batches/${batchId}`);
+        const payload = await fresh.json();
+        if (fresh.ok) setOpenBatch(payload as OpenBatch);
+      }
+      setNotice('Batch cancelled — pending URLs skipped.');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Cancel failed');
+    }
+  }
+
+  async function stopBatchItem(jobId: string, batchId: string) {
+    try {
+      const res = await fetch(`/api/jobs/${jobId}/cancel`, { method: 'POST' });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || 'Stop failed');
+      }
+      const fresh = await fetch(`/api/batches/${batchId}`);
+      const payload = await fresh.json();
+      if (fresh.ok) setOpenBatch(payload as OpenBatch);
+      setNotice('Stopped portal tracking for this URL (n8n may still finish on the sheet).');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Stop failed');
+    }
+  }
+
+  function batchItemDuration(item: OpenBatchItem): string {
+    const startMs = item.startedAt ? new Date(item.startedAt).getTime() : NaN;
+    if (!Number.isFinite(startMs)) return '—';
+    if (item.finishedAt) {
+      const endMs = new Date(item.finishedAt).getTime();
+      if (Number.isFinite(endMs)) return formatRunDurationLabel(endMs - startMs);
+    }
+    if (item.status === 'running' || item.status === 'queued') {
+      return formatElapsedMs(Date.now() - startMs);
+    }
+    return '—';
+  }
 
   const inputBody = useMemo(() => {
     const base: Record<string, unknown> = {
@@ -782,11 +857,23 @@ export function BatchTab() {
                             {!openBatch && <p className={styles.statusHintMuted}>Loading live sheet…</p>}
                             {openBatch && openBatch.batch.id === b.id && (
                               <>
-                                <p className={styles.batchPeekMeta}>
-                                  Up to <strong>{openBatch.batch.concurrencyLimit}</strong> n8n run
-                                  {openBatch.batch.concurrencyLimit === 1 ? '' : 's'} in parallel; extra URLs wait until
-                                  a slot opens. Polls every 4s.
-                                </p>
+                                <div className={styles.historyToolbar}>
+                                  <p className={styles.batchPeekMeta} style={{ margin: 0 }}>
+                                    Up to <strong>{openBatch.batch.concurrencyLimit}</strong> n8n run
+                                    {openBatch.batch.concurrencyLimit === 1 ? '' : 's'} in parallel; extra URLs wait
+                                    until a slot opens. Polls every 4s.
+                                  </p>
+                                  {openBatch.batch.status === 'running' && (
+                                    <button
+                                      type="button"
+                                      className={styles.textToolBtn}
+                                      onClick={() => void cancelOpenBatch(openBatch.batch.id)}
+                                    >
+                                      <Octagon size={14} aria-hidden />
+                                      Cancel remaining
+                                    </button>
+                                  )}
+                                </div>
                                 <table className={styles.historyTable}>
                                   <thead>
                                     <tr>
@@ -794,7 +881,9 @@ export function BatchTab() {
                                       <th>URL</th>
                                       <th>Audience</th>
                                       <th>Status</th>
+                                      <th>Run time</th>
                                       <th>Sheet now</th>
+                                      <th aria-label="Actions" />
                                     </tr>
                                   </thead>
                                   <tbody>
@@ -826,6 +915,31 @@ export function BatchTab() {
                                           >
                                             {item.status}
                                           </span>
+                                          {item.live?.waitingForShopify && item.status === 'running' && (
+                                            <span className={styles.batchPeekMeta}> · Shopify step</span>
+                                          )}
+                                          {item.live?.sheetTerminal &&
+                                            item.status !== 'complete' &&
+                                            item.status !== 'failed' && (
+                                              <span className={styles.batchPeekMeta}> · syncing…</span>
+                                            )}
+                                        </td>
+                                        <td className={styles.historyTime}>
+                                          {item.finishedAt && item.startedAt ? (
+                                            <HistoryRunDuration
+                                              durationMs={
+                                                new Date(item.finishedAt).getTime() -
+                                                new Date(item.startedAt).getTime()
+                                              }
+                                              finishedAt={item.finishedAt}
+                                              variant="table"
+                                              qaFail={item.status === 'failed'}
+                                            />
+                                          ) : item.status === 'running' || item.status === 'queued' ? (
+                                            <span className={styles.historyDurationBadge}>{batchItemDuration(item)}</span>
+                                          ) : (
+                                            '—'
+                                          )}
                                         </td>
                                         <td className={styles.statusHintMuted}>
                                           {item.live?.scrapeStatus ? `Scrape ${item.live.scrapeStatus}` : 'Waiting for engine to update the sheet'}
@@ -840,6 +954,19 @@ export function BatchTab() {
                                             </>
                                           )}
                                           {item.errorMessage ? ` · ${item.errorMessage}` : ''}
+                                        </td>
+                                        <td>
+                                          {item.jobId && (item.status === 'running' || item.status === 'queued') && (
+                                            <button
+                                              type="button"
+                                              className={[styles.ghostBtn, styles.stopSideBtn].join(' ')}
+                                              title="Stop portal tracking for this URL"
+                                              onClick={() => void stopBatchItem(item.jobId!, openBatch.batch.id)}
+                                            >
+                                              <Square size={12} aria-hidden />
+                                              Stop
+                                            </button>
+                                          )}
                                         </td>
                                       </tr>
                                     ))}

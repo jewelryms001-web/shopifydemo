@@ -1725,6 +1725,13 @@
   justify-content: space-between;
 }
 
+.historyToolbarActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
 .historyFilter {
   flex: 1;
   min-width: 200px;
