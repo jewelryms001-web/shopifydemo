@@ -229,6 +229,24 @@ export function resolveEverlaneSlugHints(
         collection_handle: 'womens-intimates',
       };
     }
+    if (/(?:^|-)tank(?:-|$)/.test(slug)) {
+      return {
+        ...tok('tank'),
+        product_type: 'Women > Tops > T-Shirt',
+        variant_profile: 'clothing_alpha',
+        collection_handle: 'womens-tees',
+        reason: 'Everlane tank slug → womens-tees (beats Sweaters store type)',
+      };
+    }
+    if (slug.includes('caftan')) {
+      return {
+        ...tok('caftan'),
+        product_type: 'Women > Tops > Shirt',
+        variant_profile: 'clothing_alpha',
+        collection_handle: 'womens-tops',
+        reason: 'Everlane caftan top → womens-tops (not knit sweater)',
+      };
+    }
     if (
       (/(?:^|-)jkt(?:-|$)/.test(slug) || slug.includes('-jkt-')) &&
       (slug.startsWith('f-') || slug.includes('swtr'))
