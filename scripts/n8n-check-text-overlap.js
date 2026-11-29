@@ -21,6 +21,12 @@ const TITLE_JACCARD_STOP = new Set([
   'sweater', 'sweaters', 'cashmere', 'merino', 'crew', 'knit', 'knitwear', 'pullover',
   'cardigan', 'slim', 'stripe', 'striped', 'wool', 'fleece', 'rollneck', 'turtleneck',
   'neck',
+  // Puffer / insulated outerwear — factual in any accurate paraphrase
+  'puffers', 'padded', 'insulated', 'insulation', 'down', 'fill', 'hood', 'hooded',
+  'detachable', 'removable', 'recycled', 'repellent', 'resistant', 'water',
+  'welt', 'snaps', 'snap', 'zipper', 'zip', 'drawcord', 'drawcords', 'cuffs',
+  'funnel', 'internal', 'adjustable', 'pfc', 'free', 'materials', 'pockets', 'pocket',
+  'warm', 'warmth', 'heat', 'lofty', 'black', 'cloud', 'short',
 ]);
 
 function stripTitleColorSuffix(title) {

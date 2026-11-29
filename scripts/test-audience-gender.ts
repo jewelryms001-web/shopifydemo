@@ -49,6 +49,7 @@ assert.equal(men.lookupGender, 'men');
   assert.equal(puffMatch.audienceSource, 'url');
   assert.equal(puffPack.Collection, 'womens-outerwear');
   assert.equal(puffPack['Prompt ID'], 'womens-outerwear-qa90');
+  assert.match(puffPack['Shopify Category'] || '', /aa-1-10-2-9/);
 
   const { enrichment: evEnrich } = await computeProductEnrichment(everlaneMenSweater, {
     audienceGender: 'men',

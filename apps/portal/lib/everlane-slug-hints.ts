@@ -9,9 +9,64 @@ export type EverlaneSlugHint = {
   /** Tokens we matched in the URL (for preview highlighting). */
   slugTokens: string[];
   reason: string;
-  /** Extra QA instructions appended to sweater prompt descriptions. */
+  /** Extra QA instructions appended to sweater/outerwear prompt descriptions. */
   copyFacts?: string[];
 };
+
+function everlaneOuterwearProductType(
+  gender: 'women' | 'men',
+  slug: string,
+  sourceTitle = '',
+): string {
+  const hay = `${slug} ${sourceTitle}`.toLowerCase();
+  if (slug.includes('puff') || /\bpuffer\b/.test(hay) || hay.includes('everpuff')) {
+    return gender === 'women'
+      ? 'Women > Outerwear > Puffer Jacket'
+      : 'Men > Outerwear > Puffer Jacket';
+  }
+  if (hay.includes('blazer')) {
+    return gender === 'women' ? 'Women > Outerwear > Blazer' : 'Men > Outerwear > Blazer';
+  }
+  if (hay.includes('field jacket') || slug.includes('field-jacket')) {
+    return gender === 'women' ? 'Women > Outerwear > Jacket' : 'Men > Outerwear > Jacket';
+  }
+  return gender === 'women' ? 'Women > Outerwear > Jacket' : 'Men > Outerwear > Jacket';
+}
+
+function everlaneOuterwearCopyFacts(slug: string, sourceTitle = ''): string[] {
+  const hay = `${slug} ${sourceTitle}`.toLowerCase();
+  const facts: string[] = [];
+  const isPuff =
+    slug.includes('puff') || /\bpuffer\b/.test(hay) || hay.includes('everpuff');
+  if (isPuff) {
+    facts.push(
+      'Puffer/down jacket: title, tags, and body must say puffer/padded/insulated/down when factual — never default to linen blazer, stretch linen, or sport-jacket-only wording.',
+    );
+    if (slug.includes('puff-sht') || /\bshort puffer\b/.test(hay)) {
+      facts.push('Short/cropped puffer — mention hip-length or short silhouette; not a long coat.');
+    }
+    facts.push(
+      'Paraphrase construction facts only: dual zip+snap front, ribbed or elastic inner cuffs, hood and hem drawcords, detachable hood with hidden snaps, high funnel neck, snapped welt pockets, recycled shell, PFC-free water-repellent finish, high-fill down insulation — new sentence order and verbs.',
+    );
+    facts.push(
+      'FORBIDDEN verbatim Everlane puffer copy: hold in heat, concealed snaps revealing, clean funnel neck, snap-close welt pockets, lofty warmth, EverPuff, Cloud Short Puffer, pipe-colour title pattern.',
+    );
+  }
+  facts.push('No 6+ consecutive words from Source Title or Source Description (FAIL_COPY threshold).');
+  return facts;
+}
+
+function withOuterwearCopyFacts<T extends EverlaneSlugHint>(
+  hint: T,
+  slug: string,
+  sourceTitle?: string,
+): T {
+  if (!/(?:^|-)otwr(?:-|$)/.test(slug) && !/^f-otwr/.test(slug) && !/^m-otwr/.test(slug)) {
+    return hint;
+  }
+  const copyFacts = everlaneOuterwearCopyFacts(slug, sourceTitle);
+  return copyFacts.length ? { ...hint, copyFacts } : hint;
+}
 
 function everlaneSweaterCopyFacts(slug: string, sourceTitle = ''): string[] {
   const hay = `${slug} ${sourceTitle}`.toLowerCase();
@@ -149,12 +204,19 @@ export function resolveEverlaneSlugHints(
       };
     }
     if (/^f-otwr/.test(slug) || /(?:^|-)otwr(?:-|$)/.test(slug)) {
-      return {
-        ...tok('otwr'),
-        product_type: 'Women > Outerwear > Jacket',
-        variant_profile: 'clothing_alpha',
-        collection_handle: 'womens-outerwear',
-      };
+      return withOuterwearCopyFacts(
+        {
+          ...tok(slug.includes('puff') ? 'puff' : 'otwr'),
+          product_type: everlaneOuterwearProductType('women', slug, sourceTitle),
+          variant_profile: 'clothing_alpha',
+          collection_handle: 'womens-outerwear',
+          reason: slug.includes('puff')
+            ? 'Everlane f-otwr puff → puffer jacket'
+            : 'Everlane f-otwr → womens-outerwear',
+        },
+        slug,
+        sourceTitle,
+      );
     }
     if (/^f-btm/.test(slug) || /(?:^|-)btm(?:-|$)/.test(slug)) {
       return {
@@ -248,12 +310,19 @@ export function resolveEverlaneSlugHints(
       );
     }
     if (/^m-otwr/.test(slug) || /(?:^|-)otwr(?:-|$)/.test(slug) || slug.includes('coach-jacket')) {
-      return {
-        ...tok('otwr'),
-        product_type: 'Men > Outerwear > Jacket',
-        variant_profile: 'clothing_alpha',
-        collection_handle: 'mens-outerwear',
-      };
+      return withOuterwearCopyFacts(
+        {
+          ...tok(slug.includes('puff') ? 'puff' : 'otwr'),
+          product_type: everlaneOuterwearProductType('men', slug, sourceTitle),
+          variant_profile: 'clothing_alpha',
+          collection_handle: 'mens-outerwear',
+          reason: slug.includes('puff')
+            ? 'Everlane m-otwr puff → puffer jacket'
+            : 'Everlane m-otwr → mens-outerwear',
+        },
+        slug,
+        sourceTitle,
+      );
     }
     if (/^m-btm/.test(slug) || /(?:^|-)btm(?:-|$)/.test(slug)) {
       const explicitJean = /\b(jean|jeans|denim)\b/.test(slug) && !slug.includes('jkt');
