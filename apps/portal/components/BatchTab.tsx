@@ -105,6 +105,8 @@ export function BatchTab() {
   const [csvName, setCsvName] = useState<string | null>(null);
   const [pasteText, setPasteText] = useState('');
   const [batchName, setBatchName] = useState('');
+  /** Parallel n8n runs (user-controlled; server clamps to URL count). */
+  const [engineSlots, setEngineSlots] = useState(BATCH_QUICK_MAX);
   const [rerunRows, setRerunRows] = useState<Set<number>>(new Set());
   const [audienceOverrides, setAudienceOverrides] = useState<Record<string, AudiencePick>>({});
   const [report, setReport] = useState<BatchValidationReport | null>(null);
@@ -122,6 +124,14 @@ export function BatchTab() {
   const lastNormalizedPaste = useRef('');
 
   const urlCap = batchMode === 'quick' ? BATCH_QUICK_MAX : BATCH_MAX_URLS;
+  const slotChoices = useMemo(
+    () => Array.from({ length: urlCap }, (_, i) => i + 1),
+    [urlCap],
+  );
+
+  useEffect(() => {
+    setEngineSlots((s) => Math.min(urlCap, Math.max(1, s)));
+  }, [urlCap]);
 
   const loadBatches = useCallback(async () => {
     setBatchesLoading(true);
@@ -180,6 +190,7 @@ export function BatchTab() {
   const inputBody = useMemo(() => {
     const base: Record<string, unknown> = {
       mode: batchMode,
+      concurrencyLimit: engineSlots,
       rerunRows: [...rerunRows],
       audienceOverrides,
     };
@@ -187,7 +198,7 @@ export function BatchTab() {
     else base.paste = pasteText;
     if (batchName.trim()) base.name = batchName.trim();
     return base;
-  }, [batchMode, mode, csvText, pasteText, rerunRows, audienceOverrides, batchName]);
+  }, [batchMode, mode, csvText, pasteText, rerunRows, audienceOverrides, batchName, engineSlots]);
 
   const hasInput =
     batchMode === 'full' && mode === 'csv' ? csvText.trim().length > 0 : pasteText.trim().length > 0;
@@ -379,9 +390,9 @@ export function BatchTab() {
         <p className={styles.analysisIntro}>
           <ListChecks size={16} aria-hidden />
           <span>
-            <strong>Quick test</strong> — paste up to <strong>{BATCH_QUICK_MAX} URLs</strong>; Run batch fires up to{' '}
-            <strong>{BATCH_QUICK_MAX} parallel n8n runs</strong> (sheet prep is still one row at a time, then each
-            webhook). <strong>Full batch</strong> — CSV up to <strong>{BATCH_MAX_URLS}</strong> (serial by default).
+            <strong>Quick test</strong> — paste up to <strong>{BATCH_QUICK_MAX} URLs</strong>. Choose how many n8n runs
+            happen <strong>at once</strong> (e.g. 4 slots → URL 5 waits in queue). <strong>Full batch</strong> — CSV up
+            to <strong>{BATCH_MAX_URLS}</strong>.
             Check reads each page for Men / Women / Kids; <strong>Recheck</strong> refreshes Postgres history without
             re-scraping pages.
           </span>
@@ -443,6 +454,28 @@ export function BatchTab() {
             placeholder="e.g. Fashion Nova womens jeans"
             maxLength={120}
           />
+        </label>
+        <label className={styles.analyticsFilterField}>
+          n8n runs at a time
+          <select
+            className={styles.analyticsSelect}
+            value={engineSlots}
+            onChange={(e) => setEngineSlots(Number(e.target.value))}
+            aria-label="How many n8n executions may run in parallel for this batch"
+          >
+            {slotChoices.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+          <span className={styles.statusHintMuted}>
+            {report?.counts.willRun
+              ? `Up to ${Math.min(engineSlots, report.counts.willRun)} parallel for ${report.counts.willRun} URL${
+                  report.counts.willRun === 1 ? '' : 's'
+                } — extra URLs wait for a free slot.`
+              : `Max ${engineSlots} parallel runs (cannot exceed URL count).`}
+          </span>
         </label>
         {batchMode === 'full' && mode === 'csv' ? (
           <label className={styles.analyticsFilterField} style={{ gridColumn: '1 / -1' }}>

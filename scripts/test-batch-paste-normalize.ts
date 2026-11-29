@@ -4,6 +4,7 @@ import {
   BATCH_QUICK_MAX,
   normalizePasteUrls,
   quickBatchConcurrencyLimit,
+  resolveBatchConcurrencyLimit,
 } from '../apps/portal/lib/batch-validate';
 
 const a = 'https://www.everlane.com/products/f-tee-1';
@@ -26,5 +27,9 @@ assert.match(aud.text, /, women$/);
 
 delete process.env.BATCH_QUICK_CONCURRENCY;
 assert.equal(quickBatchConcurrencyLimit(), BATCH_QUICK_MAX);
+
+assert.equal(resolveBatchConcurrencyLimit(4, { mode: 'quick', willRun: 5 }), 4);
+assert.equal(resolveBatchConcurrencyLimit(9, { mode: 'quick', willRun: 5 }), 5);
+assert.equal(resolveBatchConcurrencyLimit(1, { mode: 'quick', willRun: 5 }), 1);
 
 console.log('test-batch-paste-normalize: OK');

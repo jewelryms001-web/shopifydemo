@@ -58,12 +58,15 @@ export async function POST(req: Request) {
     const name =
       String(body.name || '').trim().slice(0, 120) ||
       `Batch ${new Date().toISOString().slice(0, 16).replace('T', ' ')} (${report.counts.willRun} URLs)`;
+    const batchMode =
+      body.mode === 'full' ? 'full' : body.mode === 'quick' || source === 'paste' ? 'quick' : 'full';
     const batch = await createBatchFromReport({
       name,
       source,
       rows: report.rows,
       createdByQaUserId: auth,
-      batchMode: body.mode === 'full' ? 'full' : body.mode === 'quick' || source === 'paste' ? 'quick' : 'full',
+      batchMode,
+      concurrencyLimit: body.concurrencyLimit,
     });
     const dispatch =
       getIntegrationMode() === 'n8n' && report.counts.willRun > 0
