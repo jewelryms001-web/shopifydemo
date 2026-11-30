@@ -45,6 +45,10 @@ export async function GET(req: Request) {
           r.qa_tester_name,
           r.batch_id,
           r.batch_name,
+          r.job_created_at,
+          r.batch_started_at,
+          r.batch_finished_at,
+          r.job_updated_at,
         ),
       )
       .filter((r): r is NonNullable<typeof r> => Boolean(r))

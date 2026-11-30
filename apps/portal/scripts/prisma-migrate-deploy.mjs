@@ -47,3 +47,18 @@ if (!result.ok) {
 }
 
 console.log(result.out.trim() || '[prisma] migrate deploy OK');
+
+function shouldAutoSeedLookups() {
+  if (!process.env.DATABASE_URL?.trim()) return false;
+  const flag = String(process.env.PORTAL_AUTO_SEED_LOOKUPS || '').toLowerCase();
+  if (flag === '0' || flag === 'false' || flag === 'no') return false;
+  if (flag === '1' || flag === 'true' || flag === 'yes') return true;
+  // Default on Render so git CSVs refresh Postgres each deploy (see docs/RENDER-PORTAL-DEPLOY.md).
+  return process.env.RENDER === 'true';
+}
+
+if (shouldAutoSeedLookups()) {
+  console.log('[lookups] PORTAL_AUTO_SEED_LOOKUPS — seeding lookup_datasets from repo CSVs…');
+  run('node scripts/seed-portal-lookups.mjs');
+  console.log('[lookups] seed OK');
+}

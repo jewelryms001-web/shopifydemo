@@ -9,10 +9,12 @@ services:
     rootDir: apps/portal
     buildCommand: npm ci && npm run build
     startCommand: npm start
-    # start runs: prisma migrate deploy && next start (see apps/portal/package.json)
+    # start: prisma migrate deploy → (Render) auto-seed KMS from git → next start
     envVars:
       - key: NODE_VERSION
         value: "22"
+      - key: PORTAL_AUTO_SEED_LOOKUPS
+        value: "true"
       - key: DATABASE_URL
         fromDatabase:
           name: shopify-portal-db

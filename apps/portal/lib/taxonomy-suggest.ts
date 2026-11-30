@@ -82,6 +82,49 @@ function isKidsPath(fullName: string): boolean {
   );
 }
 
+/** Shopify parent categories used in keyword map but omitted from apparel leaves export. */
+const PARENT_TAXONOMY: Record<string, { name: string; fullName: string }> = {
+  'aa-1-13-7': {
+    name: 'Shirts',
+    fullName: 'Apparel & Accessories > Clothing > Clothing Tops > Shirts',
+  },
+  'aa-1-13-8': {
+    name: 'T-Shirts',
+    fullName: 'Apparel & Accessories > Clothing > Clothing Tops > T-Shirts',
+  },
+  'aa-1-12': {
+    name: 'Pants',
+    fullName: 'Apparel & Accessories > Clothing > Pants',
+  },
+};
+
+/** Reject women's lingerie / men's-only paths when audience is known. */
+export function taxonomyGidAllowedForAudience(
+  gid: string,
+  audience: AudienceGender | null,
+): boolean {
+  if (!gid || !audience) return true;
+  const described = describeTaxonomyGid(gid);
+  const full = (described?.fullName || '').toLowerCase();
+  if (!full) return true;
+  if (audience === 'men') {
+    if (
+      full.includes('lingerie') ||
+      full.includes("women's") ||
+      full.includes('maternity') ||
+      full.includes('> bras')
+    ) {
+      return false;
+    }
+  }
+  if (audience === 'women') {
+    if (full.includes("men's") && !full.includes("women's") && !full.includes('unisex')) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function scoreLeaf(
   leaf: TaxonomyLeaf,
   hay: string,
@@ -96,17 +139,29 @@ function scoreLeaf(
     if (isKidsPath(leaf.full_name)) score += 8;
   } else if (audience === 'men' || audience === 'women') {
     if (isKidsPath(leaf.full_name)) score -= 40;
+    if (audience === 'men') {
+      if (full.includes('maternity')) score -= 80;
+      if (full.includes('lingerie') || full.includes("women's")) score -= 100;
+      if (full.includes('clothing tops') || full.includes("men's")) score += 12;
+    }
+    if (audience === 'women' && full.includes("men's") && !full.includes("women's")) score -= 80;
     if (full.includes('outerwear') || full.includes('pants') || full.includes('shirts'))
       score += 2;
   }
 
   if (hay.includes(name)) score += 12;
   for (const t of tokens) {
-    if (name.includes(t) || t.includes(name)) score += 6;
+    if (t === 'shirt' || t === 'shirts') {
+      if (name === 'shirts' || name === "men's shirts") score += 8;
+      else if (name.includes('undershirt')) score -= 20;
+      else if (name.includes('shirt')) score += 2;
+    } else if (name.includes(t) || t.includes(name)) score += 6;
     if (full.includes(t)) score += 2;
   }
 
   if (/\btrucker\b/.test(hay) && name.includes('trucker')) score += 25;
+  if (/\bfield[- ]?jackets?\b/.test(hay) && name === 'Trench Coats') score += 28;
+  if (/\bfield[- ]?jackets?\b/.test(hay) && name === 'Sport Jackets') score -= 20;
   if (/\b(jean|jeans|denim)\b/.test(hay) && name === 'jeans') score += 18;
   if (/\b(pant|pants|baggy|straight|chino|trouser)\b/.test(hay)) {
     if (name === 'trousers' || name === 'jeans' || name === 'chinos' || name === 'joggers')
@@ -150,6 +205,8 @@ export function describeTaxonomyGid(gid: string): { name: string; fullName: stri
   const m = /TaxonomyCategory\/(.+)$/.exec(gid);
   if (!m) return null;
   const leaf = taxonomyLeafById(m[1]);
-  if (!leaf) return { id: m[1], name: m[1], fullName: '' };
-  return { id: leaf.id, name: leaf.name, fullName: leaf.full_name };
+  if (leaf) return { id: leaf.id, name: leaf.name, fullName: leaf.full_name };
+  const parent = PARENT_TAXONOMY[m[1]];
+  if (parent) return { id: m[1], name: parent.name, fullName: parent.fullName };
+  return { id: m[1], name: m[1], fullName: '' };
 }

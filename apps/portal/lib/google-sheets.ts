@@ -8,6 +8,7 @@ import {
 } from './image-views';
 import {
   enrichProductUrl,
+  pickLookupWriteColumns,
   resolveVendorFromUrl,
   SHEET_COLUMNS_PRESERVE_ON_RETRY,
   SHEET_COLUMNS_TO_CLEAR,
@@ -368,6 +369,8 @@ export async function prepareSheetRowForProductUrl(
     forceBrowser?: 'auto' | 'yes' | 'no';
     /** Shopify vendor from portal peek when domain map is empty. */
     pageVendor?: string;
+    /** Shopify product_type from portal peek (Dress vs Skirt disambiguation). */
+    storeProductType?: string;
   },
 ) {
   if (!sheetsConfigured()) {
@@ -399,16 +402,27 @@ export async function prepareSheetRowForProductUrl(
       await clearOutputColumnsOnly(grid, slot.index);
     }
     await writeBatchRetryCell(grid, slot.index, grid.values.length);
-    const commerce: Record<string, string> = {};
-    const lookupVendor = resolveVendorFromUrl(productUrl);
-    if (lookupVendor) commerce.Vendor = lookupVendor;
-    if (forceBrowserCell) commerce['Force browser'] = forceBrowserCell;
-    if (opts?.inventoryQuantity !== undefined && Number.isFinite(opts.inventoryQuantity)) {
-      commerce['Inventory quantity'] = String(opts.inventoryQuantity);
+    const enrichment = await enrichProductUrl(productUrl, {
+      audienceGender: opts?.audienceGender,
+      title: opts?.competitorTitle?.trim() || undefined,
+      description: opts?.competitorDescription?.trim() || undefined,
+      pageVendor: opts?.pageVendor?.trim() || undefined,
+      storeProductType: opts?.storeProductType?.trim() || undefined,
+    });
+    if (opts?.audienceLabel?.trim()) enrichment['Target audience'] = opts.audienceLabel.trim();
+    if (!String(enrichment.Vendor || '').trim()) {
+      enrichment.Vendor = resolveVendorFromUrl(productUrl);
     }
-    if (opts?.sellPrice?.trim()) commerce.Price = opts.sellPrice.trim();
-    if (Object.keys(commerce).length > 0) {
-      await patchSheetRowColumns(productUrl, commerce);
+    const patch: Record<string, string> = {
+      ...pickLookupWriteColumns(enrichment),
+    };
+    if (forceBrowserCell) patch['Force browser'] = forceBrowserCell;
+    if (opts?.inventoryQuantity !== undefined && Number.isFinite(opts.inventoryQuantity)) {
+      patch['Inventory quantity'] = String(opts.inventoryQuantity);
+    }
+    if (opts?.sellPrice?.trim()) patch.Price = opts.sellPrice.trim();
+    if (Object.keys(patch).length > 0) {
+      await patchSheetRowColumns(productUrl, patch);
     }
   } else {
     const existing = await findSheetRowByUrl(productUrl);
@@ -417,6 +431,7 @@ export async function prepareSheetRowForProductUrl(
       title: opts?.competitorTitle?.trim() || undefined,
       description: opts?.competitorDescription?.trim() || undefined,
       pageVendor: opts?.pageVendor?.trim() || undefined,
+      storeProductType: opts?.storeProductType?.trim() || undefined,
     });
     if (opts?.audienceLabel?.trim()) enrichment['Target audience'] = opts.audienceLabel.trim();
     const faceId = String(opts?.modelFaceId ?? '').trim();

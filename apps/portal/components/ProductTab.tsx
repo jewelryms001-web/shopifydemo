@@ -1,22 +1,45 @@
 'use client';
 
 import { Copy, Link2, Play, RefreshCw, RotateCcw, Search, Trash2, X } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ProductRecord } from '@/lib/product-types';
 import { readJsonResponse } from '@/lib/fetch-json';
 import { PIPELINE_STEPS } from '@/lib/demo-payload';
+import {
+  buildRunTimingSummary,
+  formatElapsedMs,
+  progressPercentFromDoneSteps,
+  shortenRunStatusHint,
+  slowRunNudge,
+  stageMessageFromSheet,
+  TYPICAL_RUN_HINT,
+  type RunTimingSummary,
+} from '@/lib/run-progress-ui';
 import { pipelineIcon } from '@/lib/pipeline-icons';
 import {
   clearActiveJob,
+  clearAllRunWatchState,
   clearRunSnapshot,
+  engineTabIsBusy,
+  markWatchedJobOutcome,
   readActiveJob,
+  readAudiencePreference,
+  readResumeJob,
   readRunSnapshot,
-  writeActiveJob,
+  readWatchedJob,
+  rememberAudienceFromResolvedGender,
+  writeAudiencePreference,
   writeRunSnapshot,
+  writeWatchedJob,
 } from '@/lib/portal-session';
-import type { AudienceChoice } from '@/lib/audience-gender';
+import type { AudienceChoice, AudienceGender } from '@/lib/audience-gender';
+import { parseAudienceGender } from '@/lib/audience-gender';
+import { portalTabHref } from '@/lib/portal-nav';
+import { PORTAL_RUN_STARTED_EVENT } from './RunWatchBanner';
 import { AudiencePicker, audienceGenderForApi, type PeekSuggestion } from './AudiencePicker';
 import { LookupPreviewResult } from './LookupPreviewResult';
+import { RunResultTiming } from './RunResultTiming';
 import { ShopifyPreviewCard } from './ShopifyPreviewCard';
 import styles from './portal.module.css';
 
@@ -238,7 +261,7 @@ function formatValue(product: ProductRecord, key: keyof ProductRecord) {
 function confirmRefreshSheet(hasProduct: boolean) {
   if (!hasProduct) return true;
   return window.confirm(
-    'Refresh from Google Sheet?\n\nThis replaces the fields and preview below with the live sheet row for this URL. Your last finished Run stays saved — use “Restore last run” to bring it back.',
+    'Load latest row from Google Sheet?\n\nThis replaces the fields and preview below with the live sheet row for this URL. Your last finished Run stays saved — use “Restore last run” to bring it back.',
   );
 }
 
@@ -250,13 +273,15 @@ function confirmClearUrl(hasProduct: boolean, running: boolean, hasUrl: boolean)
   if (!hasUrl) return true;
   if (hasProduct) {
     return window.confirm(
-      'Clear the competitor URL?\n\nField data below stays until you refresh from sheet or start a new Run.',
+      'Clear the competitor URL?\n\nField data below stays until you sync the row or start a new Run.',
     );
   }
   return true;
 }
 
 export function ProductTab() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [url, setUrl] = useState('');
   const [copyToast, setCopyToast] = useState<string | null>(null);
   const [product, setProduct] = useState<ProductRecord | null>(null);
@@ -266,7 +291,11 @@ export function ProductTab() {
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<'n8n' | 'demo' | 'loading'>('loading');
   const [statusHint, setStatusHint] = useState<string | null>(null);
-  const [n8nExecUrl, setN8nExecUrl] = useState<string | null>(null);
+  const [productPane, setProductPane] = useState<'run' | 'result'>('run');
+  const [runStartedAt, setRunStartedAt] = useState<number | null>(null);
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const [lastRunTiming, setLastRunTiming] = useState<RunTimingSummary | null>(null);
+  const runStartedAtRef = useRef<number | null>(null);
   const [previewRefreshKey, setPreviewRefreshKey] = useState(0);
   const [hasSavedRun, setHasSavedRun] = useState(false);
   const [sheetRefreshing, setSheetRefreshing] = useState(false);
@@ -275,14 +304,22 @@ export function ProductTab() {
   const [audienceChoice, setAudienceChoice] = useState<AudienceChoice>('auto');
   const [lookupPreview, setLookupPreview] = useState<{
     starterPack: Record<string, string>;
+    sheetWritePreview?: Record<string, string>;
     matched: Record<string, unknown>;
+    missingKeys?: string[];
+    missingCriticalKeys?: string[];
+    inputsUsed?: {
+      title?: string;
+      description?: string;
+      titleFromPeek?: boolean;
+      descriptionFromPeek?: boolean;
+    };
   } | null>(null);
   const [lookupPreviewLoading, setLookupPreviewLoading] = useState(false);
   const [competitorTitle, setCompetitorTitle] = useState('');
   const [competitorDescription, setCompetitorDescription] = useState('');
   const [sellPrice, setSellPrice] = useState('');
   const [variantQty, setVariantQty] = useState('5');
-  const [forceBrowserChoice, setForceBrowserChoice] = useState<'auto' | 'yes' | 'no'>('auto');
   /** Last portal peek for the current URL (page title + audience guess), from Check lookups or Run. */
   const [peekSuggestion, setPeekSuggestion] = useState<PeekSuggestion | null>(null);
   const peekUrlRef = useRef<string>('');
@@ -304,17 +341,146 @@ export function ProductTab() {
     setPeekSuggestion(peek as PeekSuggestion);
   }
 
+  function applyAudiencePrefForUrl(target: string) {
+    const pref = readAudiencePreference(target);
+    setAudienceChoice(pref ?? 'auto');
+  }
+
+  function rememberAudienceAfterRun(
+    target: string,
+    choice: AudienceChoice,
+    resolvedGender: unknown,
+  ) {
+    const gender = parseAudienceGender(resolvedGender);
+    if (gender && (choice === 'auto' || choice === 'unisex')) {
+      rememberAudienceFromResolvedGender(target, gender);
+      setAudienceChoice(gender);
+      return;
+    }
+    if (choice !== 'auto') writeAudiencePreference(target, choice);
+  }
+
   function onUrlInput(next: string) {
     setUrl(next);
     if (peekUrlRef.current && next.trim() !== peekUrlRef.current) {
       setPeekSuggestion(null);
       peekUrlRef.current = '';
     }
+    const trimmed = next.trim();
+    if (trimmed.startsWith('http')) applyAudiencePrefForUrl(trimmed);
   }
+
+  /** Quality Re-run queue — prefill URL; clear stale tab when engine slot is free (no confirm). */
+  useEffect(() => {
+    const fromQuery = searchParams.get('url')?.trim();
+    if (!fromQuery?.startsWith('http')) return;
+
+    const fromQuality = searchParams.get('rerun') === '1';
+    const busy = runningRef.current || engineTabIsBusy();
+    const active = readResumeJob();
+
+    if (fromQuality) {
+      if (busy && active?.url && active.url.trim().toLowerCase() !== fromQuery.toLowerCase()) {
+        setStatusHint(
+          'A run is still active for another URL. Stop waiting or let it finish — then use Re-run again.',
+        );
+        return;
+      }
+      if (busy) {
+        setUrl(fromQuery);
+        setProductPane('run');
+        setStatusHint('Run in progress for this URL — tab left as-is until it finishes.');
+        router.replace(portalTabHref('product', { url: fromQuery }), { scroll: false });
+        return;
+      }
+      clearBrowserTabRunCache(fromQuery);
+      setProductPane('run');
+      setStatusHint(
+        'Tab cleared for Quality re-run (browser only). Postgres History unchanged — Run when ready.',
+      );
+      router.replace(portalTabHref('product', { url: fromQuery }), { scroll: false });
+      return;
+    }
+
+    if (runningRef.current || busy) return;
+    setUrl(fromQuery);
+    setProductPane('run');
+    applyAudiencePrefForUrl(fromQuery);
+    setPeekSuggestion(null);
+    peekUrlRef.current = '';
+    setLookupPreview(null);
+    setError(null);
+    setStatusHint(null);
+  }, [searchParams, router]);
 
   useEffect(() => {
     runningRef.current = running;
   }, [running]);
+
+  useEffect(() => {
+    runStartedAtRef.current = runStartedAt;
+  }, [runStartedAt]);
+
+  function rememberRunTiming(): RunTimingSummary | null {
+    const timing = buildRunTimingSummary(runStartedAtRef.current, 0);
+    if (timing) setLastRunTiming(timing);
+    return timing;
+  }
+
+  useEffect(() => {
+    if (!running || runStartedAt == null) return;
+    const tick = () => setElapsedMs(Date.now() - runStartedAt);
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [running, runStartedAt]);
+
+  useEffect(() => {
+    if (product && !running) setProductPane('result');
+  }, [product, running]);
+
+  /** Old runs: timing was not in sessionStorage — load from Postgres History when signed in. */
+  useEffect(() => {
+    if (mode !== 'n8n' || !product || running || lastRunTiming) return;
+    if (authChecked && !qaUser) return;
+    const target = (product.productUrl || url).trim();
+    if (!target.startsWith('http')) return;
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch(`/api/runs/history?limit=40&url=${encodeURIComponent(target)}`);
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        type HistRow = {
+          productUrl: string;
+          durationMs?: number | null;
+          finishedAt?: string | null;
+        };
+        const runs = (data.runs || []) as HistRow[];
+        const match = runs.find(
+          (r) => r.productUrl.trim().toLowerCase() === target.toLowerCase(),
+        );
+        if (
+          !cancelled &&
+          match?.durationMs != null &&
+          match.durationMs > 0 &&
+          match.finishedAt
+        ) {
+          setLastRunTiming({
+            durationMs: match.durationMs,
+            finishedAt: match.finishedAt,
+          });
+        }
+      } catch {
+        /* History timing is optional */
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, product, url, running, lastRunTiming, authChecked, qaUser]);
 
   useEffect(() => {
     const snap = readRunSnapshot();
@@ -324,6 +490,9 @@ export function ProductTab() {
       setHasSavedRun(true);
       setDoneSteps(new Set(PIPELINE_STEPS.map((s) => s.id)));
       setActiveStep(-1);
+      if (snap.durationMs != null && snap.finishedAt) {
+        setLastRunTiming({ durationMs: snap.durationMs, finishedAt: snap.finishedAt });
+      }
     }
   }, []);
 
@@ -359,50 +528,32 @@ export function ProductTab() {
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, []);
 
-  const applyPollPayload = useCallback(
-    (data: Record<string, unknown>, n8nExecutionsUrl?: string, attempt = 0) => {
-      const hint = data.sheetPreview as SheetPreview | null;
-      const fromSheet = (data.sheetProduct || data.partialProduct) as
-        | ProductRecord
-        | undefined;
-      if (fromSheet) setProduct(fromSheet);
+  const applyPollPayload = useCallback((data: Record<string, unknown>, attempt = 0) => {
+    const hint = data.sheetPreview as SheetPreview | null;
+    const fromSheet = (data.sheetProduct || data.partialProduct) as ProductRecord | undefined;
+    if (fromSheet) setProduct(fromSheet);
 
-      const progress = applySheetProgress(hint, true);
-      setDoneSteps(progress.done);
-      setActiveStep(progress.active);
+    const progress = applySheetProgress(hint, true);
+    setDoneSteps(progress.done);
+    setActiveStep(progress.active);
 
-      if (data.qaFailedForJob || data.sheetOutcome === 'qa_failed') {
-        setStatusHint('QA failed on sheet — finishing Run…');
-      } else if (data.staleCompleteHint && !data.completeForJob) {
-        setStatusHint(String(data.staleCompleteHint));
-      } else if (data.waitingHint && !hint?.scrapeStatus && !hint?.title) {
-        setStatusHint(
-          n8nExecutionsUrl
-            ? `${data.waitingHint} → ${n8nExecutionsUrl}`
-            : String(data.waitingHint),
-        );
-      } else if (data.sheetHint && data.sheetRowFound === false) {
-        setStatusHint(String(data.sheetHint));
-      } else if (data.waitingForShopify && data.waitingHint) {
-        setStatusHint(String(data.waitingHint));
-      } else if (hint?.shopifyProductUrl?.startsWith('http')) {
-        setStatusHint('Shopify URL on sheet — waiting for Run to finish…');
-      } else if (hint?.title) {
-        setStatusHint(`Sheet: ${hint.title.slice(0, 48)}…`);
-      } else if (hint?.scrapeStatus) {
-        setStatusHint(`Sheet scrape: ${hint.scrapeStatus}`);
-      } else if (hint?.vendor) {
-        setStatusHint(`Sheet row found (${hint.vendor}) — waiting for scrape…`);
-      } else if (attempt === 0) {
-        setStatusHint(
-          'n8n triggered — portal auto-polls sheet every 3s (use Refresh sheet if cells look stuck)',
-        );
-      } else {
-        setStatusHint('Waiting for Google Sheet (n8n may still be running)…');
-      }
-    },
-    [],
-  );
+    const stage = stageMessageFromSheet(hint);
+    if (data.qaFailedForJob || data.sheetOutcome === 'qa_failed') {
+      setStatusHint('Quality check failed — finishing run…');
+    } else if (data.staleCompleteHint && !data.completeForJob) {
+      setStatusHint(shortenRunStatusHint(String(data.staleCompleteHint)));
+    } else if (data.sheetHint && data.sheetRowFound === false) {
+      setStatusHint(shortenRunStatusHint(String(data.sheetHint)));
+    } else if (data.waitingHint && !hint?.scrapeStatus && !hint?.title) {
+      setStatusHint(shortenRunStatusHint(String(data.waitingHint)));
+    } else if (data.waitingForShopify && data.waitingHint) {
+      setStatusHint(shortenRunStatusHint(String(data.waitingHint)));
+    } else if (attempt === 0) {
+      setStatusHint('Engine started — syncing with the sheet.');
+    } else {
+      setStatusHint(stage);
+    }
+  }, []);
 
   const stopRunWaiting = useCallback(async () => {
     pollCancelledRef.current = true;
@@ -420,20 +571,29 @@ export function ProductTab() {
     clearActiveJob();
     currentPollingJobIdRef.current = null;
     setRunning(false);
-    setN8nExecUrl(null);
+    setRunStartedAt(null);
+    setElapsedMs(0);
     setActiveStep(-1);
     setStatusHint(
-      'Stopped waiting in this tab — n8n may still be running. When n8n finishes, use Refresh sheet to load the row and sync History (Postgres).',
+      'Stopped waiting in this tab — the engine may still be running. Check History when the run finishes.',
     );
   }, []);
 
-  function clearBrowserTabRunCache() {
-    clearRunSnapshot();
+  const finishWatch = useCallback((jobId: string, targetUrl: string, outcome: 'complete' | 'failed') => {
+    const startedAt = readWatchedJob()?.startedAt || new Date().toISOString();
+    markWatchedJobOutcome({ jobId, url: targetUrl, startedAt }, outcome);
     clearActiveJob();
+  }, []);
+
+  function clearBrowserTabRunCache(keepUrl?: string) {
+    clearRunSnapshot();
+    if (!engineTabIsBusy() && !runningRef.current) {
+      clearAllRunWatchState();
+    }
     pollCancelledRef.current = false;
     currentPollingJobIdRef.current = null;
     setHasSavedRun(false);
-    setUrl('');
+    setUrl(keepUrl ?? '');
     setCompetitorTitle('');
     setCompetitorDescription('');
     setLookupPreview(null);
@@ -443,11 +603,14 @@ export function ProductTab() {
     setDoneSteps(new Set());
     setActiveStep(-1);
     setError(null);
+    setLastRunTiming(null);
     setPreviewRefreshKey((k) => k + 1);
+    if (keepUrl?.trim().startsWith('http')) applyAudiencePrefForUrl(keepUrl.trim());
+    else setAudienceChoice('auto');
   }
 
   const pollJob = useCallback(
-    async (jobId: string, n8nExecutionsUrl?: string) => {
+    async (jobId: string) => {
       currentPollingJobIdRef.current = jobId;
       const maxAttempts = 240;
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -467,14 +630,18 @@ export function ProductTab() {
           setDoneSteps(new Set(PIPELINE_STEPS.map((s) => s.id)));
           setActiveStep(-1);
           const p = data.product as ProductRecord;
+          const timing = rememberRunTiming();
           writeRunSnapshot({
             jobId,
             url,
             product: p,
             savedAt: new Date().toISOString(),
+            ...(timing
+              ? { durationMs: timing.durationMs, finishedAt: timing.finishedAt }
+              : {}),
           });
           setHasSavedRun(true);
-          clearActiveJob();
+          finishWatch(jobId, url.trim(), 'complete');
           if (data.pollRecovered) {
             setStatusHint(
               'Run finished on sheet — portal synced History after a brief server timeout (no action needed).',
@@ -483,7 +650,7 @@ export function ProductTab() {
           return p;
         }
         if (data.status === 'failed') {
-          clearActiveJob();
+          finishWatch(jobId, url.trim(), 'failed');
           const failProduct = data.product as ProductRecord | undefined;
           if (failProduct) {
             setProduct(failProduct);
@@ -491,18 +658,22 @@ export function ProductTab() {
               new Set(PIPELINE_STEPS.filter((s) => s.id !== 'shopify').map((s) => s.id)),
             );
             setActiveStep(-1);
+            const timing = rememberRunTiming();
             writeRunSnapshot({
               jobId,
               url,
               product: failProduct,
               savedAt: new Date().toISOString(),
+              ...(timing
+                ? { durationMs: timing.durationMs, finishedAt: timing.finishedAt }
+                : {}),
             });
             setHasSavedRun(true);
             throw new Error(String(data.error || 'QA failed — see sheet fields below'));
           }
           throw new Error(String(data.error || 'Workflow failed'));
         }
-        applyPollPayload(data, n8nExecutionsUrl, attempt);
+        applyPollPayload(data, attempt);
         if (pollCancelledRef.current) {
           clearActiveJob();
           return null;
@@ -511,19 +682,19 @@ export function ProductTab() {
       }
       clearActiveJob();
       throw new Error(
-        'Timed out waiting for Shopify URL (12 min). Refresh sheet — if QA is PASS but no Shopify URL, open n8n and check “Download ImgBB for Shopify”. Wait 5+ min after ImgBB errors before RETRY; keep Generated Image URL on the row.',
+        'Still waiting for the Shopify link. Check History — if QA is PASS, you can RETRY and keep Generated Image URL on the row.',
       );
     },
-    [applyPollPayload, url],
+    [applyPollPayload, finishWatch, url],
   );
 
   useEffect(() => {
     if (mode !== 'n8n') return;
-    const active = readActiveJob();
+    const active = readResumeJob();
     if (!active?.jobId) return;
     const ageMs = Date.now() - new Date(active.startedAt).getTime();
     if (ageMs > 15 * 60 * 1000) {
-      clearActiveJob();
+      clearAllRunWatchState();
       return;
     }
     let cancelled = false;
@@ -533,9 +704,11 @@ export function ProductTab() {
       setRunning(true);
       setError(null);
       setUrl(active.url);
+      setRunStartedAt(new Date(active.startedAt).getTime());
       setDoneSteps(new Set(['queue']));
       setActiveStep(1);
-      setStatusHint('Resuming poll after page refresh…');
+      setProductPane('run');
+      setStatusHint('Resuming — syncing with the processing engine…');
       try {
         const p = await pollJob(active.jobId);
         if (!cancelled && p) setProduct(p);
@@ -546,6 +719,8 @@ export function ProductTab() {
       } finally {
         if (!cancelled) {
           setRunning(false);
+          setRunStartedAt(null);
+          setElapsedMs(0);
           if (!pollCancelledRef.current) setStatusHint(null);
         }
       }
@@ -577,7 +752,7 @@ export function ProductTab() {
         const progress = applySheetProgress(data.sheetPreview as SheetPreview, false);
         setDoneSteps(progress.done);
         setActiveStep(progress.active);
-        let hint = `Refreshed from sheet at ${new Date().toLocaleTimeString()}`;
+        let hint = `Row synced at ${new Date().toLocaleTimeString()}`;
         try {
           const recRes = await fetch('/api/jobs/reconcile', {
             method: 'POST',
@@ -596,7 +771,7 @@ export function ProductTab() {
             setHasSavedRun(true);
             hint =
               rec.status === 'complete'
-                ? `${hint} — run synced to History (n8n finished after Stop waiting).`
+                ? `${hint} — run synced to History (engine finished after Stop waiting).`
                 : `${hint} — QA outcome saved to History.`;
           }
         } catch {
@@ -626,8 +801,12 @@ export function ProductTab() {
     }
     setProduct(snap.product);
     setUrl(snap.url);
+    setProductPane('result');
     setDoneSteps(new Set(PIPELINE_STEPS.map((s) => s.id)));
     setActiveStep(-1);
+    if (snap.durationMs != null && snap.finishedAt) {
+      setLastRunTiming({ durationMs: snap.durationMs, finishedAt: snap.finishedAt });
+    }
     setStatusHint(`Restored Run from ${new Date(snap.savedAt).toLocaleString()}`);
   }
 
@@ -692,8 +871,19 @@ export function ProductTab() {
         return;
       }
       setLookupPreview({
-        starterPack: data.starterPack as Record<string, string>,
+        starterPack: (data.sheetWritePreview ?? data.starterPack) as Record<string, string>,
+        sheetWritePreview: data.sheetWritePreview as Record<string, string> | undefined,
         matched: data.matched as Record<string, unknown>,
+        missingKeys: data.missingKeys as string[] | undefined,
+        missingCriticalKeys: data.missingCriticalKeys as string[] | undefined,
+        inputsUsed: data.inputsUsed as
+          | {
+              title?: string;
+              description?: string;
+              titleFromPeek?: boolean;
+              descriptionFromPeek?: boolean;
+            }
+          | undefined,
       });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Lookup preview failed');
@@ -725,14 +915,20 @@ export function ProductTab() {
     setError(null);
     pollCancelledRef.current = false;
     currentPollingJobIdRef.current = null;
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event(PORTAL_RUN_STARTED_EVENT));
+    }
     setRunning(true);
     setDoneSteps(new Set());
     setActiveStep(0);
     setProduct(null);
-    setN8nExecUrl(null);
+    setLastRunTiming(null);
+    setRunStartedAt(Date.now());
+    setElapsedMs(0);
+    setProductPane('run');
     setStatusHint(
       audience.ambiguous && mode === 'n8n'
-        ? 'Reading the competitor page to decide Men / Women / Kids before starting n8n…'
+        ? 'Reading the competitor page to decide Men / Women / Kids before starting the engine…'
         : null,
     );
 
@@ -743,9 +939,11 @@ export function ProductTab() {
         body: JSON.stringify({
           url: target,
           audienceGender: audience.audienceGender ?? undefined,
+          audienceChoice:
+            audience.audienceChoice !== 'auto' ? audience.audienceChoice : undefined,
           variantQty: variantQty.trim() === '' ? '5' : variantQty.trim(),
           sellPrice: sellPrice.trim() || undefined,
-          forceBrowser: forceBrowserChoice,
+          forceBrowser: 'auto',
           ...lookupHintPayload(),
         }),
       });
@@ -762,18 +960,22 @@ export function ProductTab() {
         const demoProduct = data.product as ProductRecord;
         await runDemoAnimation();
         setProduct(demoProduct);
+        const timing = rememberRunTiming();
         writeRunSnapshot({
           jobId: 'demo',
           url: target,
           product: demoProduct,
           savedAt: new Date().toISOString(),
+          ...(timing ? { durationMs: timing.durationMs, finishedAt: timing.finishedAt } : {}),
         });
         setHasSavedRun(true);
         setRunning(false);
         return;
       }
+      rememberAudienceAfterRun(target, audienceChoice, data.audienceGender);
+
       if (data.jobId) {
-        writeActiveJob({
+        writeWatchedJob({
           jobId: String(data.jobId),
           url: target,
           startedAt: new Date().toISOString(),
@@ -783,18 +985,12 @@ export function ProductTab() {
         const when = data.webhookSentAt
           ? new Date(String(data.webhookSentAt)).toLocaleTimeString()
           : 'just now';
-        const execUrl = data.n8nExecutionsUrl as string | undefined;
         const audienceNote =
           data.audienceSource === 'page' && data.audienceGender
             ? ` · audience ${String(data.audienceGender)} guessed from page title`
             : '';
-        setStatusHint(
-          execUrl
-            ? `n8n webhook sent at ${when} — sheet auto-updates every 3s${audienceNote}`
-            : `n8n webhook sent at ${when} — polling sheet every 3s${audienceNote}`,
-        );
-        if (execUrl) setN8nExecUrl(execUrl);
-        const finished = await pollJob(String(data.jobId), execUrl);
+        setStatusHint(`Engine started at ${when} — syncing with the sheet${audienceNote}`);
+        const finished = await pollJob(String(data.jobId));
         if (finished) setProduct(finished);
       }
     } catch (e) {
@@ -803,14 +999,56 @@ export function ProductTab() {
       }
     }
     setRunning(false);
+    setRunStartedAt(null);
+    setElapsedMs(0);
     if (!pollCancelledRef.current) setStatusHint(null);
     currentPollingJobIdRef.current = null;
   }
 
+  const progressPct = progressPercentFromDoneSteps(doneSteps, running);
+  const slowNudge = running ? slowRunNudge(elapsedMs) : null;
+
   return (
     <div className={styles.productLayout}>
       <div className={styles.productMain}>
+        <div className={styles.productSubTabs} role="tablist" aria-label="Product sections">
+          {(
+            [
+              ['run', 'Run'],
+              ['result', product ? 'Result' : 'Result (empty)'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={productPane === id}
+              className={productPane === id ? styles.productSubTabActive : styles.productSubTab}
+              onClick={() => setProductPane(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {running && (
+          <div className={styles.runStickyBar} aria-live="polite">
+            <div className={styles.runStickyTop}>
+              <span className={styles.runElapsed}>{formatElapsedMs(elapsedMs)}</span>
+              <p className={styles.runStageLine}>{statusHint || stageMessageFromSheet(null)}</p>
+            </div>
+            <div className={styles.progressBarTrack} aria-hidden>
+              <div className={styles.progressBarFill} style={{ width: `${progressPct}%` }} />
+            </div>
+            {slowNudge ? <p className={styles.runNudge}>{slowNudge}</p> : null}
+          </div>
+        )}
+
+        {productPane === 'run' && (
         <section className={styles.urlPanel}>
+          {TYPICAL_RUN_HINT ? (
+            <p className={styles.runExpectation}>{TYPICAL_RUN_HINT}</p>
+          ) : null}
           <label className={styles.urlLabel} htmlFor="product-url">
             Competitor product URL
           </label>
@@ -855,6 +1093,9 @@ export function ProductTab() {
               onChange={(c) => {
                 setAudienceChoice(c);
                 setLookupPreview(null);
+                if (url.trim().startsWith('http') && c !== 'auto') {
+                  writeAudiencePreference(url.trim(), c);
+                }
               }}
               disabled={running}
               suggestion={peekSuggestion}
@@ -889,83 +1130,57 @@ export function ProductTab() {
                   aria-label="Quantity on each scraped variant"
                 />
               </label>
-              <label className={styles.commerceField}>
-                <span>Force browser</span>
-                <select
-                  className={styles.lookupInput}
-                  value={forceBrowserChoice}
-                  onChange={(e) =>
-                    setForceBrowserChoice(e.target.value as 'auto' | 'yes' | 'no')
-                  }
-                  disabled={running}
-                  aria-label="Force Browserless scrape"
-                >
-                  <option value="auto">Auto (n8n rules)</option>
-                  <option value="yes">Yes — Browserless</option>
-                  <option value="no">No — HTTP / Shopify JSON</option>
-                </select>
-              </label>
-              <p className={styles.lookupHint}>
-                Every scraped size and color is created. This qty is the stock on each one (default 5).
-                Sell price, when filled, is the price on each one. The mannequin images still generate
-                on their own after the draft exists.
-              </p>
-            </div>
-          )}
-          {mode === 'n8n' && (
-            <div className={styles.lookupHintFields}>
-              <p className={styles.lookupHint}>
-                On Run the portal first <strong>reads the competitor page</strong> (Shopify .json or
-                HTML) and uses its title/description for the Type / Collection rules and the audience
-                guess. Optional: paste the <strong>competitor title</strong> yourself when the page
-                blocks bots — typed text always wins over the page read. n8n still replaces{' '}
-                <strong>Title</strong> / <strong>Description</strong> after its own scrape;
-                portal-written <strong>Type</strong>, <strong>Collection</strong>, and{' '}
-                <strong>Shopify Category</strong> stay on the row unless you edit the sheet.
-              </p>
-              <input
-                className={styles.lookupInput}
-                type="text"
-                placeholder="Competitor product title (for lookup rules)"
-                value={competitorTitle}
-                onChange={(e) => {
-                  setCompetitorTitle(e.target.value);
-                  setLookupPreview(null);
-                }}
-                disabled={running}
-                aria-label="Competitor product title for lookups"
-              />
-              <textarea
-                className={styles.lookupTextarea}
-                placeholder="Optional description snippet (fabric, silhouette, etc.)"
-                value={competitorDescription}
-                onChange={(e) => {
-                  setCompetitorDescription(e.target.value);
-                  setLookupPreview(null);
-                }}
-                disabled={running}
-                rows={2}
-                aria-label="Competitor description snippet for lookups"
-              />
             </div>
           )}
           {mode === 'n8n' && authChecked && qaUser && (
-            <button
-              type="button"
-              className={styles.textToolBtn}
-              onClick={() => void checkLookupsBeforeRun()}
-              disabled={running || lookupPreviewLoading || !url.trim()}
-              title="See Type, Collection, and Shopify taxonomy (name + GID) before Run"
-            >
-              <Search size={14} aria-hidden />
-              {lookupPreviewLoading ? 'Checking lookups…' : 'Check lookups before Run'}
-            </button>
+            <details className={styles.howRunDetails}>
+              <summary>Optional lookup hints</summary>
+              <div className={styles.lookupHintFields}>
+                <input
+                  className={styles.lookupInput}
+                  type="text"
+                  placeholder="Competitor title (when the page is blocked)"
+                  value={competitorTitle}
+                  onChange={(e) => {
+                    setCompetitorTitle(e.target.value);
+                    setLookupPreview(null);
+                  }}
+                  disabled={running}
+                  aria-label="Competitor product title for lookups"
+                />
+                <textarea
+                  className={styles.lookupTextarea}
+                  placeholder="Short description snippet (fabric, fit, …)"
+                  value={competitorDescription}
+                  onChange={(e) => {
+                    setCompetitorDescription(e.target.value);
+                    setLookupPreview(null);
+                  }}
+                  disabled={running}
+                  rows={2}
+                  aria-label="Competitor description snippet for lookups"
+                />
+              </div>
+              <button
+                type="button"
+                className={styles.textToolBtn}
+                onClick={() => void checkLookupsBeforeRun()}
+                disabled={running || lookupPreviewLoading || !url.trim()}
+                style={{ marginTop: '0.5rem' }}
+              >
+                <Search size={14} aria-hidden />
+                {lookupPreviewLoading ? 'Checking lookups…' : 'Check lookups'}
+              </button>
+            </details>
           )}
-          {lookupPreview && (
+          {lookupPreview && productPane === 'run' && (
             <LookupPreviewResult
-              starterPack={lookupPreview.starterPack}
-              matched={lookupPreview.matched}
-              title="Lookup preview (same as sheet starter pack on Run)"
+              starterPack={lookupPreview.sheetWritePreview ?? lookupPreview.starterPack}
+              matched={lookupPreview.matched as Parameters<typeof LookupPreviewResult>[0]['matched']}
+              missingKeys={lookupPreview.missingKeys}
+              missingCriticalKeys={lookupPreview.missingCriticalKeys}
+              inputsUsed={lookupPreview.inputsUsed}
+              title="Lookup preview"
             />
           )}
           <div className={styles.demoTop}>
@@ -992,10 +1207,12 @@ export function ProductTab() {
                 type="button"
                 className={[styles.ghostBtn, styles.stopSideBtn].join(' ')}
                 onClick={() => void stopRunWaiting()}
-                title="Stop portal polling only — n8n keeps running; Refresh sheet when done"
+                title="Stop waiting in this tab — engine may still run in the background"
               >
-                <X size={15} aria-hidden />
-                Stop
+                <span className={styles.runBtnInner}>
+                  <X size={15} aria-hidden />
+                  Stop waiting
+                </span>
               </button>
             )}
             <button
@@ -1003,7 +1220,8 @@ export function ProductTab() {
               className={styles.ghostBtn}
               onClick={refreshFromSheet}
               disabled={running || sheetRefreshing || !url.trim()}
-              title="Fetch latest columns from Google Sheet for this URL"
+              title="Sync latest row from Google Sheet for this URL"
+              aria-label="Sync row from Google Sheet"
             >
               <RefreshCw size={15} className={sheetRefreshing ? styles.spinIcon : ''} aria-hidden />
             </button>
@@ -1033,7 +1251,14 @@ export function ProductTab() {
                 ) {
                   return;
                 }
+                if (engineTabIsBusy() || running) {
+                  window.alert(
+                    'Cannot clear tab while a run is active. Use Stop waiting or wait until the engine finishes.',
+                  );
+                  return;
+                }
                 clearBrowserTabRunCache();
+                setProductPane('run');
                 setStatusHint(
                   'Tab cleared for a new Run. History on Postgres is unchanged — open History tab to view past runs.',
                 );
@@ -1053,26 +1278,16 @@ export function ProductTab() {
           )}
           {mode === 'n8n' && qaUser && (
             <p className={styles.modeBannerMuted}>
-              Live: sheet prep + RETRY → n8n → portal polls sheet every 3s.
+              Live: sheet prep → processing engine → portal sync as the sheet updates.
             </p>
           )}
           {mode === 'demo' && (
             <p className={styles.modeBannerMuted}>
-              Demo mode — production portal runs on Render; Vercel can host staging/QA with the same env vars for live n8n.
+              Demo mode — local animation only. Production uses the live engine on Render.
             </p>
-          )}
-          {statusHint && (running || sheetRefreshing) && (
-            <p className={styles.statusHint}>{statusHint}</p>
           )}
           {!running && statusHint && !sheetRefreshing && (
             <p className={styles.statusHintMuted}>{statusHint}</p>
-          )}
-          {n8nExecUrl && running && (
-            <p className={styles.statusHint}>
-              <a href={n8nExecUrl} target="_blank" rel="noreferrer">
-                Open n8n Executions (real-time)
-              </a>
-            </p>
           )}
           {error && <p className={styles.errorBanner}>{error}</p>}
 
@@ -1099,8 +1314,13 @@ export function ProductTab() {
             })}
           </ol>
         </section>
+        )}
 
-        {product && (
+        {productPane === 'result' && product && lastRunTiming && !running && (
+          <RunResultTiming timing={lastRunTiming} />
+        )}
+
+        {productPane === 'result' && product && (
           <section className={styles.fieldStack} aria-label="Product fields">
             {FIELD_GROUPS.map((group) => (
               <details key={group.title} className={styles.fieldGroup} open={group.title === 'Listing copy'}>
@@ -1117,9 +1337,18 @@ export function ProductTab() {
             ))}
           </section>
         )}
+
+        {productPane === 'result' && !product && (
+          <p className={styles.statusHintMuted}>
+            No result yet — run a URL on the Run tab, or use Restore last run / History.
+          </p>
+        )}
       </div>
 
       <aside className={styles.productAside}>
+        {product && lastRunTiming && !running && productPane !== 'result' && (
+          <RunResultTiming timing={lastRunTiming} compact />
+        )}
         <div className={styles.previewHeaderRow}>
           <p className={styles.previewLabel}>Shopify admin preview</p>
           <button

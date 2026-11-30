@@ -34,6 +34,7 @@ const OPTIONS: { id: AudienceChoice; label: string }[] = [
   { id: 'men', label: 'Men' },
   { id: 'women', label: 'Women' },
   { id: 'kids', label: 'Kids' },
+  { id: 'unisex', label: 'Unisex' },
 ];
 
 const cap = (g: string) => g.charAt(0).toUpperCase() + g.slice(1);
@@ -53,7 +54,14 @@ export function AudiencePicker({ url, choice, onChange, disabled, suggestion }: 
       <div className={styles.audienceHead}>
         <span className={styles.audienceLabel}>Target audience</span>
         {unisexUrl && choice === 'auto' && (
-          <span className={styles.audienceWarn}>Unisex URL — pick Men or Women (no auto-guess)</span>
+          <span className={styles.audienceWarn}>
+            Unisex URL — pick Men, Women, or Unisex (no auto-guess on path alone)
+          </span>
+        )}
+        {choice === 'unisex' && (
+          <span className={styles.audienceDetected}>
+            Sheet Target audience: Unisex · KMS uses page peek for Men/Women
+          </span>
         )}
         {detected && (
           <span className={styles.audienceDetected}>URL → {cap(detected)}</span>
@@ -125,7 +133,17 @@ export function AudiencePicker({ url, choice, onChange, disabled, suggestion }: 
 export function audienceGenderForApi(
   url: string,
   choice: AudienceChoice,
-): { audienceGender: AudienceGender | null; ambiguous: boolean } {
+): {
+  audienceGender: AudienceGender | null;
+  audienceChoice: AudienceChoice;
+  ambiguous: boolean;
+} {
   const resolved = resolveLookupGender(url.trim(), choice);
-  return { audienceGender: resolved.lookupGender, ambiguous: resolved.ambiguous };
+  const ambiguous =
+    choice === 'auto' ? resolved.ambiguous : choice === 'unisex' ? true : false;
+  return {
+    audienceGender: resolved.lookupGender,
+    audienceChoice: choice,
+    ambiguous,
+  };
 }

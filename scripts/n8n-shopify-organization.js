@@ -8,11 +8,19 @@ ORG.DISCLOSURE_LIBRARY = [
   {"preset_id": "uk-shirts", "match_profile": "clothing_alpha", "keyword": "shirt", "priority": "10", "disclosure_text": "Care: Machine wash at 30°C with similar colours. Do not bleach. Iron on low heat. Fit notes: Refer to size guide for chest and length. Colour may vary slightly between batches."},
   {"preset_id": "uk-shirts", "match_profile": "clothing_alpha", "keyword": "blouse", "priority": "10", "disclosure_text": "Care: Machine wash at 30°C on gentle cycle. Cool iron if needed. Fabric content shown on garment label. Sizing follows UK alpha (XS–XXL)."},
   {"preset_id": "uk-shirts", "match_profile": "clothing_alpha", "keyword": "tee", "priority": "10", "disclosure_text": "Care: Machine wash at 30°C inside out. Do not tumble dry on high heat. True-to-size UK fit; size up for relaxed fit."},
+  {"preset_id": "uk-outerwear", "match_profile": "clothing_alpha", "keyword": "sweater", "priority": "9", "disclosure_text": "Care: Hand wash or dry clean wool/cashmere per label. Lay flat to dry. UK sizing; knit may relax slightly after wear."},
+  {"preset_id": "uk-outerwear", "match_profile": "clothing_alpha", "keyword": "blazer", "priority": "9", "disclosure_text": "Care: Follow garment care label. Dry clean or gentle hand wash when stated for linen/wool. Press or steam structured pieces from reverse. UK sizing; size for layering."},
+  {"preset_id": "uk-outerwear", "match_profile": "clothing_alpha", "keyword": "outerwear", "priority": "7", "disclosure_text": "Care: Follow garment care label. Professional clean for structured outerwear when stated. Designed for UK weather layering. Zip and pocket layout may vary by style."},
   {"preset_id": "uk-outerwear", "match_profile": "clothing_alpha", "keyword": "hoodie", "priority": "8", "disclosure_text": "Care: Machine wash cold, gentle cycle. Do not iron decoration. Warm layer — check lining and fill on garment label. UK sizing; consider layering when choosing size."},
   {"preset_id": "uk-outerwear", "match_profile": "clothing_alpha", "keyword": "trucker", "priority": "9", "disclosure_text": "Care: Machine wash cold inside out to preserve denim colour. Do not bleach. Line dry or tumble low. Classic trucker fit — size up for heavy layering. Hardware and wash may vary from photos."},
   {"preset_id": "uk-outerwear", "match_profile": "clothing_alpha", "keyword": "jacket", "priority": "8", "disclosure_text": "Care: Follow garment care label. Professional clean for structured outerwear when stated. Designed for UK weather layering. Zip and pocket layout may vary by style."},
+  {"preset_id": "uk-outerwear", "match_profile": "clothing_alpha", "keyword": "coat", "priority": "8", "disclosure_text": "Care: Follow care label. Dry clean or specialist clean for wool coats when stated. UK sizing with room for knitwear underneath."},
   {"preset_id": "uk-outerwear", "match_profile": "clothing_alpha", "keyword": "bomber", "priority": "8", "disclosure_text": "Care: Machine wash cold or dry clean per label. Lightweight insulated layer. UK alpha sizing. Rib trims and hardware may differ from reference images."},
   {"preset_id": "uk-outerwear", "match_profile": "clothing_alpha", "keyword": "puffer", "priority": "8", "disclosure_text": "Care: Machine wash gentle or specialist clean per fill type on label. Packable insulation — allow garment to loft after wash. True UK fit."},
+  {"preset_id": "uk-pants", "match_profile": "clothing_alpha", "keyword": "pant", "priority": "10", "disclosure_text": "Care: Machine wash at 30°C. Tumble dry low if label allows. UK alpha sizing — see size guide for rise and leg shape."},
+  {"preset_id": "uk-pants", "match_profile": "clothing_alpha", "keyword": "pants", "priority": "10", "disclosure_text": "Care: Machine wash at 30°C. Tumble dry low if label allows. UK alpha sizing — see size guide for rise and leg shape."},
+  {"preset_id": "uk-pants", "match_profile": "clothing_alpha", "keyword": "trouser", "priority": "10", "disclosure_text": "Care: Machine wash at 30°C. Iron medium heat. UK alpha sizing (XS–XXL). Inseam/length on size chart where listed."},
+  {"preset_id": "uk-pants", "match_profile": "clothing_alpha", "keyword": "chino", "priority": "10", "disclosure_text": "Care: Wash at 30°C. Cool iron. Classic UK alpha sizing. Colour may transfer when new — wash with similar tones first."},
   {"preset_id": "uk-trousers", "match_profile": "clothing_numeric", "keyword": "trouser", "priority": "10", "disclosure_text": "Care: Machine wash at 30°C. Iron medium heat. Numeric waist sizing (inches). Inseam/length on label where applicable."},
   {"preset_id": "uk-trousers", "match_profile": "clothing_numeric", "keyword": "pant", "priority": "10", "disclosure_text": "Care: Machine wash at 30°C. Tumble dry low if label allows. Waist sizing in inches. Check rise and leg shape on size chart."},
   {"preset_id": "uk-trousers", "match_profile": "clothing_numeric", "keyword": "chino", "priority": "10", "disclosure_text": "Care: Wash at 30°C. Cool iron. Classic UK waist sizing. Colour may transfer when new — wash with similar tones first."},
@@ -37,10 +45,13 @@ ORG.TAXONOMY_GIDS = {
   "blouse": 'gid://shopify/TaxonomyCategory/aa-1-13-1',
   "bomber": 'gid://shopify/TaxonomyCategory/aa-1-10-2-2',
   "boot": 'gid://shopify/TaxonomyCategory/aa-8-3',
+  "cardigan": 'gid://shopify/TaxonomyCategory/aa-1-13-12',
   "coat": 'gid://shopify/TaxonomyCategory/aa-1-10-2-5',
   "coats": 'gid://shopify/TaxonomyCategory/aa-1-10-2-5',
   "dress": 'gid://shopify/TaxonomyCategory/aa-1-4',
   "dresses": 'gid://shopify/TaxonomyCategory/aa-1-4',
+  "field jacket": 'gid://shopify/TaxonomyCategory/aa-1-10-2-13',
+  "field-jacket": 'gid://shopify/TaxonomyCategory/aa-1-10-2-13',
   "hoodie": 'gid://shopify/TaxonomyCategory/aa-1-13-13',
   "hoodies": 'gid://shopify/TaxonomyCategory/aa-1-13-13',
   "jacket": 'gid://shopify/TaxonomyCategory/aa-1-10-2-11',
@@ -64,12 +75,16 @@ ORG.TAXONOMY_GIDS = {
   "skirt": 'gid://shopify/TaxonomyCategory/aa-1-15',
   "sneaker": 'gid://shopify/TaxonomyCategory/aa-8-8',
   "sneakers": 'gid://shopify/TaxonomyCategory/aa-8-8',
+  "sweater": 'gid://shopify/TaxonomyCategory/aa-1-13-12',
+  "sweaters": 'gid://shopify/TaxonomyCategory/aa-1-13-12',
   "sweatshirt": 'gid://shopify/TaxonomyCategory/aa-1-13-14',
   "sweatshirts": 'gid://shopify/TaxonomyCategory/aa-1-13-14',
   "t-shirt": 'gid://shopify/TaxonomyCategory/aa-1-13-8',
+  "trench": 'gid://shopify/TaxonomyCategory/aa-1-10-2-13',
   "trouser": 'gid://shopify/TaxonomyCategory/aa-1-12-11',
   "trucker": 'gid://shopify/TaxonomyCategory/aa-1-10-2-14',
   "tshirt": 'gid://shopify/TaxonomyCategory/aa-1-13-8',
+  "windbreaker": 'gid://shopify/TaxonomyCategory/aa-1-10-2-16',
 };
 
 // Leaf categories from lookup/shopify-taxonomy-gids.json (run sync-taxonomy-gids-to-org.py after edits).
@@ -88,8 +103,32 @@ ORG.TAXONOMY_RULES = [
   { test: (h) => /\bpuffers?\b/.test(h), gid: ORG.TAXONOMY_GIDS.puff, label: 'Puffer Jackets' },
   { test: (h) => /\b(hoodies?)\b/.test(h), gid: ORG.TAXONOMY_GIDS.hoodie, label: 'Hoodies' },
   { test: (h) => /\bsweatshirts?\b/.test(h), gid: ORG.TAXONOMY_GIDS.sweatshirt, label: 'Sweatshirts' },
-  { test: (h) => /\b(coats?|overcoats?|parkas?|trench)\b/.test(h), gid: ORG.TAXONOMY_GIDS.coat, label: 'Coats' },
-  { test: (h) => /\b(jackets?|blazers?|outerwear)\b/.test(h), gid: ORG.TAXONOMY_GIDS.jacket || OUTERWEAR, label: 'Jackets' },
+  {
+    test: (h) => /\bfield[- ]?jackets?\b/.test(h),
+    gid: ORG.TAXONOMY_GIDS['field-jacket'] || 'gid://shopify/TaxonomyCategory/aa-1-10-2-13',
+    label: 'Field jacket → Trench Coats',
+  },
+  {
+    test: (h) => /\btrench\b/.test(h),
+    gid: ORG.TAXONOMY_GIDS.trench || 'gid://shopify/TaxonomyCategory/aa-1-10-2-13',
+    label: 'Trench Coats',
+  },
+  {
+    test: (h) => /\bwindbreakers?\b/.test(h),
+    gid: ORG.TAXONOMY_GIDS.windbreaker || 'gid://shopify/TaxonomyCategory/aa-1-10-2-16',
+    label: 'Windbreakers',
+  },
+  { test: (h) => /\b(coats?|overcoats?|parkas?)\b/.test(h), gid: ORG.TAXONOMY_GIDS.coat, label: 'Coats' },
+  {
+    test: (h) => /\bblazers?\b/.test(h),
+    gid: ORG.TAXONOMY_GIDS.blazer || 'gid://shopify/TaxonomyCategory/aa-1-10-2-18',
+    label: 'Blazers',
+  },
+  {
+    test: (h) => /\b(jackets?|outerwear)\b/.test(h) && !/\bblazers?\b/.test(h),
+    gid: ORG.TAXONOMY_GIDS.jacket || OUTERWEAR,
+    label: 'Jackets',
+  },
   { test: (h) => /\b(maxi\s+dresses?|midi\s+dress(?:es)?|dresses?|gowns?)\b/.test(h), gid: DRESSES, label: 'Dresses' },
   { test: (h) => /-dress(?:-|\?|$)/.test(h), gid: DRESSES, label: 'Dresses (URL slug)' },
   { test: (h) => /\blinen\b/.test(h) && /\bshirts?\b/.test(h) && !/\b(dresses?|gowns?|maxi)\b/.test(h), gid: SHIRTS, label: 'Shirts (linen)' },
@@ -149,9 +188,55 @@ ORG.buildTaxonomyHaystack = function buildTaxonomyHaystack(row, listing) {
   ].join(' ').toLowerCase();
 };
 
+/** Men/Women from sheet + URL — ignore stale wrong taxonomy GIDs on the row. */
+ORG.inferAudienceFromRow = function inferAudienceFromRow(row) {
+  const t = String(row['Target audience'] || row.target_audience || '').trim().toLowerCase();
+  if (t.startsWith('men')) return 'men';
+  if (t.startsWith('women')) return 'women';
+  if (t.startsWith('kid')) return 'kids';
+  const cat = String(row['Product category'] || row.Type || '').trim().toLowerCase();
+  if (cat.startsWith('men >') || cat.startsWith('men>')) return 'men';
+  if (cat.startsWith('women >') || cat.startsWith('women>')) return 'women';
+  const u = String(row['Product URL'] || row.source_product_url || '').toLowerCase();
+  if (/\/mens?\//.test(u) || u.includes('/men-') || u.includes('mens-')) return 'men';
+  if (/\/womens?\//.test(u) || u.includes('/women-') || u.includes('womens-')) return 'women';
+  return '';
+};
+
+ORG.taxonomyPathForGid = function taxonomyPathForGid(gid) {
+  const id = String(gid || '').split('/').pop() || '';
+  const paths = {
+    'aa-1-13-7': 'apparel & accessories > clothing > clothing tops > shirts',
+    'aa-1-6-12':
+      "apparel & accessories > clothing > lingerie > women's undershirts",
+  };
+  return paths[id] || '';
+};
+
+ORG.taxonomyGidAllowedForAudience = function taxonomyGidAllowedForAudience(gid, audience) {
+  if (!gid || !audience) return true;
+  const fromMap = ORG.taxonomyPathForGid(gid);
+  const full = fromMap || String(gid).toLowerCase();
+  if (audience === 'men') {
+    if (full.includes('lingerie') || full.includes("women's") || full.includes('maternity')) {
+      return false;
+    }
+  }
+  if (audience === 'women') {
+    if (full.includes("men's") && !full.includes("women's")) return false;
+  }
+  return true;
+};
+
 ORG.resolveTaxonomyGid = function resolveTaxonomyGid(row, listing) {
   const explicit = String(row['Shopify Category'] || row.shopify_category_gid || '').trim();
-  if (explicit.startsWith('gid://shopify/TaxonomyCategory/')) return explicit;
+  const audience = ORG.inferAudienceFromRow(row);
+  if (
+    explicit.startsWith('gid://shopify/TaxonomyCategory/') &&
+    ORG.taxonomyGidAllowedForAudience(explicit, audience)
+  ) {
+    return explicit;
+  }
 
   const hay = ORG.buildTaxonomyHaystack(row, listing);
   for (const rule of ORG.TAXONOMY_RULES) {
@@ -193,16 +278,47 @@ ORG.disclosureKeywordMatches = function disclosureKeywordMatches(searchText, key
   return search.includes(kw);
 };
 
-ORG.resolveDisclosureFromLibrary = function resolveDisclosureFromLibrary(searchText, variantProfile) {
-  const search = String(searchText || '').toLowerCase();
-  const profile = String(variantProfile || '').trim();
+ORG.disclosurePresetAnchor = function disclosurePresetAnchor(row) {
+  const vid = String(row['Variant preset ID'] || row.variant_preset_id || '').trim();
+  if (vid && vid.startsWith('uk-')) return vid;
+  const coll = String(row.Collection || row.collection || '').toLowerCase();
+  const cat = String(row['Product category'] || row.Type || '').toLowerCase();
+  if (coll.includes('outerwear')) return 'uk-outerwear';
+  if (coll.includes('dress')) return 'uk-dresses';
+  if (coll.includes('tops') || coll.includes('shirts') || coll.includes('intimates')) return 'uk-shirts';
+  if (coll.includes('pants') || coll.includes('bottoms')) {
+    if (cat.includes('jean') || cat.includes('denim')) return 'uk-jeans';
+    if (
+      cat.includes('skirt') ||
+      ((cat.includes('short') || /\bshorts\b/.test(cat)) &&
+        !cat.includes('shirt') &&
+        !cat.includes('sleeve'))
+    ) {
+      return 'uk-trousers';
+    }
+    return 'uk-pants';
+  }
+  if (cat.includes('pant') || cat.includes('trouser') || cat.includes('chino') || cat.includes('legging')) {
+    if (cat.includes('jean') || (cat.includes('denim') && !cat.includes('jacket'))) return 'uk-jeans';
+    return 'uk-pants';
+  }
+  if (coll.includes('shoe')) return 'uk-shoes';
+  if (coll.includes('accessories')) return 'uk-bags';
+  return '';
+};
+
+ORG.resolveDisclosureWithinPreset = function resolveDisclosureWithinPreset(searchText, presetId) {
+  const rows = (ORG.DISCLOSURE_LIBRARY || []).filter(
+    (r) => String(r.preset_id || '').trim() === presetId,
+  );
+  if (!rows.length) return null;
   let bestRow = null;
   let bestPriority = -1;
-  for (const row of ORG.DISCLOSURE_LIBRARY || []) {
+  for (const row of rows) {
     const kw = String(row.keyword || '').trim().toLowerCase();
-    if (!kw || !ORG.disclosureKeywordMatches(search, kw)) continue;
+    if (kw && !ORG.disclosureKeywordMatches(searchText, kw)) continue;
     const pri = parseInt(String(row.priority || '0'), 10);
-    if (pri > bestPriority) {
+    if (kw && pri > bestPriority) {
       bestPriority = pri;
       bestRow = row;
     }
@@ -213,9 +329,71 @@ ORG.resolveDisclosureFromLibrary = function resolveDisclosureFromLibrary(searchT
       disclosures: String(bestRow.disclosure_text || '').trim(),
     };
   }
-  const byProfile = (ORG.DISCLOSURE_LIBRARY || []).find(
-    (r) => String(r.match_profile || '').trim() === profile,
+  const sorted = rows.slice().sort(
+    (a, b) => parseInt(String(b.priority || '0'), 10) - parseInt(String(a.priority || '0'), 10),
   );
+  const pick = sorted.find((r) => String(r.keyword || '').trim()) || sorted[0];
+  return {
+    presetId: String(pick.preset_id || '').trim(),
+    disclosures: String(pick.disclosure_text || '').trim(),
+  };
+};
+
+ORG.isOuterwearDisclosureContext = function isOuterwearDisclosureContext(row, searchText) {
+  const cat = String(row['Product category'] || row.Type || '').toLowerCase();
+  const hay = `${cat} ${searchText}`.toLowerCase();
+  return /\b(blazer|jacket|coat|outerwear|hoodie|parka|bomber|puffer|trucker|fleece)\b/.test(hay);
+};
+
+ORG.resolveDisclosureFromLibrary = function resolveDisclosureFromLibrary(searchText, variantProfile, row) {
+  const search = String(searchText || '').toLowerCase();
+  const profile = String(variantProfile || '').trim();
+  const sheetRow = row && typeof row === 'object' ? row : {};
+  const anchor = ORG.disclosurePresetAnchor(sheetRow);
+  if (anchor) {
+    const anchored = ORG.resolveDisclosureWithinPreset(searchText, anchor);
+    if (anchored) return anchored;
+  }
+  const outerwearCtx = ORG.isOuterwearDisclosureContext(sheetRow, searchText);
+  let bestRow = null;
+  let bestPriority = -1;
+  for (const libRow of ORG.DISCLOSURE_LIBRARY || []) {
+    const kw = String(libRow.keyword || '').trim().toLowerCase();
+    if (!kw || !ORG.disclosureKeywordMatches(search, kw)) continue;
+    const presetId = String(libRow.preset_id || '').trim();
+    if (outerwearCtx && presetId === 'uk-shirts' && ['shirt', 'blouse', 'tee'].includes(kw)) continue;
+    if (
+      outerwearCtx &&
+      ['uk-trousers', 'uk-pants', 'uk-jeans'].includes(presetId) &&
+      ['pant', 'pants', 'trouser', 'chino', 'jean', 'denim'].includes(kw)
+    ) {
+      continue;
+    }
+    const pri = parseInt(String(libRow.priority || '0'), 10);
+    if (pri > bestPriority) {
+      bestPriority = pri;
+      bestRow = libRow;
+    }
+  }
+  if (bestRow) {
+    return {
+      presetId: String(bestRow.preset_id || '').trim(),
+      disclosures: String(bestRow.disclosure_text || '').trim(),
+    };
+  }
+  const outerwearHint = /\b(blazer|jacket|coat|outerwear|hoodie|parka|bomber|puffer|trucker)\b/.test(
+    search,
+  );
+  const byProfile =
+    outerwearHint && profile === 'clothing_alpha'
+      ? (ORG.DISCLOSURE_LIBRARY || []).find(
+          (r) =>
+            String(r.match_profile || '').trim() === profile &&
+            String(r.preset_id || '').trim() === 'uk-outerwear',
+        )
+      : (ORG.DISCLOSURE_LIBRARY || []).find(
+          (r) => String(r.match_profile || '').trim() === profile,
+        );
   if (byProfile) {
     return {
       presetId: String(byProfile.preset_id || '').trim(),
@@ -236,7 +414,7 @@ ORG.resolveDisclosures = function resolveDisclosures(row, listing) {
   if (explicit) return explicit;
   const hay = ORG.buildTaxonomyHaystack(row, listing);
   const profile = String(row['Variant profile'] || row.variant_profile || '').trim();
-  const hit = ORG.resolveDisclosureFromLibrary(hay, profile);
+  const hit = ORG.resolveDisclosureFromLibrary(hay, profile, row);
   return hit.disclosures || '';
 };
 

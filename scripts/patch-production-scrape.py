@@ -4,6 +4,13 @@ import json
 import re
 from pathlib import Path
 
+import sys
+
+_SCRIPTS = Path(__file__).resolve().parent
+if str(_SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS))
+from workflow_json_io import write_workflow
+
 ROOT = Path(__file__).resolve().parent.parent
 EXTRACTORS = (ROOT / "scripts" / "n8n-scrape-extractors.js").read_text()
 EXTRACTORS = re.sub(r"\nif \(typeof module.*", "", EXTRACTORS)
@@ -122,7 +129,11 @@ const competitorCurrency = SCRAPE.mergeField(structured, scraped, 'competitor_cu
 const imageUrl = SCRAPE.pickImageUrl(scraped, row);
 const title = SCRAPE.mergeField(structured, scraped, 'title') || row.Title || '';
 const description = SCRAPE.mergeField(structured, scraped, 'description_plain', ['description']) || row.Description || '';
-const vendor = SCRAPE.mergeField(structured, scraped, 'vendor', ['brand']) || row.validated_vendor || '';
+// Portal Run / KMS domain map wrote Vendor on the sheet — do not overwrite with competitor internal codes (e.g. DD26).
+const vendor =
+  String(row.Vendor || row.validated_vendor || '').trim() ||
+  SCRAPE.mergeField(structured, scraped, 'vendor', ['brand']) ||
+  '';
 const tags = scraped.tags || '';
 const sizesArr = structured.sizes || scraped.sizes || [];
 const sizes = Array.isArray(sizesArr) ? sizesArr.join(', ') : String(sizesArr || '');
@@ -254,7 +265,7 @@ def patch_workflow(path: Path) -> None:
                 if "structured_extract" not in user:
                     vals[1]["content"] = user.rstrip() + AI_USER_SUFFIX
 
-    path.write_text(json.dumps(data, indent=2) + "\n")
+    write_workflow(path, data)
     print("Patched production scrape pipeline into", path)
 
 

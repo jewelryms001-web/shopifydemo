@@ -1,3 +1,4 @@
+import { markBatchItemForJobTerminal } from './batch-item-terminal';
 import type { ProductJob } from './jobs-pg';
 import { getJob, insertRunSnapshot, updateJobStatus } from './jobs-pg';
 import type { ProductRecord } from './product-types';
@@ -30,6 +31,7 @@ export async function finalizeJobFromSheetRow(
   }
   await insertRunSnapshot(jobId, productUrl, product);
   await updateJobStatus(jobId, outcome, errorMessage ?? null);
+  await markBatchItemForJobTerminal(jobId, outcome, errorMessage ?? null);
   return product;
 }
 

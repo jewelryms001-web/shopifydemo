@@ -1,6 +1,7 @@
 'use client';
 
-import { BarChart3, Clock, KeyRound, Layers, Package, SlidersHorizontal } from 'lucide-react';
+import { BarChart3, ClipboardCheck, Clock, KeyRound, Layers, Package, SlidersHorizontal } from 'lucide-react';
+import { QmerceMark } from './QmerceLogo';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Suspense, type ReactNode } from 'react';
@@ -9,10 +10,13 @@ import { AnalysisTab } from './AnalysisTab';
 import { BatchTab } from './BatchTab';
 import { CredentialsTab } from './CredentialsTab';
 import { HistoryTab } from './HistoryTab';
+import { QualityTab } from './QualityTab';
 import { LookupsTab } from './LookupsTab';
 import { ProductTab } from './ProductTab';
 import { QaAuthBar } from './QaAuthBar';
 import { QaSignInGate } from './QaSignInGate';
+import { RunWatchBanner } from './RunWatchBanner';
+import { ThemeSettings } from './ThemeSettings';
 import styles from './portal.module.css';
 
 export type { PortalTab };
@@ -48,52 +52,68 @@ function PortalShellInner({ activeTab }: Props) {
         <div className={styles.brand}>
           <Link href={portalTabHref('product')} className={styles.brandLink}>
             <span className={styles.brandMark} aria-hidden>
-              <Package size={18} strokeWidth={2.4} />
+              <QmerceMark size={24} />
             </span>
             <div>
-              <h1 className={styles.title}>Product Add</h1>
-              <p className={styles.subtitle}>URL → scrape → AI copy → Shopify draft</p>
+              <h1 className={styles.title}>Qmerce</h1>
+              <p className={styles.subtitle}>Competitor URL → draft listing on your store</p>
             </div>
           </Link>
         </div>
-        <QaAuthBar />
+        <div className={styles.headerActions}>
+          <ThemeSettings />
+          <QaAuthBar />
+        </div>
       </header>
 
-      <nav className={styles.tabs} aria-label="Main">
-        {navLink(
-          'product',
-          'Product',
-          <Package size={16} aria-hidden />,
-        )}
-        {navLink(
-          'batch',
-          'Batch',
-          <Layers size={16} aria-hidden />,
-        )}
-        {navLink(
-          'lookups',
-          'Lookups',
-          <SlidersHorizontal size={16} aria-hidden />,
-        )}
-        {navLink(
-          'credentials',
-          'Connect',
-          <KeyRound size={16} aria-hidden />,
-        )}
-        {navLink(
-          'history',
-          'History',
-          <Clock size={16} aria-hidden />,
-        )}
-        {navLink(
-          'analytics',
-          'Analytics',
-          <BarChart3 size={16} aria-hidden />,
-        )}
-      </nav>
+      <div className={styles.tabsStickyWrap}>
+        <nav className={styles.tabs} aria-label="Main">
+          {navLink(
+            'product',
+            'Product',
+            <Package size={18} aria-hidden />,
+          )}
+          {navLink(
+            'batch',
+            'Batch',
+            <Layers size={18} aria-hidden />,
+          )}
+          {navLink(
+            'lookups',
+            'Lookups & KMS',
+            <SlidersHorizontal size={18} aria-hidden />,
+          )}
+          {navLink(
+            'credentials',
+            'Connect',
+            <KeyRound size={18} aria-hidden />,
+          )}
+          {navLink(
+            'history',
+            'History',
+            <Clock size={18} aria-hidden />,
+          )}
+          {navLink(
+            'analytics',
+            'Analytics',
+            <BarChart3 size={18} aria-hidden />,
+          )}
+          {navLink(
+            'quality',
+            'Quality',
+            <ClipboardCheck size={18} aria-hidden />,
+          )}
+        </nav>
+      </div>
+
+      <RunWatchBanner />
 
       <main className={styles.main}>
-        {tab === 'product' && <ProductTab />}
+        {tab === 'product' && (
+          <Suspense fallback={<p className={styles.statusHintMuted}>Loading product…</p>}>
+            <ProductTab />
+          </Suspense>
+        )}
         {tab === 'batch' && (
           <QaSignInGate featureLabel="Batch upload" returnTo={portalTabHref('batch')}>
             <BatchTab />
@@ -111,6 +131,11 @@ function PortalShellInner({ activeTab }: Props) {
         {tab === 'analytics' && (
           <QaSignInGate featureLabel="Run analytics" returnTo={portalTabHref('analytics')}>
             <AnalysisTab />
+          </QaSignInGate>
+        )}
+        {tab === 'quality' && (
+          <QaSignInGate featureLabel="Quality export" returnTo={portalTabHref('quality')}>
+            <QualityTab />
           </QaSignInGate>
         )}
       </main>

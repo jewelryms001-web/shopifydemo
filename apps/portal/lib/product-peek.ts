@@ -4,7 +4,7 @@ import {
   inferAudience,
   type AudienceGender,
 } from './audience-gender';
-import { computeProductEnrichment } from './lookup-enrich';
+import { computeProductEnrichment, resolveVendorFromUrl } from './lookup-enrich';
 import type { ProductPeek, ProductPeekAudience, ProductPeekLookups } from './product-peek-types';
 import type { ScrapeLayer } from './product-types';
 import { fetchShopifyProductJson, scrapeProductUrl } from './scrape';
@@ -25,6 +25,9 @@ export type PeekOptions = {
   /** Skip the in-memory cache. */
   fresh?: boolean;
 };
+
+/** Plain-text description passed to lookups / Source Description when Run uses peek (no paste). */
+export const PEEK_DESCRIPTION_MAX_CHARS = 600;
 
 const DEFAULT_TIMEOUT_MS = 8_000;
 const CACHE_TTL_MS = 10 * 60 * 1000;
@@ -99,6 +102,7 @@ async function lookupsFor(
       title: [hints?.title, layer.title].filter(Boolean).join(' ') || undefined,
       description: [hints?.description, layer.description, layer.product_category].filter(Boolean).join(' ') || undefined,
       audienceGender: audience ?? undefined,
+      storeProductType: layer.product_category || undefined,
     });
     return {
       vendor: enrichment.Vendor ?? '',
@@ -164,6 +168,11 @@ export async function peekProductUrl(productUrl: string, opts: PeekOptions = {})
     }
   }
 
+  const domainVendor = resolveVendorFromUrl(url);
+  if (domainVendor) {
+    layer = { ...layer, vendor: domainVendor };
+  }
+
   const audience = resolvePeekAudience(url, layer, opts.audienceOverride, hints);
   const urlUnisex = detectUnisexFromUrl(url) && !opts.audienceOverride;
   const lookups =
@@ -177,7 +186,7 @@ export async function peekProductUrl(productUrl: string, opts: PeekOptions = {})
     error,
     url,
     title: layer.title ?? '',
-    description: (layer.description ?? '').slice(0, 600),
+    description: (layer.description ?? '').slice(0, PEEK_DESCRIPTION_MAX_CHARS),
     productType: layer.product_category ?? '',
     vendor: layer.vendor ?? '',
     tags: (layer.tags ?? []).slice(0, 30),

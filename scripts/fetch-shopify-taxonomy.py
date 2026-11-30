@@ -3,7 +3,7 @@
 Search Shopify Admin GraphQL taxonomy and update lookup/shopify-taxonomy-gids.json.
 
 Requires (do not commit):
-  export SHOPIFY_STORE=8kqexi-2j.myshopify.com
+  export SHOPIFY_STORE=0kaz4e-ru.myshopify.com
   export SHOPIFY_ADMIN_TOKEN=shpat_...
 
 Docs: https://shopify.dev/docs/api/admin-graphql/latest/queries/taxonomy
@@ -23,7 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MAP_PATH = ROOT / "lookup" / "shopify-taxonomy-gids.json"
-API_VERSION = os.environ.get("SHOPIFY_API_VERSION", "2025-01")
+API_VERSION = os.environ.get("SHOPIFY_API_VERSION", "2026-10")
 
 QUERY = """
 query TaxonomySearch($search: String!) {

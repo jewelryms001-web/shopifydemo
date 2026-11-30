@@ -38,7 +38,19 @@ Repo root [`render.yaml`](../render.yaml) describes the same Node service (`runt
 
 ## What happens on start
 
-`npm start` runs `prisma migrate deploy` then `next start`. New migrations on your branch (e.g. `batch_items.peek_json`) apply automatically on deploy.
+`npm start` runs `prisma migrate deploy`, then (when enabled) **reseeds Postgres KMS from repo CSVs**, then `next start`.
+
+### Auto-refresh KMS from git
+
+| Env | Behaviour |
+|-----|-----------|
+| `PORTAL_AUTO_SEED_LOOKUPS=true` | After migrate, run `scripts/seed-portal-lookups.ts` (overwrites `lookup_datasets` with git CSV/JSON). |
+| Default on Render (`RENDER=true`) | Same as `true` unless you set `PORTAL_AUTO_SEED_LOOKUPS=false`. |
+| Vercel / local | Off unless you set `PORTAL_AUTO_SEED_LOOKUPS=true`. |
+
+Manual one-off (no redeploy): `cd apps/portal && npm run db:seed-lookups` (uses `scripts/seed-portal-lookups.mjs` inside the portal package so `@prisma/client` resolves on Render).
+
+**Note:** auto-seed replaces DB lookup tables on every deploy — **Lookups & KMS** edits saved in the portal UI are lost on the next deploy unless you also commit the same change to git CSVs or turn auto-seed off.
 
 ## Quick sanity check after deploy
 

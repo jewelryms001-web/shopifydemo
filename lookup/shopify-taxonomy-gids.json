@@ -13,6 +13,8 @@
     "coats": "aa-1-10-2-5",
     "dress": "aa-1-4",
     "dresses": "aa-1-4",
+    "field-jacket": "aa-1-10-2-13",
+    "field jacket": "aa-1-10-2-13",
     "hoodie": "aa-1-13-13",
     "hoodies": "aa-1-13-13",
     "jacket": "aa-1-10-2-11",
@@ -36,12 +38,17 @@
     "skirt": "aa-1-15",
     "sneaker": "aa-8-8",
     "sneakers": "aa-8-8",
+    "sweater": "aa-1-13-12",
+    "sweaters": "aa-1-13-12",
+    "cardigan": "aa-1-13-12",
     "sweatshirt": "aa-1-13-14",
     "sweatshirts": "aa-1-13-14",
     "t-shirt": "aa-1-13-8",
+    "trench": "aa-1-10-2-13",
     "trouser": "aa-1-12-11",
     "trucker": "aa-1-10-2-14",
-    "tshirt": "aa-1-13-8"
+    "tshirt": "aa-1-13-8",
+    "windbreaker": "aa-1-10-2-16"
   },
   "constants": {
     "SHIRTS": "aa-1-13-7",

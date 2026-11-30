@@ -1,4 +1,6 @@
-:root {
+/* Default = Qmerce (existing portal) */
+:root,
+[data-theme='qmmerce'] {
   --bg: #08080d;
   --card: rgba(255, 255, 255, 0.04);
   --card-hover: rgba(255, 255, 255, 0.08);
@@ -13,6 +15,58 @@
   --border: rgba(255, 255, 255, 0.08);
   --radius: 18px;
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --brand-mark-bg: #000000;
+  --brand-mark-fg: #ffffff;
+  --body-gradient:
+    radial-gradient(ellipse 50% 40% at 90% 0%, rgba(124, 108, 255, 0.22), transparent),
+    radial-gradient(ellipse 45% 35% at 0% 100%, rgba(200, 245, 66, 0.12), transparent);
+}
+
+/* Quantanite / Dragnet deck — navy → magenta */
+[data-theme='quantanite'] {
+  --bg: #0a1f47;
+  --card: rgba(255, 255, 255, 0.06);
+  --card-hover: rgba(255, 255, 255, 0.1);
+  --text: #f5f7ff;
+  --muted: #b8c4e0;
+  --accent: #e5007e;
+  --accent2: #5b8cff;
+  --accent3: #ff2d9a;
+  --warn: #fbbf24;
+  --ok: #34d399;
+  --err: #f87171;
+  --border: rgba(255, 255, 255, 0.12);
+  --radius: 18px;
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --brand-mark-bg: linear-gradient(135deg, #123a7a 0%, #e5007e 100%);
+  --brand-mark-fg: #ffffff;
+  --body-gradient:
+    radial-gradient(ellipse 55% 50% at 100% 40%, rgba(229, 0, 126, 0.35), transparent),
+    radial-gradient(ellipse 50% 45% at 0% 80%, rgba(18, 58, 122, 0.5), transparent),
+    linear-gradient(105deg, #0a1f47 0%, #5b2d8e 48%, #a80d6b 100%);
+}
+
+/* Light / white screen */
+[data-theme='light'] {
+  --bg: #f4f6fb;
+  --card: rgba(15, 23, 42, 0.04);
+  --card-hover: rgba(15, 23, 42, 0.07);
+  --text: #0f172a;
+  --muted: #64748b;
+  --accent: #2563eb;
+  --accent2: #7c3aed;
+  --accent3: #db2777;
+  --warn: #d97706;
+  --ok: #059669;
+  --err: #dc2626;
+  --border: rgba(15, 23, 42, 0.1);
+  --radius: 18px;
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --brand-mark-bg: #0f172a;
+  --brand-mark-fg: #ffffff;
+  --body-gradient:
+    radial-gradient(ellipse 60% 50% at 100% 0%, rgba(37, 99, 235, 0.08), transparent),
+    radial-gradient(ellipse 50% 40% at 0% 100%, rgba(124, 58, 237, 0.06), transparent);
 }
 
 *,
@@ -23,6 +77,10 @@
   padding: 0;
 }
 
+html {
+  font-size: 106.25%;
+}
+
 html,
 body {
   max-width: 100vw;
@@ -30,13 +88,12 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font);
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 
 body {
-  background-image:
-    radial-gradient(ellipse 50% 40% at 90% 0%, rgba(124, 108, 255, 0.22), transparent),
-    radial-gradient(ellipse 45% 35% at 0% 100%, rgba(200, 245, 66, 0.12), transparent);
+  background-image: var(--body-gradient);
 }
 
 a {

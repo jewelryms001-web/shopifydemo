@@ -5,6 +5,12 @@ import { Copy, ExternalLink, Tag } from 'lucide-react';
 import type { ProductRecord } from '@/lib/product-types';
 import { resolveVariantBuildPlan, variantBuildSourceLabel } from '@/lib/variant-source';
 import { pipelineIcon } from '@/lib/pipeline-icons';
+import {
+  previewCardImageUrl,
+  previewLightboxImageUrl,
+  previewThumbImageUrl,
+} from '@/lib/preview-image-url';
+import { ImageLightbox } from './ImageLightbox';
 import styles from './portal.module.css';
 
 type Props = {
@@ -17,8 +23,10 @@ type Props = {
 
 export function ShopifyPreviewCard({ product, live, refreshKey = 0, onCopy }: Props) {
   const [activeView, setActiveView] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   useEffect(() => {
     setActiveView(0);
+    setLightboxOpen(false);
   }, [product?.sku, product?.generatedFrontUrl, product?.generatedBackUrl, product?.generatedMaterialUrl]);
 
   if (!product) {
@@ -50,6 +58,10 @@ export function ShopifyPreviewCard({ product, live, refreshKey = 0, onCopy }: Pr
     ? selectedGenerated
     : product.shopifyImageUrl || product.generatedImageUrl || product.productImageUrl;
   const previewImage = withRefresh(rawImage);
+  const cardImageSrc = previewCardImageUrl(previewImage);
+  const lightboxSrc = previewLightboxImageUrl(previewImage);
+  const previewCaption = multiView ? viewSlots[activeView]?.label || 'Generated view' : 'Product image';
+  const imageAlt = product.imageAlt || product.title || 'Product preview';
   const sameGenerated =
     multiView &&
     viewSlots.every((slot) => slot.url) &&
@@ -85,7 +97,23 @@ export function ShopifyPreviewCard({ product, live, refreshKey = 0, onCopy }: Pr
       <div className={styles.shopifyAdminBody}>
         <div className={multiView ? styles.viewGallery : styles.shopifyMediaTall}>
           {previewImage ? (
-            <img src={previewImage} alt={product.imageAlt || product.title} className={styles.shopifyImg} />
+            <button
+              type="button"
+              className={styles.shopifyImgOpenBtn}
+              onClick={() => setLightboxOpen(true)}
+              aria-label={`View full-size ${previewCaption.toLowerCase()}`}
+            >
+              <img
+                src={cardImageSrc}
+                srcSet={
+                  cardImageSrc !== previewImage ? `${cardImageSrc} 1x, ${lightboxSrc} 2x` : undefined
+                }
+                sizes="(max-width: 900px) 42vw, 280px"
+                alt={imageAlt}
+                className={styles.shopifyImg}
+                decoding="async"
+              />
+            </button>
           ) : (
             <div className={styles.shopifyMediaPlaceholder}>No image</div>
           )}
@@ -108,7 +136,12 @@ export function ShopifyPreviewCard({ product, live, refreshKey = 0, onCopy }: Pr
                     disabled={!slot.url}
                   >
                     {slot.url ? (
-                      <img src={withRefresh(slot.url)} alt="" />
+                      <img
+                        src={previewThumbImageUrl(withRefresh(slot.url))}
+                        alt=""
+                        decoding="async"
+                        loading="lazy"
+                      />
                     ) : (
                       <span className={styles.viewThumbEmpty}>—</span>
                     )}
@@ -124,6 +157,14 @@ export function ShopifyPreviewCard({ product, live, refreshKey = 0, onCopy }: Pr
             </>
           )}
         </div>
+
+        <ImageLightbox
+          open={lightboxOpen && !!previewImage}
+          src={lightboxSrc}
+          alt={imageAlt}
+          caption={previewCaption}
+          onClose={() => setLightboxOpen(false)}
+        />
 
         <div className={styles.shopifyAdminMeta}>
           <p className={styles.shopifyVendor}>{product.vendor || 'Vendor'}</p>

@@ -12,6 +12,13 @@ import json
 import uuid
 from pathlib import Path
 
+import sys
+
+_SCRIPTS = Path(__file__).resolve().parent
+if str(_SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS))
+from workflow_json_io import write_workflow
+
 ROOT = Path(__file__).resolve().parent.parent
 WORKFLOW = ROOT / "ShopifyProductAdd.V2.json"
 
@@ -98,7 +105,7 @@ def main():
             "Download uses JPEG-first Accept (not AVIF) for Mango/OpenAI."
         )
 
-    WORKFLOW.write_text(json.dumps(data, indent=2) + "\n")
+    write_workflow(WORKFLOW, data)
     print("Patched Analyze image → binary via Download image for vision")
 
 

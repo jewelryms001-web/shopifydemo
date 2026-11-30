@@ -56,14 +56,16 @@ function staleCompleteHint(
     ageMs > 90_000 && batch === 'RETRY' && !scrape && !String(row['Title'] || '').trim();
 
   if (batch === 'RETRY') {
-    const base =
-      'Sheet still shows pre-RETRY values — waiting for n8n to write new Scrape/QA/Shopify columns (or use Refresh sheet).';
+    const waitingScrape = !scrape && !String(row['Title'] || '').trim();
+    const base = waitingScrape
+      ? 'Scrape data not on the sheet yet — still running.'
+      : 'Next sheet steps not written yet — still running.';
     if (n8nLikelyExitedEarly) {
-      return `${base} If n8n already finished in a few seconds (often after “Stamp sheet SKU”), open that execution: check Validate → needs_scrape and whether “Needs scrape” took the false branch. Use Stop in the portal to exit Processing while you fix n8n or the sheet row.`;
+      return `${base} Run ended fast — row may be stuck.`;
     }
     return base;
   }
-  return 'Sheet matches values from when this Run started — waiting for n8n to update the row.';
+  return 'Waiting for sheet updates…';
 }
 
 export async function GET(_req: Request, { params }: Params) {
@@ -179,30 +181,15 @@ async function getJobPollResponse(params: Promise<{ id: string }>) {
     polledAt: new Date().toISOString(),
     sheetHint: row
       ? undefined
-      : 'No sheet row found for this URL. On Render, GOOGLE_SHEETS_ID and GOOGLE_SHEETS_RANGE must match n8n (Master_Sheetv1, columns through Batch run).',
+      : 'No sheet row found for this URL. On Render, GOOGLE_SHEETS_ID and GOOGLE_SHEETS_RANGE must match the sheet tab the engine uses (Master_Sheetv1, columns through Batch run).',
     waitingForShopify: Boolean(row && isSheetRowWaitingForShopify(row)),
     waitingHint:
       row && isSheetRowWaitingForShopify(row)
-        ? (() => {
-            const hasImgbb = Boolean(resolveGeneratedFrontUrl(row).trim());
-            const batch = String(row['Batch run'] || '').trim().toUpperCase();
-            return [
-              'QA passed — Shopify step still running (Create product → Download ImgBB for Shopify → image upload).',
-              'This often takes 2–8 minutes; ImgBB may retry up to 4 times with backoff.',
-              hasImgbb
-                ? 'Generated Image URL is on the sheet — n8n is attaching it to Shopify.'
-                : 'If it fails, check n8n node “Download ImgBB for Shopify” on the execution.',
-              batch === 'RETRY' || batch === 'GO'
-                ? 'After an ImgBB rate limit, wait 5+ minutes before Run again (keep Generated Image URL on the row).'
-                : '',
-            ]
-              .filter(Boolean)
-              .join(' ');
-          })()
+        ? 'QA passed — finishing Shopify publish (draft product and images).'
         : row &&
             !completeForJob &&
             !(sheetPreview?.scrapeStatus || sheetPreview?.title)
-          ? 'Row has portal lookups (e.g. Vendor) but n8n has not written Scrape Status yet — open n8n Executions; green runs that finish in 1–2s are often "nothing to process" (row skipped).'
+          ? 'Lookups are on the row — waiting for scrape to start (engine may still be warming up).'
           : undefined,
   });
 }

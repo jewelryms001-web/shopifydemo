@@ -162,7 +162,7 @@ Only delete if you will **never** import this sheet back to Shopify as a full CS
 | **Generated Image URL** | **Workflow** (after ImgBB) | `https://i.ibb.co/.../edit.png` (clean image sent to Shopify) |
 | **Shopify Image URL** | **Workflow** (after Shopify CDN ready) | `https://cdn.shopify.com/s/files/1/...` (image on Shopify servers) |
 | **URL handle** | **Workflow** (after Shopify create) | `royal-blue-cotton-long-sleeves-...` |
-| **Shopify Product URL** | **Workflow** (after Shopify create) | `https://8kqexi-2j.myshopify.com/products/royal-blue-...` |
+| **Shopify Product URL** | **Workflow** (after Shopify create) | `https://0kaz4e-ru.myshopify.com/products/royal-blue-...` |
 
 Your lazcdn link stays in **Product image URL** — that is correct. The workflow does not replace it; it adds **Generated Image URL**, **Shopify Image URL**, and **Shopify Product URL** in separate columns.
 

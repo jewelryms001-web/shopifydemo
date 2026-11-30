@@ -1,0 +1,61 @@
+#!/usr/bin/env npx tsx
+import assert from 'node:assert/strict';
+import { computeProductEnrichment } from '../apps/portal/lib/lookup-enrich';
+
+const everlaneCashmereCrew =
+  'https://www.everlane.com/products/f-swtr-ecm-cr-ls-obstrip';
+const sourceTitle = 'The Cashmere Crew | Soft Stripe';
+
+(async () => {
+  const pack = await computeProductEnrichment(everlaneCashmereCrew, {
+    title: sourceTitle,
+    description: 'Our best-selling cashmere crew with a doubled neckline.',
+  });
+
+  assert.equal(pack.matched.promptId, 'womens-sweater-qa90');
+  assert.equal(pack.enrichment.Collection, 'womens-sweaters');
+  assert.match(pack.enrichment.Type, /Sweater/i);
+  assert.ok(
+    pack.matched.everlaneSlugTokens.includes('swtr'),
+    'expected swtr slug token',
+  );
+
+  const promptDesc = pack.enrichment['Prompt Description'] || '';
+  assert.match(promptDesc, /cashmere/i, 'prompt should require cashmere fact');
+  assert.match(promptDesc, /cardigan/i, 'prompt should forbid cardigan on crew');
+  assert.match(promptDesc, /FAIL_COPY|6\+ consecutive/i);
+  assert.match(promptDesc, /stripe/i);
+
+  const menSwtr = await computeProductEnrichment(
+    'https://www.everlane.com/products/m-swtr-ecm-cr-ls-dgrn',
+    { title: 'The Cashmere Crew Sweater' },
+  );
+  assert.equal(menSwtr.matched.promptId, 'mens-sweater-qa90');
+  assert.match(menSwtr.enrichment['Prompt Description'] || '', /cashmere/i);
+
+  const halfZip = await computeProductEnrichment(
+    'https://www.everlane.com/products/f-swtr-boi-hzip-ls-pch',
+    { title: 'The Half-Zip Sweater in Luxe Merino | Pale Peach' },
+  );
+  assert.equal(halfZip.matched.promptId, 'womens-sweater-qa90');
+  const halfDesc = halfZip.enrichment['Prompt Description'] || '';
+  assert.match(halfDesc, /half-zip/i, 'half-zip fact required for hzip slug');
+  assert.match(halfDesc, /merino/i, 'merino fact required for Luxe Merino title');
+  assert.match(halfDesc, /NOT full-zip/i);
+
+  const boxyCrew = await computeProductEnrichment(
+    'https://www.everlane.com/products/womens-cashmere-boxy-crew-sweater-centaurea-blue',
+    {
+      title: 'The Boxy Crew in Cashmere | Centaurea Blue',
+      description:
+        'GRS-certified recycled cashmere and Good Cashmere Standard®-certified cashmere blend.',
+    },
+  );
+  assert.equal(boxyCrew.matched.promptId, 'womens-sweater-qa90');
+  assert.ok(boxyCrew.matched.everlaneSlugTokens.length > 0, 'readable sweater slug should set Everlane tokens');
+  const boxyDesc = boxyCrew.enrichment['Prompt Description'] || '';
+  assert.match(boxyDesc, /boxy|Boxy Crew/i, 'boxy crew copy guard');
+  assert.match(boxyDesc, /Did You Know|GRS|7\+ consecutive/i, 'sustainability paraphrase guard');
+
+  console.log('everlane sweater QA tests passed');
+})();

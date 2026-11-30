@@ -11,6 +11,22 @@ const TITLE_JACCARD_STOP = new Set([
   'shirt', 'shirts', 'oxford', 'lightweight', 'oversized', 'mens', 'men', 'womens', 'women',
   'the', 'and', 'for', 'with', 'in', 'a', 'an', 'of', 'to', 'your', 'our',
   'tee', 'top', 'dress', 'jean', 'jeans', 'pant', 'pants', 'short', 'shorts',
+  'sleeve', 'sleeves', 'long', 'chambray',
+  // Outerwear — factual type/fabric words repeat in any accurate paraphrase title
+  'jacket', 'jackets', 'coat', 'coats', 'outerwear', 'field', 'utility', 'chore',
+  'cotton', 'organic', 'twill', 'denim', 'wool', 'linen', 'nylon', 'polyester',
+  'hoodie', 'hoodies', 'parka', 'bomber', 'blazer', 'blazers', 'windbreaker', 'trench', 'puffer',
+  'stretch', 'beige', 'birch', 'single', 'breasted', 'lined',
+  // Sweaters — factual type/yarn/neckline words repeat in accurate paraphrase titles
+  'sweater', 'sweaters', 'cashmere', 'merino', 'crew', 'knit', 'knitwear', 'pullover',
+  'cardigan', 'slim', 'stripe', 'striped', 'wool', 'fleece', 'rollneck', 'turtleneck',
+  'neck',
+  // Puffer / insulated outerwear — factual in any accurate paraphrase
+  'puffers', 'padded', 'insulated', 'insulation', 'down', 'fill', 'hood', 'hooded',
+  'detachable', 'removable', 'recycled', 'repellent', 'resistant', 'water',
+  'welt', 'snaps', 'snap', 'zipper', 'zip', 'drawcord', 'drawcords', 'cuffs',
+  'funnel', 'internal', 'adjustable', 'pfc', 'free', 'materials', 'pockets', 'pocket',
+  'warm', 'warmth', 'heat', 'lofty', 'black', 'cloud', 'short',
 ]);
 
 function stripTitleColorSuffix(title) {
@@ -70,21 +86,36 @@ function phraseOverlapPercent(origWords, genWords, n) {
   return total === 0 ? 0 : Math.round((matched / total) * 100);
 }
 
-/** Competitor text only — sheet Title/Description may be a previous AI listing after QA write-back. */
+/** Competitor text only — never Title/Description columns (those hold our AI listing after QA). */
 function competitorSource(row) {
   let title = String(row['Source Title'] || row.scraped_competitor_title || '').trim();
   let desc = String(row['Source Description'] || row.scraped_raw_description || '').trim();
 
   try {
     const scraped = $('Apply scraped data').first().json;
-    if (!title) title = String(scraped.scraped_competitor_title || scraped.Title || '').trim();
-    if (!desc) desc = String(scraped.scraped_raw_description || scraped.Description || '').trim();
+    if (!title) {
+      title = String(scraped.scraped_competitor_title || scraped['Source Title'] || '').trim();
+    }
+    if (!desc) {
+      desc = String(scraped.scraped_raw_description || scraped['Source Description'] || '').trim();
+    }
   } catch {
     /* scrape branch did not run */
   }
 
-  if (!title) title = String(row.Title || '').trim();
-  if (!desc) desc = String(row.Description || '').trim();
+  try {
+    const fresh = $('Re-read sheet after scrape').first().json;
+    if (!title) title = String(fresh['Source Title'] || '').trim();
+    if (!desc) desc = String(fresh['Source Description'] || '').trim();
+  } catch {
+    /* no scrape re-read this run */
+  }
+
+  if (!title && !desc) {
+    throw new Error(
+      'Check text overlap: missing Source Title/Description — re-scrape this URL or paste competitor text in Source columns. Do not compare against generated Title/Description.',
+    );
+  }
 
   return { title, desc };
 }
@@ -145,7 +176,8 @@ const overlap_percent = Math.max(descPhrase, titlePhrase, descJaccard, titleJacc
 return [{
   json: {
     listing,
-    overlap_source_title: originalTitle.slice(0, 120),
+    overlap_source_title: originalTitle.slice(0, 200),
+    overlap_source_description: originalDesc.slice(0, 6000),
     overlap_source_desc_len: originalDesc.length,
     overlap_title_jaccard_pct: titleJaccard,
     overlap_desc_jaccard_pct: descJaccard,

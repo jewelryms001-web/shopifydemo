@@ -29,12 +29,17 @@ jobs:
           node scripts/test-shopify-variants.js
           node scripts/test-shopify-organization.js
           node scripts/test-batch-validate.js
+          npx tsx scripts/test-batch-paste-normalize.ts
+          npx tsx scripts/test-everlane-shirt-lookup.ts
           node scripts/test-check-text-overlap.js
           node scripts/test-disclosure-enrich.js
           node scripts/test-scrape-extractors.js
           npx tsx scripts/test-audience-gender.ts
           npx tsx scripts/test-taxonomy-suggest.ts
           npx tsx scripts/test-lookup-title-hint.ts
+          npx tsx scripts/test-everlane-sweater-qa.ts
+          npx tsx scripts/test-everlane-puffer-qa.ts
+          npx tsx scripts/test-run-history-timing.ts
 
       - name: Validate Shopify taxonomy GID map
         run: python3 scripts/validate-shopify-taxonomy-gids.py

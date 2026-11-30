@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server';
 import { detectUnisexFromUrl, parseAudienceGender, resolveLookupGender } from '@/lib/audience-gender';
-import { computeProductEnrichment } from '@/lib/lookup-enrich';
+import {
+  buildSheetWritePreview,
+  computeProductEnrichment,
+  getLookupCacheSource,
+} from '@/lib/lookup-enrich';
 import { getSessionUserId } from '@/lib/qa-auth';
-import { peekProductUrl, type ProductPeek } from '@/lib/product-peek';
+import { peekProductUrl, PEEK_DESCRIPTION_MAX_CHARS, type ProductPeek } from '@/lib/product-peek';
 import type { AudienceChoice } from '@/lib/audience-gender';
 
 export const runtime = 'nodejs';
@@ -74,11 +78,27 @@ export async function POST(req: Request) {
   }
 
   if (!lookupGender) {
+    if (choice === 'unisex') {
+      const guess = peek?.audience.gender
+        ? ` Best guess: ${peek.audience.gender} (${peek.audience.confidence}%).`
+        : '';
+      return NextResponse.json(
+        {
+          error: `Unisex pick — lookups need a confident Men or Women signal from the page.${guess}`,
+          genderAmbiguous: true,
+          needsAudience: true,
+          unisexUrl: true,
+          detectedFromUrl: resolved.detectedFromUrl,
+          peek: peekSummary(peek),
+        },
+        { status: 400 },
+      );
+    }
     if (detectUnisexFromUrl(url) && choice === 'auto') {
       return NextResponse.json(
         {
           error:
-            'Unisex URL — pick Men or Women first, then check lookups again (blank products are often tagged Men and Women).',
+            'Unisex URL — pick Men, Women, or Unisex first, then check lookups again (blank products are often tagged Men and Women).',
           genderAmbiguous: true,
           needsAudience: true,
           unisexUrl: true,
@@ -115,31 +135,37 @@ export async function POST(req: Request) {
     audienceGender: lookupGender,
   });
 
-  const sheetStarterKeys = [
-    'Vendor',
-    'Type',
-    'Collection',
-    'Variant preset ID',
-    'Option 1 name',
-    'Option 1 values',
-    'Option 2 name',
-    'Option 2 values',
-    'Prompt ID',
-    'Shopify Category',
-    'Target audience',
-    'Disclosure preset ID',
-    'Disclosures',
-  ] as const;
-
-  const starterPack: Record<string, string> = {};
-  for (const k of sheetStarterKeys) {
-    starterPack[k] = enrichment[k] ?? '';
+  const { sheetWritePreview, missingKeys, missingCriticalKeys } =
+    buildSheetWritePreview(enrichment);
+  if (choice === 'unisex') {
+    sheetWritePreview['Target audience'] = 'Unisex';
   }
+
+  const titleUsed =
+    typedTitle ||
+    (peek?.ok ? peek.title : '') ||
+    '';
+  const descriptionUsed = [typedDescription, peek?.ok ? peek.description : '', peek?.ok ? peek.productType : '']
+    .filter(Boolean)
+    .join(' ');
 
   return NextResponse.json({
     enrichment,
+    lookupSource: getLookupCacheSource(),
     matched: { ...matched, audienceSource },
-    starterPack,
+    /** @deprecated use sheetWritePreview — kept for older clients */
+    starterPack: sheetWritePreview,
+    sheetWritePreview,
+    missingKeys,
+    missingCriticalKeys,
+    inputsUsed: {
+      title: titleUsed,
+      description: descriptionUsed,
+      descriptionCharCount: descriptionUsed.length,
+      peekDescriptionCap: PEEK_DESCRIPTION_MAX_CHARS,
+      titleFromPeek: Boolean(!typedTitle && peek?.ok && peek.title),
+      descriptionFromPeek: Boolean(!typedDescription && peek?.ok && peek.description),
+    },
     audienceGender: lookupGender,
     audienceSource,
     peek: peekSummary(peek),

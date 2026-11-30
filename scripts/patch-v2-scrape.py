@@ -187,7 +187,11 @@ const price = scraped.price ?? scraped.variant_price ?? row.validated_price;
 const imageUrl = scraped.image_url || scraped.product_image_url || row.validated_image_url;
 const title = scraped.title || row.Title || '';
 const description = scraped.description_plain || scraped.description || row.Description || '';
-const vendor = scraped.vendor || scraped.brand || row.validated_vendor || '';
+const vendor =
+  String(row.Vendor || row.validated_vendor || '').trim() ||
+  scraped.vendor ||
+  scraped.brand ||
+  '';
 const category = scraped.product_category || scraped.category || row.validated_category || '';
 const tags = scraped.tags || '';
 const inventory = scraped.inventory_quantity ?? row.validated_inventory ?? 10;

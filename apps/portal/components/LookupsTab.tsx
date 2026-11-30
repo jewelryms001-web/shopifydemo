@@ -4,6 +4,8 @@ import { RefreshCw, Save, Search, Sparkles } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AudienceChoice } from '@/lib/audience-gender';
 import { AudiencePicker } from './AudiencePicker';
+import { LookupCollapsible } from './LookupCollapsible';
+import { LookupHelpPanel } from './LookupHelpPanel';
 import { LookupPreviewResult } from './LookupPreviewResult';
 import styles from './portal.module.css';
 
@@ -32,8 +34,21 @@ type PreviewResponse = {
     detectedFromUrl: string | null;
     audienceSource: string;
     genderAmbiguous: boolean;
+    searchText?: string;
   };
   starterPack: Record<string, string>;
+  sheetWritePreview: Record<string, string>;
+  missingKeys: string[];
+  missingCriticalKeys: string[];
+  inputsUsed?: {
+    title?: string;
+    description?: string;
+    descriptionCharCount?: number;
+    peekDescriptionCap?: number;
+    titleFromPeek?: boolean;
+    descriptionFromPeek?: boolean;
+  };
+  lookupSource?: 'db' | 'csv';
 };
 
 function objectToKeywordRows(obj: Record<string, string>) {
@@ -186,47 +201,11 @@ export function LookupsTab() {
 
   return (
     <div className={styles.lookupLayout}>
-      <section className={styles.lookupHelp}>
-        <h2 className={styles.lookupHeading}>How lookups help when scrape fails</h2>
-        <p className={styles.lookupHelpText}>
-          When you click <strong>Run</strong>, the portal fills the sheet <em>starter pack</em> from
-          these tables — before n8n opens the competitor page. That pack sets Vendor, Type, Collection,
-          variant sizes/colors, AI Prompt ID, and Shopify taxonomy category from the{' '}
-          <strong>URL</strong> (and optional title/description below).
-        </p>
-        <ol className={styles.lookupHelpList}>
-          <li>
-            <strong>Lookups (this tab)</strong> — guess the product family from URL keywords so the row
-            is never empty.
-          </li>
-          <li>
-            <strong>Scrape</strong> — tries to replace guesses with real title, price, image, variants.
-          </li>
-          <li>
-            <strong>If scrape is thin or blocked</strong> — sheet still has Type, variants, prompt, and
-            taxonomy; AI + Shopify can still run using image URL you set or partial scrape.
-          </li>
-          <li>
-            <strong>After Shopify create</strong> — n8n writes back final category Type and Shopify URL
-            to the sheet.
-          </li>
-        </ol>
-        <p className={styles.lookupHelpMeta}>
-          Live source:{' '}
-          <span className={styles.lookupPill}>{lookupSource === 'db' ? 'Postgres' : 'CSV files'}</span>
-          {!seededInDb && (
-            <span className={styles.lookupWarn}>
-              {' '}
-              — run seed once on Render:{' '}
-              <code className={styles.lookupCode}>npx tsx ../../scripts/seed-portal-lookups.ts</code>
-            </span>
-          )}
-        </p>
-      </section>
+      <LookupHelpPanel lookupSource={lookupSource} seededInDb={seededInDb} />
 
       <section className={styles.lookupPreview}>
         <h2 className={styles.lookupHeading}>
-          <Search size={18} aria-hidden /> Test a URL
+          <Search size={18} aria-hidden /> Test URL → starter pack
         </h2>
         <p className={styles.lookupHint}>
           Paste a competitor product URL. Add title/description if you want title-keyword rules (e.g.{' '}
@@ -270,42 +249,28 @@ export function LookupsTab() {
 
         {preview && (
           <>
-            <LookupPreviewResult starterPack={preview.starterPack} matched={preview.matched} />
-            <h3 className={styles.lookupSubheading}>Rules that matched</h3>
-            <ul className={styles.lookupMatchList}>
-              <li>
-                Vendor:{' '}
-                {preview.matched.vendor
-                  ? `${preview.matched.vendor.vendor} (${preview.matched.vendor.domain})`
-                  : 'none — add domain row'}
-              </li>
-              <li>
-                Product type rule:{' '}
-                {preview.matched.productTypeRule?.keyword
-                  ? `keyword “${preview.matched.productTypeRule.keyword}” → ${preview.matched.productTypeRule.product_type}`
-                  : preview.matched.usedUrlCategoryHint
-                    ? 'URL hint (e.g. /dress/)'
-                    : 'none'}
-              </li>
-              <li>
-                Collection rule:{' '}
-                {preview.matched.collectionRule?.keyword
-                  ? `“${preview.matched.collectionRule.keyword}” → ${preview.matched.collectionRule.collection_handle}`
-                  : 'from product type row or hint'}
-              </li>
-              {preview.matched.taxonomyIndexScore != null && (
-                <li className={styles.lookupMono}>
-                  Taxonomy index score: {preview.matched.taxonomyIndexScore}
-                </li>
-              )}
-            </ul>
+            <LookupPreviewResult
+              starterPack={preview.sheetWritePreview ?? preview.starterPack}
+              matched={preview.matched}
+              missingKeys={preview.missingKeys}
+              missingCriticalKeys={preview.missingCriticalKeys}
+              inputsUsed={preview.inputsUsed}
+              lookupSource={preview.lookupSource}
+            />
           </>
         )}
       </section>
 
-      <section className={styles.lookupEditor}>
+      <LookupCollapsible
+        title="KMS — Knowledge Management System"
+        badge={`${datasets.length} datasets`}
+        defaultOpen={false}
+      >
         <div className={styles.lookupEditorHead}>
-          <h2 className={styles.lookupHeading}>Edit tables</h2>
+          <p className={styles.lookupHint}>
+            Edit keyword rules (product type, collection, prompts, taxonomy). Saves to Postgres for the next
+            Run when connected.
+          </p>
           <button type="button" className={styles.lookupGhostBtn} onClick={loadMeta} disabled={metaLoading}>
             <RefreshCw size={14} aria-hidden /> Refresh
           </button>
@@ -395,7 +360,7 @@ export function LookupsTab() {
           </>
         )}
         {saveMessage && <p className={styles.lookupSaveMsg}>{saveMessage}</p>}
-      </section>
+      </LookupCollapsible>
     </div>
   );
 }

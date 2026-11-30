@@ -5,6 +5,8 @@ import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ProductRecord } from '@/lib/product-types';
 import type { RunHistoryRow } from '@/lib/run-history';
+import { formatRunFinishedLocal } from '@/lib/run-progress-ui';
+import { HistoryRunDuration } from './HistoryRunDuration';
 import { ProductSnapshotFields } from './ProductSnapshotFields';
 import { ShopifyPreviewCard } from './ShopifyPreviewCard';
 import styles from './portal.module.css';
@@ -46,6 +48,7 @@ export function HistoryTab() {
   const [configured, setConfigured] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
   const [urlSearch, setUrlSearch] = useState('');
+  const [batchFilter, setBatchFilter] = useState<string>('');
   const [selectedUrl, setSelectedUrl] = useState<string | null>(urlParam.trim() || null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ProductRecord | null>(null);
@@ -103,9 +106,24 @@ export function HistoryTab() {
     load();
   }, [load]);
 
+  const batchOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const r of runs) {
+      if (r.batchId && r.batchName) map.set(r.batchId, r.batchName);
+    }
+    return [...map.entries()]
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [runs]);
+
+  const runsInView = useMemo(() => {
+    if (!batchFilter) return runs;
+    return runs.filter((r) => r.batchId === batchFilter);
+  }, [runs, batchFilter]);
+
   const urlNav = useMemo(() => {
     const map = new Map<string, { url: string; count: number; lastAt: string; vendor: string }>();
-    for (const r of runs) {
+    for (const r of runsInView) {
       const key = r.productUrl.trim().toLowerCase();
       if (!key) continue;
       const prev = map.get(key);
@@ -122,7 +140,7 @@ export function HistoryTab() {
       }
     }
     return [...map.values()].sort((a, b) => b.lastAt.localeCompare(a.lastAt));
-  }, [runs]);
+  }, [runsInView]);
 
   const filteredUrlNav = useMemo(() => {
     const q = urlSearch.trim().toLowerCase();
@@ -137,10 +155,10 @@ export function HistoryTab() {
 
   const runsForSelectedUrl = useMemo(() => {
     if (!selectedUrl) return [];
-    return runs
+    return runsInView
       .filter((r) => sameUrl(r.productUrl, selectedUrl))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  }, [runs, selectedUrl]);
+  }, [runsInView, selectedUrl]);
 
   async function viewRun(run: HistoryListItem) {
     setSelectedId(run.snapshotId);
@@ -156,6 +174,11 @@ export function HistoryTab() {
     } finally {
       setDetailLoading(false);
     }
+  }
+
+  function runLooksFailed(jobStatus: string | null, qa: string) {
+    const qaU = qa.toUpperCase();
+    return qaU.startsWith('FAIL') || jobStatus === 'failed';
   }
 
   function statusPill(status: string | null, qa: string) {
@@ -180,10 +203,29 @@ export function HistoryTab() {
         <p className={styles.analysisIntro}>
           Pick a product URL on the left, then use <strong>View</strong> on a run to open snapshot data.
         </p>
-        <button type="button" className={styles.textToolBtn} onClick={load} disabled={loading}>
-          <RefreshCw size={14} className={loading ? styles.spinIcon : ''} aria-hidden />
-          Refresh
-        </button>
+        <div className={styles.historyToolbarActions}>
+          {batchOptions.length > 0 && (
+            <label className={styles.batchAudienceSelect}>
+              <span className={styles.statusHintMuted}>Batch</span>
+              <select
+                value={batchFilter}
+                onChange={(e) => setBatchFilter(e.target.value)}
+                aria-label="Filter by batch"
+              >
+                <option value="">All batches</option>
+                {batchOptions.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <button type="button" className={styles.textToolBtn} onClick={load} disabled={loading}>
+            <RefreshCw size={14} className={loading ? styles.spinIcon : ''} aria-hidden />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {!configured && (
@@ -228,7 +270,7 @@ export function HistoryTab() {
           ) : (
             <p style={{ margin: 0, fontSize: '0.78rem' }}>
               Finish a Run on the <strong>Product</strong> tab (portal Run → wait for complete), or open Product →{' '}
-              <strong>Refresh sheet</strong> after n8n finishes, then try Sync above.
+              Sync the row on Product after the run finishes, then try Sync above.
             </p>
           )}
           {backfillNote && <p style={{ margin: '0.65rem 0 0', fontSize: '0.78rem' }}>{backfillNote}</p>}
@@ -315,7 +357,9 @@ export function HistoryTab() {
                   <table className={styles.historyTable}>
                     <thead>
                       <tr>
-                        <th>When</th>
+                        <th>Finished</th>
+                        <th>Run time</th>
+                        <th>Batch</th>
                         <th>QA tester</th>
                         <th>Title</th>
                         <th>QA</th>
@@ -326,7 +370,7 @@ export function HistoryTab() {
                     <tbody>
                       {runsForSelectedUrl.length === 0 && (
                         <tr>
-                          <td colSpan={6} className={styles.historyEmptyCell}>
+                          <td colSpan={8} className={styles.historyEmptyCell}>
                             No runs for this URL in the latest batch.
                           </td>
                         </tr>
@@ -336,7 +380,21 @@ export function HistoryTab() {
                         return (
                           <tr key={run.snapshotId} className={viewing ? styles.historyRowSelected : undefined}>
                             <td className={styles.historyTime}>
-                              {new Date(run.createdAt).toLocaleString()}
+                              {formatRunFinishedLocal(run.finishedAt || run.createdAt)}
+                            </td>
+                            <td>
+                              {run.durationMs != null ? (
+                                <HistoryRunDuration
+                                  durationMs={run.durationMs}
+                                  finishedAt={run.finishedAt}
+                                  qaFail={runLooksFailed(run.jobStatus, run.qaStatus)}
+                                />
+                              ) : (
+                                <span className={styles.historyDurationUnknown}>—</span>
+                              )}
+                            </td>
+                            <td className={styles.statusHintMuted} title={run.batchName || undefined}>
+                              {run.batchName || '—'}
                             </td>
                             <td>{run.qaTesterName || '—'}</td>
                             <td>
@@ -382,11 +440,21 @@ export function HistoryTab() {
                   <div className={styles.historyDetailHead}>
                     <div>
                       <p className={styles.historyDetailTitle}>{detail.title || 'Untitled'}</p>
+                      {detailMeta.durationMs != null && (
+                        <HistoryRunDuration
+                          variant="detail"
+                          durationMs={detailMeta.durationMs}
+                          finishedAt={detailMeta.finishedAt}
+                          qaFail={runLooksFailed(detailMeta.jobStatus, detailMeta.qaStatus)}
+                        />
+                      )}
                       <p className={styles.historyMono}>
-                        {new Date(detailMeta.createdAt).toLocaleString()} · Job {detailMeta.jobId} ·{' '}
-                        {detailMeta.jobStatus}
+                        Job {detailMeta.jobId} · {detailMeta.jobStatus}
                         {detailMeta.qaTesterName ? ` · ${detailMeta.qaTesterName}` : ''}
                         {detailMeta.batchName ? ` · Batch ${detailMeta.batchName}` : ''}
+                        {detailMeta.durationMs == null
+                          ? ` · ${formatRunFinishedLocal(detailMeta.finishedAt || detailMeta.createdAt)}`
+                          : ''}
                       </p>
                     </div>
                     <a

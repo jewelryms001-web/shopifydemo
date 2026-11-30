@@ -9,6 +9,111 @@ import type { ProductPeek } from './product-peek-types';
 /** Hard cap per upload — reject, never truncate (docs/BATCH-UPLOAD-AND-MULTI-TENANT-PLAN.md §2). */
 export const BATCH_MAX_URLS = 30;
 
+/** Quick-test paste on the Batch tab (docs/BATCH-QUICK-TEST.md). */
+export const BATCH_QUICK_MAX = 5;
+
+const PASTE_URL_RE = /https?:\/\/[^\s,;\t]+/gi;
+
+export type NormalizePasteResult = {
+  text: string;
+  /** Non-empty URL lines after dedupe (may exceed max before trim). */
+  found: number;
+  deduped: number;
+  trimmed: number;
+};
+
+/**
+ * Turn messy paste (multiple URLs per line, spaces, Excel cells) into one URL per line.
+ * Optional audience suffix is taken from the first `,` / tab after each URL on that fragment.
+ */
+export function normalizePasteUrls(text: string, maxUrls = BATCH_QUICK_MAX): NormalizePasteResult {
+  const entries: { url: string; audience?: string }[] = [];
+  const seenNorm = new Set<string>();
+  let rawUrlCount = 0;
+
+  function pushUrl(rawUrl: string, audience?: string) {
+    rawUrlCount += 1;
+    const url = rawUrl.trim();
+    if (!url) return;
+    const { normalized, error } = normalizeBatchUrl(url);
+    if (error || !normalized) {
+      entries.push({ url, audience: audience?.trim() || undefined });
+      return;
+    }
+    if (seenNorm.has(normalized)) return;
+    seenNorm.add(normalized);
+    entries.push({ url, audience: audience?.trim() || undefined });
+  }
+
+  const raw = String(text ?? '');
+  for (const line of raw.split(/\r?\n/)) {
+    const t = line.trim();
+    if (!t) continue;
+    const matches = [...t.matchAll(PASTE_URL_RE)];
+    if (matches.length === 0) continue;
+    for (let i = 0; i < matches.length; i++) {
+      const m = matches[i];
+      const url = m[0];
+      const afterUrl = t.slice(m.index! + url.length);
+      const aud =
+        i === 0 && /^[,\t;]/.test(afterUrl)
+          ? afterUrl.replace(/^[,\t;]\s*/, '').split(/[,\t;]/)[0]?.trim()
+          : undefined;
+      pushUrl(url, aud);
+    }
+  }
+
+  const found = entries.length;
+  const kept = entries.slice(0, maxUrls);
+  const trimmed = Math.max(0, found - kept.length);
+  const lines = kept.map((e) => (e.audience ? `${e.url}, ${e.audience}` : e.url));
+  return {
+    text: lines.join('\n'),
+    found,
+    deduped: Math.max(0, rawUrlCount - found),
+    trimmed,
+  };
+}
+
+/** How many competitor URLs may be submitted for this batch request. */
+export function batchMaxUrlsForRequest(mode: 'quick' | 'full' | undefined, source: 'csv' | 'paste' | 'json'): number {
+  if (mode === 'quick' || (mode !== 'full' && source === 'paste')) return BATCH_QUICK_MAX;
+  return BATCH_MAX_URLS;
+}
+
+/** Env fallback when the client does not send `concurrencyLimit` (quick paste). */
+export function quickBatchConcurrencyLimit(): number {
+  const raw = process.env.BATCH_QUICK_CONCURRENCY?.trim();
+  const n = raw ? Number(raw) : BATCH_QUICK_MAX;
+  if (!Number.isFinite(n)) return BATCH_QUICK_MAX;
+  return Math.min(BATCH_QUICK_MAX, Math.max(1, Math.floor(n)));
+}
+
+/** Env fallback when the client does not send `concurrencyLimit` (CSV / full). */
+export function fullBatchConcurrencyLimit(): number {
+  const raw = process.env.BATCH_CSV_CONCURRENCY?.trim();
+  const n = raw ? Number(raw) : 1;
+  if (!Number.isFinite(n)) return 1;
+  return Math.min(BATCH_MAX_URLS, Math.max(1, Math.floor(n)));
+}
+
+export type BatchConcurrencyMode = 'quick' | 'full';
+
+/**
+ * Clamp operator choice + env fallback. Never above URL count (5 URLs + 4 slots → 4 cap).
+ */
+export function resolveBatchConcurrencyLimit(
+  requested: number | undefined,
+  opts: { mode: BatchConcurrencyMode; willRun: number },
+): number {
+  const cap = opts.mode === 'quick' ? BATCH_QUICK_MAX : BATCH_MAX_URLS;
+  const fallback = opts.mode === 'quick' ? quickBatchConcurrencyLimit() : fullBatchConcurrencyLimit();
+  const n = requested !== undefined ? Number(requested) : fallback;
+  if (!Number.isFinite(n)) return Math.min(fallback, cap, Math.max(1, opts.willRun));
+  const slotCeiling = opts.willRun > 0 ? Math.min(cap, opts.willRun) : cap;
+  return Math.min(slotCeiling, Math.max(1, Math.floor(n)));
+}
+
 export const BATCH_TEMPLATE_HEADERS = [
   'Product URL',
   'Audience (optional)',
@@ -339,9 +444,21 @@ export function validateBatchRows(
 
   const willRun = rows.filter((r) => r.willRun).length;
   if (duplicates > 0) warnings.push(`${duplicates} duplicate URL${duplicates === 1 ? '' : 's'} removed — first copy kept.`);
-  if (alreadyRunning > 0) warnings.push(`${alreadyRunning} URL${alreadyRunning === 1 ? '' : 's'} already running — skipped.`);
-  if (alreadyDone > 0) warnings.push(`${alreadyDone} URL${alreadyDone === 1 ? '' : 's'} finished earlier — skipped unless you tick Re-run.`);
-  if (blockingErrors.length === 0 && willRun === 0) {
+  if (alreadyRunning > 0) {
+    warnings.push(
+      `${alreadyRunning} URL${alreadyRunning === 1 ? '' : 's'} already running — skipped (wait for n8n, or click Recheck if the sheet already shows QA FAIL / DONE).`,
+    );
+  }
+  if (alreadyDone > 0) {
+    warnings.push(
+      `${alreadyDone} URL${alreadyDone === 1 ? '' : 's'} finished earlier — skipped unless you tick Re-run.`,
+    );
+  }
+  if (blockingErrors.length === 0 && willRun === 0 && alreadyRunning === submitted && submitted > 0) {
+    blockingErrors.push(
+      'Nothing to run — every URL still has an open job in Postgres. This is not a duplicate-paste issue. Wait for n8n to finish, then Recheck.',
+    );
+  } else if (blockingErrors.length === 0 && willRun === 0) {
     blockingErrors.push('Nothing to run — every row is invalid, duplicate, already running, or already done.');
   }
 

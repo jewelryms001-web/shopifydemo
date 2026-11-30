@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import type { BatchValidatedRow, LiveUrlLookup } from './batch-validate';
-import { normalizeBatchUrl } from './batch-validate';
+import { normalizeBatchUrl, resolveBatchConcurrencyLimit } from './batch-validate';
 import { getPrisma } from './prisma';
 import type { ProductPeek } from './product-peek-types';
 import type { ProductRecord } from './product-types';
@@ -25,16 +25,16 @@ export async function lookupLiveUrls(
   const unique = [...new Set(normalizedUrls.filter(Boolean))];
   if (!prisma || unique.length === 0) return { running, done };
 
-  const [liveJobs, liveItems, snapshots] = await Promise.all([
+  const [jobRows, itemRows, snapshots] = await Promise.all([
     prisma.productJob.findMany({
-      where: { status: { in: LIVE_JOB_STATUSES } },
-      select: { product_url: true },
+      select: { product_url: true, status: true, created_at: true },
       orderBy: { created_at: 'desc' },
-      take: 500,
+      take: 1500,
     }),
     prisma.batchItem.findMany({
-      where: { tenant_id: tenantId, status: { in: LIVE_ITEM_STATUSES }, normalized_url: { in: unique } },
-      select: { normalized_url: true },
+      where: { tenant_id: tenantId, normalized_url: { in: unique } },
+      select: { normalized_url: true, status: true, created_at: true },
+      orderBy: { created_at: 'desc' },
     }),
     prisma.runSheetSnapshot.findMany({
       orderBy: { created_at: 'desc' },
@@ -44,11 +44,25 @@ export async function lookupLiveUrls(
   ]);
 
   const wanted = new Set(unique);
-  for (const j of liveJobs) {
+
+  const latestJobByNorm = new Map<string, string>();
+  for (const j of jobRows) {
     const n = normalizeBatchUrl(j.product_url).normalized;
-    if (wanted.has(n)) running.add(n);
+    if (!wanted.has(n) || latestJobByNorm.has(n)) continue;
+    latestJobByNorm.set(n, j.status);
   }
-  for (const it of liveItems) running.add(it.normalized_url);
+  for (const [n, status] of latestJobByNorm) {
+    if (LIVE_JOB_STATUSES.includes(status as (typeof LIVE_JOB_STATUSES)[number])) running.add(n);
+  }
+
+  const latestItemByNorm = new Map<string, string>();
+  for (const it of itemRows) {
+    if (!wanted.has(it.normalized_url) || latestItemByNorm.has(it.normalized_url)) continue;
+    latestItemByNorm.set(it.normalized_url, it.status);
+  }
+  for (const [n, status] of latestItemByNorm) {
+    if (LIVE_ITEM_STATUSES.includes(status as (typeof LIVE_ITEM_STATUSES)[number])) running.add(n);
+  }
 
   for (const s of snapshots) {
     const n = normalizeBatchUrl(s.product_url).normalized;
@@ -115,12 +129,20 @@ export async function createBatchFromReport(input: {
   rows: BatchValidatedRow[];
   createdByQaUserId: string;
   tenantId?: string;
+  /** quick = paste test (≤5); full = CSV / large paste. */
+  batchMode?: 'quick' | 'full';
+  concurrencyLimit?: number;
 }): Promise<BatchSummary> {
   const prisma = getPrisma();
   if (!prisma) throw new Error('DATABASE_URL not set');
   const tenantId = input.tenantId ?? DEFAULT_TENANT_ID;
   const batchId = crypto.randomUUID();
   const runnable = input.rows.filter((r) => r.willRun);
+  const batchMode = input.batchMode === 'full' ? 'full' : 'quick';
+  const concurrency_limit = resolveBatchConcurrencyLimit(input.concurrencyLimit, {
+    mode: batchMode,
+    willRun: runnable.length,
+  });
 
   // Duplicates share normalized_url with their first copy; keep only one row per URL per batch.
   const seen = new Set<string>();
@@ -157,7 +179,7 @@ export async function createBatchFromReport(input: {
         status: 'ready',
         source: input.source,
         total_count: runnable.length,
-        concurrency_limit: 1,
+        concurrency_limit,
       },
       include: { created_by: { select: { display_name: true } } },
     });
@@ -205,7 +227,7 @@ export async function getBatchWithItems(
     where: { id, tenant_id: tenantId },
     include: {
       created_by: { select: { display_name: true } },
-      items: { orderBy: { position: 'asc' }, include: { job: { select: { id: true } } } },
+      items: { orderBy: { position: 'asc' }, include: { job: { select: { id: true, status: true } } } },
     },
   });
   if (!b) return null;
@@ -227,6 +249,86 @@ export async function getBatchWithItems(
       peek: (it.peek_json as unknown as ProductPeek | null) ?? null,
     })),
   };
+}
+
+export async function refreshBatchCountsById(batchId: string) {
+  const prisma = getPrisma();
+  if (!prisma) return;
+  const fresh = await prisma.batchItem.findMany({
+    where: { batch_id: batchId },
+    select: { status: true },
+  });
+  const complete = fresh.filter((i) => i.status === 'complete').length;
+  const failed = fresh.filter((i) => i.status === 'failed').length;
+  const still = fresh.some((i) => ['pending', 'queued', 'running'].includes(i.status));
+  const prev = await prisma.batch.findUnique({ where: { id: batchId }, select: { status: true } });
+  await prisma.batch.update({
+    where: { id: batchId },
+    data: {
+      complete_count: complete,
+      failed_count: failed,
+      status:
+        prev?.status === 'cancelled'
+          ? 'cancelled'
+          : still
+            ? 'running'
+            : complete + failed > 0
+              ? 'complete'
+              : 'ready',
+    },
+  });
+}
+
+export async function refreshBatchCountsForJob(jobId: string) {
+  const prisma = getPrisma();
+  if (!prisma) return;
+  const job = await prisma.productJob.findUnique({
+    where: { id: jobId },
+    select: { batch_item: { select: { batch_id: true } } },
+  });
+  const batchId = job?.batch_item?.batch_id;
+  if (batchId) await refreshBatchCountsById(batchId);
+}
+
+/** Skip pending URLs and stop tracking in-flight ones (does not kill n8n). */
+export async function cancelBatchRemaining(batchId: string, tenantId = DEFAULT_TENANT_ID) {
+  const prisma = getPrisma();
+  if (!prisma) throw new Error('DATABASE_URL not set');
+  const batch = await prisma.batch.findFirst({
+    where: { id: batchId, tenant_id: tenantId },
+    include: {
+      items: {
+        where: { status: { in: ['pending', 'queued', 'running'] } },
+        include: { job: true },
+      },
+    },
+  });
+  if (!batch) throw new Error('Batch not found');
+
+  const cancelMsg =
+    'Cancelled in portal — the engine may still be running. Check History when the row updates, then RETRY if needed.';
+
+  for (const item of batch.items) {
+    if (item.status === 'pending') {
+      await prisma.batchItem.update({
+        where: { id: item.id },
+        data: { status: 'skipped', skip_reason: 'Batch cancelled', finished_at: new Date() },
+      });
+      continue;
+    }
+    if (item.job && (item.job.status === 'running' || item.job.status === 'queued')) {
+      const { updateJobStatus } = await import('./jobs-pg');
+      await updateJobStatus(item.job.id, 'failed', cancelMsg);
+      const { markBatchItemForJobTerminal } = await import('./batch-item-terminal');
+      await markBatchItemForJobTerminal(item.job.id, 'failed', cancelMsg);
+    }
+  }
+
+  await prisma.batch.update({
+    where: { id: batchId },
+    data: { status: 'cancelled' },
+  });
+  await refreshBatchCountsById(batchId);
 }
 
 export async function deleteBatch(id: string, tenantId = DEFAULT_TENANT_ID): Promise<boolean> {

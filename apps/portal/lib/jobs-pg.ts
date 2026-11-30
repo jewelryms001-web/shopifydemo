@@ -20,8 +20,17 @@ const jobIncludeQa = {
   status: true,
   error_message: true,
   qa_user_id: true,
+  created_at: true,
+  updated_at: true,
   qa_user: { select: { id: true, display_name: true, email: true } },
-  batch_item: { select: { batch_id: true, batch: { select: { name: true } } } },
+  batch_item: {
+    select: {
+      batch_id: true,
+      started_at: true,
+      finished_at: true,
+      batch: { select: { name: true } },
+    },
+  },
 } as const;
 
 function mapJob(row: {
@@ -159,6 +168,10 @@ export type SnapshotListRow = {
   qa_tester_name: string | null;
   batch_id: string | null;
   batch_name: string | null;
+  job_created_at: string | null;
+  job_updated_at: string | null;
+  batch_started_at: string | null;
+  batch_finished_at: string | null;
 };
 
 function mapSnapshotListRow(
@@ -172,8 +185,15 @@ function mapSnapshotListRow(
       status: string;
       error_message: string | null;
       qa_user_id: string | null;
+      created_at: Date;
+      updated_at: Date;
       qa_user: { display_name: string } | null;
-      batch_item?: { batch_id: string; batch: { name: string } | null } | null;
+      batch_item?: {
+        batch_id: string;
+        started_at: Date | null;
+        finished_at: Date | null;
+        batch: { name: string } | null;
+      } | null;
     } | null;
   },
 ): SnapshotListRow {
@@ -189,6 +209,10 @@ function mapSnapshotListRow(
     qa_tester_name: s.job?.qa_user?.display_name ?? null,
     batch_id: s.job?.batch_item?.batch_id ?? null,
     batch_name: s.job?.batch_item?.batch?.name ?? null,
+    job_created_at: s.job?.created_at?.toISOString() ?? null,
+    job_updated_at: s.job?.updated_at?.toISOString() ?? null,
+    batch_started_at: s.job?.batch_item?.started_at?.toISOString() ?? null,
+    batch_finished_at: s.job?.batch_item?.finished_at?.toISOString() ?? null,
   };
 }
 
@@ -208,9 +232,17 @@ export async function listRunSnapshots(
   productUrl?: string,
   fetchCap = 1000,
 ): Promise<SnapshotListRow[]> {
+  return listRunSnapshotsBulk(Math.min(Math.max(fetchCap, limit), 1000), productUrl);
+}
+
+/** Postgres History bulk read for Quality export (latest-per-URL aggregation). */
+export async function listRunSnapshotsBulk(
+  maxRows = 3000,
+  productUrl?: string,
+): Promise<SnapshotListRow[]> {
   const prisma = getPrisma();
   if (!prisma) return [];
-  const cap = Math.min(Math.max(fetchCap, limit), 1000);
+  const cap = Math.min(Math.max(maxRows, 1), 5000);
   const rows = await prisma.runSheetSnapshot.findMany({
     take: cap,
     orderBy: { created_at: 'desc' },

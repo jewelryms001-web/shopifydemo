@@ -8,6 +8,9 @@ import { describeTaxonomyGid } from './taxonomy-suggest';
 import { EMPTY_PRODUCT } from './product-types';
 import { enrichProductVariantProvenance } from './variant-source';
 import { resolveVendorFromUrl } from './lookup-enrich';
+import { normalizeProductUrl, productUrlsMatch } from './normalize-product-url';
+
+export { normalizeProductUrl, productUrlsMatch };
 
 /** Map Google Sheet header row → ProductRecord (same columns as sheet-products.csv). */
 /** Fill gaps in a saved snapshot from the live sheet (e.g. Shopify URL written after early snapshot). */
@@ -147,16 +150,6 @@ export function mapSheetRowToProduct(
   return enrichProductVariantProvenance(out);
 }
 
-export function normalizeProductUrl(url: string) {
-  try {
-    const u = new URL(url.trim());
-    u.hash = '';
-    return u.href.replace(/\/$/, '');
-  } catch {
-    return url.trim().replace(/\/$/, '');
-  }
-}
-
 /** Google Sheets may return `=https://…` when valueRenderOption is FORMULA. */
 export function normalizeSheetCellUrl(value: string) {
   let v = String(value ?? '').trim();
@@ -164,23 +157,6 @@ export function normalizeSheetCellUrl(value: string) {
   return v;
 }
 
-export function productUrlsMatch(a: string, b: string) {
-  const na = normalizeProductUrl(a);
-  const nb = normalizeProductUrl(b);
-  if (na === nb) return true;
-  try {
-    const ua = new URL(na);
-    const ub = new URL(nb);
-    ua.hash = '';
-    ub.hash = '';
-    ua.search = '';
-    ub.search = '';
-    if (ua.href.replace(/\/$/, '') === ub.href.replace(/\/$/, '')) return true;
-  } catch {
-    /* ignore */
-  }
-  return false;
-}
 
 /** Fields used to detect sheet changes after portal RETRY prep (avoids stale “complete”). */
 export const SHEET_PROGRESS_FINGERPRINT_KEYS = [
@@ -276,16 +252,30 @@ export function isSheetRowWaitingForShopify(row: Record<string, string>) {
  * Portal Run is terminal when n8n sets Batch run = DONE (not on early draft URL alone).
  * Gateway mannequin (Image views status READY) also requires a Shopify CDN image URL on the sheet.
  */
-export function isSheetRowComplete(row: Record<string, string>) {
-  const batch = String(row['Batch run'] || '').trim().toUpperCase();
-  if (batch !== 'DONE') return false;
-
+function sheetRowCompleteViewsOk(row: Record<string, string>) {
   const viewsStatus = String(row['Image views status'] || '').trim().toUpperCase();
   if (viewsStatus === 'READY') {
     const shopifyImg = String(row['Shopify Image URL'] || '').trim().toLowerCase();
     if (!shopifyImg.includes('cdn.shopify.com')) return false;
   }
   return true;
+}
+
+export function isSheetRowComplete(row: Record<string, string>) {
+  const batch = String(row['Batch run'] || '').trim().toUpperCase();
+  if (batch === 'DONE') return sheetRowCompleteViewsOk(row);
+
+  const status = String(row['Status'] || '').trim().toUpperCase();
+  const shopifyUrl = normalizeSheetCellUrl(row['Shopify Product URL'] || '');
+  const qa = String(row['QA Status'] || '').trim().toUpperCase();
+  if (
+    status === 'LIVE_DRAFT' &&
+    shopifyUrl.startsWith('http') &&
+    (qa === 'PASS' || qa === 'PASS_NO_IMAGE')
+  ) {
+    return sheetRowCompleteViewsOk(row);
+  }
+  return false;
 }
 
 /** Enough sheet data to show a live preview while n8n is still running. */

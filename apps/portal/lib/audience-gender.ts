@@ -1,13 +1,14 @@
 /** Shared URL audience detection (portal UI + lookup enrich). */
 
 export type AudienceGender = 'men' | 'women' | 'kids';
-export type AudienceChoice = 'auto' | AudienceGender;
+export type AudienceChoice = 'auto' | AudienceGender | 'unisex';
 
 /**
  * Audience signals in the URL path or product handle (not the full query string).
  * Examples that must match:
  * - `/collections/women-dresses/...` (LA Apparel — `women-dresses`, not `/women/`)
  * - `/products/womens-vintage-...` (Tecovas — `womens-` in handle)
+ * - Everlane short handles: `/products/f-…` (women), `/products/m-…` (men)
  * Order: women before men so `/women-…` never hits men rules.
  */
 export function detectGenderFromUrl(url: string): AudienceGender | null {
@@ -25,7 +26,8 @@ export function detectGenderFromUrl(url: string): AudienceGender | null {
     /\/women(?:\/|[-_])/.test(u) ||
     /\/womens(?:\/|[-_])/.test(u) ||
     /(?:^|[/?#&])womens[-_]/.test(u) ||
-    /\/mujer(?:\/|[-_])/.test(u)
+    /\/mujer(?:\/|[-_])/.test(u) ||
+    /\/products\/f-/i.test(path)
   ) {
     return 'women';
   }
@@ -34,7 +36,8 @@ export function detectGenderFromUrl(url: string): AudienceGender | null {
     /\/mens(?:\/|[-_])/.test(u) ||
     /(?:^|[/?#&])mens[-_]/.test(u) ||
     /-mens-/.test(u) ||
-    /\/hombre(?:\/|[-_])/.test(u)
+    /\/hombre(?:\/|[-_])/.test(u) ||
+    /\/products\/m-/i.test(path)
   ) {
     return 'men';
   }
@@ -70,6 +73,14 @@ export function parseAudienceGender(value: unknown): AudienceGender | null {
   const v = String(value || '').trim().toLowerCase();
   if (v === 'men' || v === 'women' || v === 'kids') return v;
   return null;
+}
+
+export function parseAudienceChoice(value: unknown): AudienceChoice {
+  const v = String(value || '').trim().toLowerCase();
+  if (v === 'auto') return 'auto';
+  if (v === 'unisex') return 'unisex';
+  const g = parseAudienceGender(v);
+  return g ?? 'auto';
 }
 
 /** Men / Women / Kids, or an explicit Unisex pick (batch dropdown). Not inferred from the page. */
@@ -249,6 +260,17 @@ export function resolveLookupGender(
   message?: string;
 } {
   const detectedFromUrl = detectGenderFromUrl(url);
+  if (choice === 'unisex') {
+    return {
+      lookupGender: null,
+      detectedFromUrl,
+      ambiguous: true,
+      canRun: true,
+      audienceSource: 'manual',
+      message:
+        'Unisex listing — the engine peeks the page for Men/Women KMS routing and writes Target audience: Unisex.',
+    };
+  }
   if (choice !== 'auto') {
     return {
       lookupGender: choice,
@@ -285,6 +307,6 @@ export function resolveLookupGender(
     canRun: false,
     audienceSource: 'unset',
     message:
-      'This URL has no /men/, /women/, or /kids/ path. Choose Men, Women, or Kids before Run.',
+      'This URL has no audience path (e.g. /women/, /mens-, Everlane f-/m- slug). Choose Men, Women, or Kids before Run.',
   };
 }

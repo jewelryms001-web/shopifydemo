@@ -2,6 +2,7 @@
 // Mode: Run once for all items — after Check retried side angle.
 // A real side profile replaces the first side file.
 // A second front is dropped. Generated Back URL stays empty. The front URL is not copied there.
+// Pass binary by reference — do not getBinaryDataBuffer on Stamp / Normalize items (n8n Cloud 2.42 fails).
 
 function visionText(json) {
   return (
@@ -31,33 +32,54 @@ function sideAngle(raw) {
   return 'front';
 }
 
-async function withBinary(item, fileName) {
-  if (!item?.binary || !Object.keys(item.binary).length) {
-    throw new Error(`Apply side result: missing binary for ${item?.json?.view_role || fileName}.`);
-  }
+function binaryRefFromItem(item) {
+  if (!item?.binary || !Object.keys(item.binary).length) return null;
   const binKey = item.binary.data ? 'data' : Object.keys(item.binary)[0];
-  const buffer = await this.helpers.getBinaryDataBuffer(0, binKey, [item]);
-  const prepared = await this.helpers.prepareBinaryData(buffer, fileName, 'image/png');
-  return prepared;
+  const ref = item.binary[binKey];
+  if (!ref) return null;
+  return { data: { ...ref } };
 }
 
-const angle = sideAngle(visionText($('Check retried side angle').first().json));
+function requireBinary(item, label) {
+  const binary = binaryRefFromItem(item);
+  if (!binary) {
+    throw new Error(`Apply side result: missing binary for ${label}.`);
+  }
+  return binary;
+}
+
+let checkJson = {};
+try {
+  checkJson = $('Check retried side angle').first().json || {};
+} catch {
+  checkJson = {};
+}
+
+const angle = sideAngle(visionText(checkJson));
 const stamped = $('Stamp view binary name').all();
 const kept = [];
 for (const item of stamped) {
   const role = String(item.json?.view_role || '').toLowerCase();
   if (role === 'side') continue;
-  const prepared = await withBinary.call(this, item, `mannequin-${role}.png`);
   kept.push({
     json: { ...item.json, view_role: role },
-    binary: { data: prepared },
+    binary: requireBinary(item, role),
   });
 }
 
 if (angle === 'side') {
-  const retry = $('Normalize side retry').first();
-  const prepared = await withBinary.call(this, retry, 'mannequin-side-retry.png');
-  const sideJson = stamped.find((item) => String(item.json?.view_role || '').toLowerCase() === 'side');
+  let retry = null;
+  try {
+    retry = $('Normalize side retry').first();
+  } catch {
+    retry = null;
+  }
+  if (!retry) {
+    throw new Error('Apply side result: Normalize side retry did not run but angle check passed as side.');
+  }
+  const sideJson = stamped.find(
+    (item) => String(item.json?.view_role || '').toLowerCase() === 'side',
+  );
   kept.push({
     json: {
       ...(sideJson?.json || {}),
@@ -65,7 +87,7 @@ if (angle === 'side') {
       side_attempt: 1,
       generation_key: `${sideJson?.json?.generation_key || 'side'}-retry`,
     },
-    binary: { data: prepared },
+    binary: requireBinary(retry, 'side retry'),
   });
 }
 
