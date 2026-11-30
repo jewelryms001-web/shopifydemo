@@ -1,0 +1,29 @@
+#!/usr/bin/env npx tsx
+import assert from 'node:assert/strict';
+import { computeProductEnrichment } from '../apps/portal/lib/lookup-enrich';
+
+const url = 'https://www.universalstandard.com/products/shoulder-knot-dress-black';
+
+(async () => {
+  const pack = await computeProductEnrichment(url, {
+    title: 'Shoulder Knot Dress - Black',
+    audienceGender: 'women',
+  });
+  assert.equal(pack.matched.promptId, 'womens-dress-qa90');
+  const desc = pack.enrichment['Prompt Description'] || '';
+  assert.match(desc, /Shoulder Knot|Jaccard/i, 'shoulder knot copy guard');
+  assert.match(desc, /Resort isn/i, 'forbid resort opener');
+  const cardi = await computeProductEnrichment(
+    'https://www.universalstandard.com/products/monterey-brushed-wool-blend-wrap-cardigan-black',
+    {
+      title: 'Monterey Brushed Wool Blend Wrap Cardigan - Black',
+      audienceGender: 'women',
+    },
+  );
+  assert.equal(cardi.matched.promptId, 'womens-sweater-qa90');
+  const cardiDesc = cardi.enrichment['Prompt Description'] || '';
+  assert.match(cardiDesc, /FORBIDDEN title clone|in Black/i, 'monterey title guard');
+  assert.match(cardiDesc, /Plus Size|Elevated essentials/i, 'forbid US boilerplate');
+
+  console.log('universal standard dress copy tests passed');
+})();

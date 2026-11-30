@@ -369,6 +369,8 @@ export async function prepareSheetRowForProductUrl(
     forceBrowser?: 'auto' | 'yes' | 'no';
     /** Shopify vendor from portal peek when domain map is empty. */
     pageVendor?: string;
+    /** Shopify product_type from portal peek (Dress vs Skirt disambiguation). */
+    storeProductType?: string;
   },
 ) {
   if (!sheetsConfigured()) {
@@ -405,6 +407,7 @@ export async function prepareSheetRowForProductUrl(
       title: opts?.competitorTitle?.trim() || undefined,
       description: opts?.competitorDescription?.trim() || undefined,
       pageVendor: opts?.pageVendor?.trim() || undefined,
+      storeProductType: opts?.storeProductType?.trim() || undefined,
     });
     if (opts?.audienceLabel?.trim()) enrichment['Target audience'] = opts.audienceLabel.trim();
     if (!String(enrichment.Vendor || '').trim()) {
@@ -428,6 +431,7 @@ export async function prepareSheetRowForProductUrl(
       title: opts?.competitorTitle?.trim() || undefined,
       description: opts?.competitorDescription?.trim() || undefined,
       pageVendor: opts?.pageVendor?.trim() || undefined,
+      storeProductType: opts?.storeProductType?.trim() || undefined,
     });
     if (opts?.audienceLabel?.trim()) enrichment['Target audience'] = opts.audienceLabel.trim();
     const faceId = String(opts?.modelFaceId ?? '').trim();

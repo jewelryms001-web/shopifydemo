@@ -102,6 +102,7 @@ async function lookupsFor(
       title: [hints?.title, layer.title].filter(Boolean).join(' ') || undefined,
       description: [hints?.description, layer.description, layer.product_category].filter(Boolean).join(' ') || undefined,
       audienceGender: audience ?? undefined,
+      storeProductType: layer.product_category || undefined,
     });
     return {
       vendor: enrichment.Vendor ?? '',

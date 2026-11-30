@@ -186,6 +186,7 @@ export async function POST(req: Request) {
       sellPrice: priceParsed.price ?? undefined,
       forceBrowser,
       pageVendor: peek?.vendor?.trim() || undefined,
+      storeProductType: peek?.productType?.trim() || undefined,
     });
     const baselineRow = await findSheetRowByUrl(url);
     if (baselineRow) {

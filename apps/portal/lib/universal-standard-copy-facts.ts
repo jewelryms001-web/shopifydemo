@@ -27,6 +27,44 @@ export function universalStandardCopyFacts(
     );
   }
 
+  if (slug.includes('ponte') && (slug.includes('skirt') || /\bponte skirt\b/.test(hay))) {
+    facts.push(
+      'Universal Standard ponte skirt (Carla etc.): keep skirt in title when source is a skirt — do not rename to dress unless the source title says dress.',
+      'FORBIDDEN title mirrors: "Carla Ponte Skirt - {colour}", "Black Midi Ponte Skirt for Women" — reorder words; colour only once; title Jaccard under 45%.',
+      'No 6+ consecutive words from body: "premium mid-weight ponte", "office or dressed up", "stretchy, smoothing", "soft flare at the hem" in source order.',
+    );
+  }
+
+  if (slug.includes('shoulder-knot') || /\bshoulder knot dress\b/.test(hay)) {
+    facts.push(
+      'Shoulder Knot dress: knot / asymmetric shoulder straps when factual — FORBIDDEN title reorder "Shoulder Knot Dress - {colour}" → "Elegant Knot Shoulder Dress in Black" (title Jaccard must stay under 45%).',
+      'FORBIDDEN description opens copied from source: "Resort isn\'t just a fashion season", "Dress with ease while looking sleek", "latest addition to our Resort Collection", "premium stretch cotton jersey as our".',
+      'Name premium stretch cotton jersey and care/machine wash when the scrape includes fabric or care — do not drop materials to generic "high-quality stretch cotton" only.',
+      'No 6+ consecutive words from Source Title or Source Description.',
+    );
+  }
+
+  if (!facts.length && promptId === 'womens-dress-qa90' && slug.includes('-dress')) {
+    facts.push(
+      'Universal Standard dress slug: title must not mirror "{Style Name} Dress - {Colour}" with adjective reorder only — new headline structure.',
+      'No 6+ consecutive words from Source Title or Description; title Jaccard under 45%.',
+    );
+  }
+
+  if (
+    slug.includes('wrap-cardigan') ||
+    slug.includes('monterey') ||
+    (/\bwrap\b/.test(hay) && /\bcardigan\b/.test(hay) && /\bbrushed wool\b/.test(hay))
+  ) {
+    facts.push(
+      'Monterey / brushed wool wrap cardigan: title must say wrap cardigan and brushed wool blend when factual.',
+      'FORBIDDEN title clone: repeating the full source spine "Monterey Brushed Wool Blend Wrap Cardigan" with only "- Black" changed to "in Black" — entire title must be restructured (title Jaccard under 45%).',
+      'FORBIDDEN body boilerplate from US footer scrape: "Plus Size. Straight Size", "Elevated essentials", "quality-focused and fit-obsessed", "free shipping and fast returns" — write product copy only.',
+      'Paraphrase warmth, layering, and wool blend texture in new sentences — no "ultimate in style and comfort" filler.',
+      'No 6+ consecutive words from Source Title or Description.',
+    );
+  }
+
   if (
     facts.length === 0 &&
     /\bcardigan\b/.test(hay) &&

@@ -48,9 +48,61 @@ export type LookupEnrichOpts = {
   /** Used when keyword rules use match_where=title (e.g. after partial scrape). */
   title?: string;
   description?: string;
+  /** Shopify `product_type` from scrape (e.g. Dresses vs Skirts) — used when URL slug disagrees. */
+  storeProductType?: string;
   /** When URL has no /men/ /women/ /kids/, portal sends manual audience for lookups. */
   audienceGender?: AudienceGender;
 };
+
+/**
+ * When the URL slug says skirt/dress but the competitor title or Shopify product_type says the other,
+ * trust title + store type (e.g. `/ponte-skirt-…` with title "Midi Ponte Dress" or product_type Dresses).
+ */
+export function reconcileDressSkirtCategory(
+  url: string,
+  productCategory: string,
+  title = '',
+  storeProductType = '',
+): { category: string; note?: string } {
+  const cat = String(productCategory || '').trim();
+  if (!cat) return { category: cat };
+  const u = url.toLowerCase();
+  const t = title.toLowerCase();
+  const store = String(storeProductType || '').toLowerCase();
+  const women =
+    cat.toLowerCase().startsWith('women') ||
+    /\/women|womens[-_]/.test(u) ||
+    !cat.toLowerCase().startsWith('men');
+
+  const urlSkirt = /\bskirt\b/.test(u);
+  const urlDress = /(?:^|\/|-)dress(?:es)?(?:-|\/|\?|$)/.test(u);
+  const titleSkirt = /\bskirt\b/.test(t);
+  const titleDress = /\bdress(?:es)?\b/.test(t) && !/\bskirt\b/.test(t);
+  const storeDress = /\bdresses?\b/.test(store) && !/\bskirts?\b/.test(store);
+  const storeSkirt = /\bskirts?\b/.test(store) && !/\bdresses?\b/.test(store);
+  const catIsDress = /\bdress/.test(cat.toLowerCase());
+  const catIsSkirt = /\bskirt/.test(cat.toLowerCase());
+
+  if (women && urlSkirt && !titleSkirt && (titleDress || storeDress) && !catIsDress) {
+    return {
+      category: 'Women > Dresses > Casual',
+      note: 'URL slug says skirt; title or store product_type says dress — using dress routing.',
+    };
+  }
+  if (women && (urlDress || catIsDress) && titleSkirt && !titleDress && !storeDress && !catIsSkirt) {
+    return {
+      category: 'Women > Skirts > Casual',
+      note: 'URL or category said dress; competitor title says skirt — using skirt routing.',
+    };
+  }
+  if (women && urlSkirt && storeSkirt && titleDress && !titleSkirt) {
+    return {
+      category: 'Women > Dresses > Casual',
+      note: 'Manual title says dress while URL/store say skirt — title override for lookups.',
+    };
+  }
+  return { category: cat };
+}
 
 export type EnrichmentMatchTrace = {
   lookupSource: 'db' | 'csv';
@@ -78,6 +130,7 @@ export type EnrichmentMatchTrace = {
   ruleKeywordInUrl: string;
   ruleKeywordInTitle: string;
   categoryFromDescription: boolean;
+  garmentReconcileNote?: string;
 };
 
 export const LOOKUP_DATASET_LABELS: Record<string, string> = {
@@ -1297,7 +1350,17 @@ export async function computeProductEnrichment(
         (hintedFromRules.product_type !== typeRow?.product_type ||
           hintedFromRules.collection_handle !== typeRow?.collection_handle)),
   );
-  const productCategory = hinted?.product_type || typeRow?.product_type || '';
+  let productCategory = hinted?.product_type || typeRow?.product_type || '';
+  const dressSkirt = reconcileDressSkirtCategory(
+    url,
+    productCategory,
+    titleOnly,
+    opts?.storeProductType,
+  );
+  const garmentReconcileNote = dressSkirt.note;
+  if (dressSkirt.category !== productCategory) {
+    productCategory = dressSkirt.category;
+  }
   const variantProfile =
     hinted?.variant_profile || typeRow?.variant_profile || 'clothing_alpha';
   const collectionFromType =
@@ -1307,7 +1370,12 @@ export async function computeProductEnrichment(
   const collGender = lookupGender ?? categoryGender;
   const collRow = pickBestMapRow(collections, url, collGender, ruleSearchText, titleOnly);
   let collection = collRow?.collection_handle || collectionFromType;
-  if ((everlaneHint || usedUrlCategoryHint) && collectionFromType) {
+  if (garmentReconcileNote) {
+    const catL = productCategory.toLowerCase();
+    if (catL.includes('dress')) collection = 'womens-dresses';
+    else if (catL.includes('skirt')) collection = 'womens-bottoms';
+  }
+  if ((everlaneHint || usedUrlCategoryHint) && collectionFromType && !garmentReconcileNote) {
     collection = collectionFromType;
   }
   if (
@@ -1470,6 +1538,7 @@ export async function computeProductEnrichment(
           ? typeRow.keyword
           : '',
       categoryFromDescription,
+      garmentReconcileNote: garmentReconcileNote || undefined,
     },
   };
 }
