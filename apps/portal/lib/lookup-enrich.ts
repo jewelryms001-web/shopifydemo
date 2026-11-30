@@ -296,7 +296,8 @@ async function loadLookupTablesFromDb() {
     if (
       !variantsUsable(variants) ||
       !variants.some((v) => (v.preset_id || '') === 'uk-outerwear') ||
-      !variants.some((v) => (v.preset_id || '') === 'uk-trousers')
+      !variants.some((v) => (v.preset_id || '') === 'uk-trousers') ||
+      !variants.some((v) => (v.preset_id || '') === 'uk-pants')
     ) {
       variants = csv.variants;
     }
@@ -373,7 +374,19 @@ export function disclosurePresetAnchor(opts: DisclosureResolveOpts): string {
   }
   if (coll.includes('pants') || coll.includes('bottoms')) {
     if (cat.includes('jean') || cat.includes('denim')) return 'uk-jeans';
-    return 'uk-trousers';
+    if (
+      cat.includes('skirt') ||
+      ((cat.includes('short') || /\bshorts\b/.test(cat)) &&
+        !cat.includes('shirt') &&
+        !cat.includes('sleeve'))
+    ) {
+      return 'uk-trousers';
+    }
+    return 'uk-pants';
+  }
+  if (cat.includes('pant') || cat.includes('trouser') || cat.includes('chino') || cat.includes('legging')) {
+    if (cat.includes('jean') || (cat.includes('denim') && !cat.includes('jacket'))) return 'uk-jeans';
+    return 'uk-pants';
   }
   if (coll.includes('shoe')) return 'uk-shoes';
   if (coll.includes('accessories')) return 'uk-bags';
@@ -478,7 +491,7 @@ export function resolveDisclosureFromLibrary(
     }
     if (
       outerwearCtx &&
-      ['uk-trousers', 'uk-jeans'].includes(presetId) &&
+      ['uk-trousers', 'uk-pants', 'uk-jeans'].includes(presetId) &&
       ['pant', 'pants', 'trouser', 'chino', 'jean', 'denim'].includes(kw)
     ) {
       continue;
@@ -805,6 +818,41 @@ function isJeanCategory(productCategory: string, url: string) {
   return cat.includes('jean') || (cat.includes('denim') && /\/jeans?\//.test(u));
 }
 
+function isShortsGarment(productCategory: string, url: string): boolean {
+  const cat = productCategory.toLowerCase();
+  const u = url.toLowerCase();
+  return (
+    (cat.includes('short') && !cat.includes('shirt') && !cat.includes('sleeve')) ||
+    (/\bshorts\b/.test(u) && !u.includes('short-sleeve') && !u.includes('shortsleeve'))
+  );
+}
+
+/** Pants/trousers/chinos/joggers — not jeans, skirts, or shorts. */
+function isPantsGarmentCategory(
+  productCategory: string,
+  url: string,
+  collectionHandle = '',
+): boolean {
+  const cat = productCategory.toLowerCase();
+  const coll = collectionHandle.toLowerCase();
+  const u = url.toLowerCase();
+  if (isJeanCategory(productCategory, url)) return false;
+  if (/\bshirt\b/.test(cat) && !cat.includes('sweatshirt')) return false;
+  if (cat.includes('skirt') || isShortsGarment(productCategory, url)) return false;
+  return (
+    cat.includes('pant') ||
+    cat.includes('trouser') ||
+    cat.includes('chino') ||
+    cat.includes('legging') ||
+    coll === 'mens-pants' ||
+    coll === 'mens-bottoms' ||
+    (coll.includes('bottoms') && !coll.includes('skirts')) ||
+    /\/pant/.test(u) ||
+    /womens-.*-pant/.test(u) ||
+    (/\bpants\b/.test(u) && !/\bshorts\b/.test(u))
+  );
+}
+
 /** Alpha or numeric pants / skirts / shorts — not woven shirts (uk-shirts fallback). */
 function isBottomsGarmentCategory(
   productCategory: string,
@@ -816,16 +864,10 @@ function isBottomsGarmentCategory(
   const u = url.toLowerCase();
   if (isJeanCategory(productCategory, url)) return false;
   if (/\bshirt\b/.test(cat) && !cat.includes('sweatshirt')) return false;
-  const shorts =
-    (cat.includes('short') && !cat.includes('shirt') && !cat.includes('sleeve')) ||
-    (/\bshorts\b/.test(u) && !u.includes('short-sleeve') && !u.includes('shortsleeve'));
   return (
-    cat.includes('pant') ||
-    cat.includes('trouser') ||
-    cat.includes('chino') ||
-    cat.includes('legging') ||
+    isPantsGarmentCategory(productCategory, url, collectionHandle) ||
     cat.includes('skirt') ||
-    shorts ||
+    isShortsGarment(productCategory, url) ||
     coll.includes('bottoms') ||
     coll === 'mens-pants' ||
     coll === 'mens-bottoms' ||
@@ -914,7 +956,16 @@ function resolveVariantPreset(
 
   if (
     (profile === 'clothing_alpha' || profile === 'clothing_numeric') &&
-    isBottomsGarmentCategory(productCategory, url, collectionHandle)
+    isPantsGarmentCategory(productCategory, url, collectionHandle)
+  ) {
+    const pants = variantPresetRow(variants, 'uk-pants');
+    if (pants) return pants;
+  }
+
+  if (
+    (profile === 'clothing_alpha' || profile === 'clothing_numeric') &&
+    isBottomsGarmentCategory(productCategory, url, collectionHandle) &&
+    !isPantsGarmentCategory(productCategory, url, collectionHandle)
   ) {
     const trousers = variantPresetRow(variants, 'uk-trousers');
     if (trousers) return trousers;

@@ -4,7 +4,8 @@ uk-tees,clothing_alpha,Size,"XS,S,M,L,XL,XXL",Color,"Black,White,Heather Grey,Na
 uk-sweaters,clothing_alpha,Size,"XXS,XS,S,M,L,XL,XXL",Color,"Black,Navy,Cream,Grey,Oatmeal,Burgundy,Olive,Camel,Brown,White",,,Knit / sweater / hoodie fleece — alpha + XXS
 uk-outerwear,clothing_alpha,Size,"XXS,XS,S,M,L,XL,XXL",Color,"Black,Navy,Brown,Olive,Tan,Beige,Grey",,,UK jackets/coats — alpha + XXS
 uk-dresses,clothing_alpha,Size,"0,2,4,6,8,10,12,14",Color,,,,US/UK numeric dress sizes — n8n uses Scraped variants when present
-uk-trousers,clothing_alpha,Size,"XXS,XS,S,M,L,XL,XXL",Color,"Black,Navy,White,Grey,Beige,Olive,Tan,Brown,Cream,Charcoal,Seafoam",,,UK trousers/pants/skirts — alpha sizing (Everlane bottoms)
+uk-pants,clothing_alpha,Size,"XXS,XS,S,M,L,XL,XXL",Color,"Black,Navy,White,Grey,Beige,Olive,Tan,Brown,Cream,Charcoal,Seafoam",,,UK pants/chinos/trousers — alpha sizing (mens-pants / womens-bottoms)
+uk-trousers,clothing_alpha,Size,"XXS,XS,S,M,L,XL,XXL",Color,"Black,Navy,White,Grey,Beige,Olive,Tan,Brown,Cream,Charcoal,Seafoam",,,UK skirts/shorts — alpha sizing (legacy trousers id)
 us-shirts,clothing_alpha,Size,"XS,S,M,L,XL,2XL",Color,"Black,Navy,White,Grey,Beige,Red,Olive,Tan,Blue,Burgundy",,,US alpha shirts — 10 sell colors
 uk-jeans,clothing_numeric,Waist,"28,30,32,34,36,38",Length,"30,32,34",Color,"Black,Indigo,Stone",UK jeans waist × length × 3 sell colors (54 variants max)
 us-jeans,clothing_numeric,Waist,"28,30,32,34,36,38,40",Length,"30,32,34,36",Color,"Black,Indigo,Stone",US jeans waist × length × 3 sell colors

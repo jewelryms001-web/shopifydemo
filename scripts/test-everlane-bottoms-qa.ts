@@ -13,7 +13,7 @@ import { resolveEverlaneSlugHints } from '../apps/portal/lib/everlane-slug-hints
   );
   assert.equal(barrel.matched.promptId, 'womens-trouser-qa90');
   assert.equal(barrel.enrichment.Collection, 'womens-bottoms');
-  assert.equal(barrel.enrichment['Variant preset ID'], 'uk-trousers');
+  assert.equal(barrel.enrichment['Variant preset ID'], 'uk-pants');
   assert.match(barrel.enrichment['Prompt Description'] || '', /Everlane bottoms facts/i);
   assert.match(barrel.enrichment['Prompt Description'] || '', /Barrel-leg|FAIL_COPY/i);
 
@@ -25,7 +25,7 @@ import { resolveEverlaneSlugHints } from '../apps/portal/lib/everlane-slug-hints
     },
   );
   assert.equal(fBtm.matched.promptId, 'womens-trouser-qa90');
-  assert.equal(fBtm.enrichment['Variant preset ID'], 'uk-trousers');
+  assert.equal(fBtm.enrichment['Variant preset ID'], 'uk-pants');
   const fHint = resolveEverlaneSlugHints(fBtm.enrichment['Product URL'], 'women', 'The Anywhere Pant | Iron');
   assert.ok(fHint?.slugTokens?.includes('pnt'), JSON.stringify(fHint?.slugTokens));
   assert.match(fHint?.reason || '', /pnt/i);
