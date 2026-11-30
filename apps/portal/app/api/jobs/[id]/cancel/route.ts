@@ -22,7 +22,7 @@ export async function POST(_req: Request, { params }: Params) {
   }
 
   const message =
-    'Cancelled in portal — the engine may still be running. Use Refresh sheet when the row updates, then RETRY if needed.';
+    'Cancelled in portal — the engine may still be running. Check History when the row updates, then RETRY if needed.';
   await updateJobStatus(id, 'failed', message);
   await markBatchItemForJobTerminal(id, 'failed', message);
   await refreshBatchCountsForJob(id).catch(() => undefined);

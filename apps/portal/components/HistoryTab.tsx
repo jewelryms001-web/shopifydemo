@@ -270,7 +270,7 @@ export function HistoryTab() {
           ) : (
             <p style={{ margin: 0, fontSize: '0.78rem' }}>
               Finish a Run on the <strong>Product</strong> tab (portal Run → wait for complete), or open Product →{' '}
-              <strong>Refresh sheet</strong> after the run finishes, then try Sync above.
+              Sync the row on Product after the run finishes, then try Sync above.
             </p>
           )}
           {backfillNote && <p style={{ margin: '0.65rem 0 0', fontSize: '0.78rem' }}>{backfillNote}</p>}

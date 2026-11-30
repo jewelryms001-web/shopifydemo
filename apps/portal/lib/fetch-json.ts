@@ -6,7 +6,7 @@ export async function readJsonResponse<T = Record<string, unknown>>(
   if (!text.trim()) {
     throw new Error(
       res.ok
-        ? `Server returned an empty response (HTTP ${res.status}). Try Refresh sheet or Stop waiting and Run again.`
+        ? `Server returned an empty response (HTTP ${res.status}). Stop waiting and Run again, or wait for the row to update.`
         : `Request failed with an empty body (HTTP ${res.status}). Render or Google Sheets may have timed out — check portal logs and retry.`,
     );
   }

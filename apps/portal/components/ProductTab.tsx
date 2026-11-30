@@ -261,7 +261,7 @@ function formatValue(product: ProductRecord, key: keyof ProductRecord) {
 function confirmRefreshSheet(hasProduct: boolean) {
   if (!hasProduct) return true;
   return window.confirm(
-    'Refresh from Google Sheet?\n\nThis replaces the fields and preview below with the live sheet row for this URL. Your last finished Run stays saved — use “Restore last run” to bring it back.',
+    'Load latest row from Google Sheet?\n\nThis replaces the fields and preview below with the live sheet row for this URL. Your last finished Run stays saved — use “Restore last run” to bring it back.',
   );
 }
 
@@ -273,7 +273,7 @@ function confirmClearUrl(hasProduct: boolean, running: boolean, hasUrl: boolean)
   if (!hasUrl) return true;
   if (hasProduct) {
     return window.confirm(
-      'Clear the competitor URL?\n\nField data below stays until you refresh from sheet or start a new Run.',
+      'Clear the competitor URL?\n\nField data below stays until you sync the row or start a new Run.',
     );
   }
   return true;
@@ -575,7 +575,7 @@ export function ProductTab() {
     setElapsedMs(0);
     setActiveStep(-1);
     setStatusHint(
-      'Stopped waiting in this tab — the engine may still be running. When the sheet row updates, use Refresh sheet and check History.',
+      'Stopped waiting in this tab — the engine may still be running. Check History when the run finishes.',
     );
   }, []);
 
@@ -682,7 +682,7 @@ export function ProductTab() {
       }
       clearActiveJob();
       throw new Error(
-        'Still waiting for the Shopify link. Use Refresh sheet or History — if QA is PASS, you can RETRY and keep Generated Image URL on the row.',
+        'Still waiting for the Shopify link. Check History — if QA is PASS, you can RETRY and keep Generated Image URL on the row.',
       );
     },
     [applyPollPayload, finishWatch, url],
@@ -752,7 +752,7 @@ export function ProductTab() {
         const progress = applySheetProgress(data.sheetPreview as SheetPreview, false);
         setDoneSteps(progress.done);
         setActiveStep(progress.active);
-        let hint = `Refreshed from sheet at ${new Date().toLocaleTimeString()}`;
+        let hint = `Row synced at ${new Date().toLocaleTimeString()}`;
         try {
           const recRes = await fetch('/api/jobs/reconcile', {
             method: 'POST',
@@ -1207,7 +1207,7 @@ export function ProductTab() {
                 type="button"
                 className={[styles.ghostBtn, styles.stopSideBtn].join(' ')}
                 onClick={() => void stopRunWaiting()}
-                title="Stop waiting in this tab — engine may still run; Refresh sheet when done"
+                title="Stop waiting in this tab — engine may still run in the background"
               >
                 <X size={15} aria-hidden />
                 Stop waiting
@@ -1218,7 +1218,8 @@ export function ProductTab() {
               className={styles.ghostBtn}
               onClick={refreshFromSheet}
               disabled={running || sheetRefreshing || !url.trim()}
-              title="Fetch latest columns from Google Sheet for this URL"
+              title="Sync latest row from Google Sheet for this URL"
+              aria-label="Sync row from Google Sheet"
             >
               <RefreshCw size={15} className={sheetRefreshing ? styles.spinIcon : ''} aria-hidden />
             </button>

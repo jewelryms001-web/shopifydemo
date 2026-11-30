@@ -306,7 +306,7 @@ export async function cancelBatchRemaining(batchId: string, tenantId = DEFAULT_T
   if (!batch) throw new Error('Batch not found');
 
   const cancelMsg =
-    'Cancelled in portal — the engine may still be running. Use Refresh sheet when the row updates, then RETRY if needed.';
+    'Cancelled in portal — the engine may still be running. Check History when the row updates, then RETRY if needed.';
 
   for (const item of batch.items) {
     if (item.status === 'pending') {

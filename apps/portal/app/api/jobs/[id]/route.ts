@@ -186,7 +186,7 @@ async function getJobPollResponse(params: Promise<{ id: string }>) {
         : row &&
             !completeForJob &&
             !(sheetPreview?.scrapeStatus || sheetPreview?.title)
-          ? 'Row has portal lookups (e.g. Vendor) but Scrape Status is not written yet — the engine may still be starting, or the row was skipped. Try Refresh sheet.'
+          ? 'Lookups are on the row — waiting for scrape to start (engine may still be warming up).'
           : undefined,
   });
 }

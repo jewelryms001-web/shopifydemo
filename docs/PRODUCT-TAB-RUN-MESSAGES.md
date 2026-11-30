@@ -36,7 +36,7 @@
 |---------|------|
 | Reading the competitor page to decide Men / Women / Kids… | Before start if audience ambiguous |
 | Engine started at {time} — syncing with the sheet | Right after webhook |
-| Engine started — syncing with the sheet (use Refresh sheet if cells look stuck). | First poll tick |
+| Engine started — syncing with the sheet. | First poll tick |
 | Quality check failed — finishing run… | QA failed |
 | QA passed — finishing Shopify publish (draft product and images). | `waitingForShopify` from API |
 | Sheet not updated yet — still working. | `staleCompleteHint` |
@@ -50,7 +50,7 @@ API replaces the word **n8n** with **engine** in hints.
 | Phase | Text |
 |-------|------|
 | Mid run | Still working — QA and Shopify steps continue in the background. |
-| Long run | Still running — you can leave this tab. Use Refresh sheet or History when the row updates. |
+| Long run | Still running — you can leave this tab. Check History when the run finishes. |
 
 ### Removed for leadership demos
 

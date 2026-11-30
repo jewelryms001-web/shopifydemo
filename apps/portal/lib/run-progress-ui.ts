@@ -123,7 +123,7 @@ export function stageMessageFromSheet(hint: SheetProgressHint | null | undefined
 /** Extra reassurance during long runs (sticky bar, second line). */
 export function slowRunNudge(elapsedMs: number): string | null {
   if (elapsedMs >= 4 * 60 * 1000) {
-    return 'Still running — you can leave this tab. Use Refresh sheet or History when the row updates.';
+    return 'Still running — you can leave this tab. Check History when the run finishes.';
   }
   if (elapsedMs >= 150 * 1000) {
     return 'Still working — QA and Shopify steps continue in the background.';
