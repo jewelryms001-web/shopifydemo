@@ -57,11 +57,13 @@ export function universalStandardCopyFacts(
     (/\bwrap\b/.test(hay) && /\bcardigan\b/.test(hay) && /\bbrushed wool\b/.test(hay))
   ) {
     facts.push(
-      'Monterey / brushed wool wrap cardigan: title must say wrap cardigan and brushed wool blend when factual.',
-      'FORBIDDEN title clone: repeating the full source spine "Monterey Brushed Wool Blend Wrap Cardigan" with only "- Black" changed to "in Black" — entire title must be restructured (title Jaccard under 45%).',
+      'Monterey brushed wool wrap cardigan: title must mention wrap cardigan + brushed wool (blend optional) — drop style name Monterey entirely.',
+      'FORBIDDEN title clones (FAIL_COPY): "Brushed Wool Blend Wrap Cardigan", "Brushed Wool Blend Wrap Cardigan in Black", or any title with 4+ consecutive words from the source title spine after removing Monterey and colour.',
+      'FORBIDDEN consecutive title pairs from source order: "Brushed Wool", "Wool Blend", "Blend Wrap", "Wrap Cardigan" — reorder (e.g. "Black Wool Wrap Knit" or "Brushed Wool Wrap Layer in Black") with Cardigan not adjacent to Blend.',
+      'Do not suffix colour as "Classic Black" when scrape is plain Black — use "in Black" or lead with Black once.',
       'FORBIDDEN body boilerplate from US footer scrape: "Plus Size. Straight Size", "Elevated essentials", "quality-focused and fit-obsessed", "free shipping and fast returns" — write product copy only.',
-      'Paraphrase warmth, layering, and wool blend texture in new sentences — no "ultimate in style and comfort" filler.',
-      'No 6+ consecutive words from Source Title or Description.',
+      'Paraphrase warmth, tie-front wrap, and brushed wool in new sentences — no "luxurious brushed wool blend" if that mirrors the scrape title phrase.',
+      'No 6+ consecutive words from Source Title or Description; title Jaccard must stay under 45%.',
     );
   }
 
