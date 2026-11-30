@@ -1,6 +1,6 @@
 'use client';
 
-import { BarChart3, Clock, KeyRound, Layers, Package, SlidersHorizontal } from 'lucide-react';
+import { BarChart3, ClipboardCheck, Clock, KeyRound, Layers, Package, SlidersHorizontal } from 'lucide-react';
 import { QmerceMark } from './QmerceLogo';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
@@ -10,6 +10,7 @@ import { AnalysisTab } from './AnalysisTab';
 import { BatchTab } from './BatchTab';
 import { CredentialsTab } from './CredentialsTab';
 import { HistoryTab } from './HistoryTab';
+import { QualityTab } from './QualityTab';
 import { LookupsTab } from './LookupsTab';
 import { ProductTab } from './ProductTab';
 import { QaAuthBar } from './QaAuthBar';
@@ -96,6 +97,11 @@ function PortalShellInner({ activeTab }: Props) {
             'Analytics',
             <BarChart3 size={18} aria-hidden />,
           )}
+          {navLink(
+            'quality',
+            'Quality',
+            <ClipboardCheck size={18} aria-hidden />,
+          )}
         </nav>
       </div>
 
@@ -118,6 +124,11 @@ function PortalShellInner({ activeTab }: Props) {
         {tab === 'analytics' && (
           <QaSignInGate featureLabel="Run analytics" returnTo={portalTabHref('analytics')}>
             <AnalysisTab />
+          </QaSignInGate>
+        )}
+        {tab === 'quality' && (
+          <QaSignInGate featureLabel="Quality export" returnTo={portalTabHref('quality')}>
+            <QualityTab />
           </QaSignInGate>
         )}
       </main>

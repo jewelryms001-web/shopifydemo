@@ -197,8 +197,8 @@ Confidence: **high / medium / low**; low → operator picks issue type in drawer
 | Phase | Deliverable |
 |-------|-------------|
 | **0** | This doc + manual sheet pivot (QA Status × Prompt ID) until portal ships |
-| **1** | History API + `scripts/export-failed-runs.ts` → JSON + CSV + cluster summary text (same schema as §6) |
-| **2** | Portal **Quality** tab: filters, grouping, copy TSV, download JSON/CSV |
+| **1** | ✅ History API + `scripts/export-failed-runs.ts` → JSON + CSV + cluster summary (`/api/runs/failed-export`) |
+| **2** | ✅ Portal **Quality** tab (`/quality`): filters, clusters, copy TSV/summary, download JSON/CSV |
 | **3** | Auto issue type, “mark reviewed”, golden URL checklist per prompt lane |
 | **4** | Optional: sync `Issue type` / `Reviewed` to sheet or internal ticket |
 
