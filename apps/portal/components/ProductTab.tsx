@@ -1,6 +1,7 @@
 'use client';
 
 import { Copy, Link2, Play, RefreshCw, RotateCcw, Search, Trash2, X } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ProductRecord } from '@/lib/product-types';
 import { readJsonResponse } from '@/lib/fetch-json';
@@ -271,6 +272,7 @@ function confirmClearUrl(hasProduct: boolean, running: boolean, hasUrl: boolean)
 }
 
 export function ProductTab() {
+  const searchParams = useSearchParams();
   const [url, setUrl] = useState('');
   const [copyToast, setCopyToast] = useState<string | null>(null);
   const [product, setProduct] = useState<ProductRecord | null>(null);
@@ -338,6 +340,14 @@ export function ProductTab() {
       peekUrlRef.current = '';
     }
   }
+
+  useEffect(() => {
+    const fromQuery = searchParams.get('url')?.trim();
+    if (fromQuery?.startsWith('http')) {
+      setUrl(fromQuery);
+      setProductPane('run');
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     runningRef.current = running;

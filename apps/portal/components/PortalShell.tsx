@@ -109,7 +109,11 @@ function PortalShellInner({ activeTab }: Props) {
       <RunWatchBanner />
 
       <main className={styles.main}>
-        {tab === 'product' && <ProductTab />}
+        {tab === 'product' && (
+          <Suspense fallback={<p className={styles.statusHintMuted}>Loading product…</p>}>
+            <ProductTab />
+          </Suspense>
+        )}
         {tab === 'batch' && (
           <QaSignInGate featureLabel="Batch upload" returnTo={portalTabHref('batch')}>
             <BatchTab />

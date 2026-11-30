@@ -1,6 +1,6 @@
 'use client';
 
-import { ClipboardCopy, Download, RefreshCw } from 'lucide-react';
+import { ClipboardCopy, Download, Play, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -19,7 +19,7 @@ type ExportResponse = {
   export: FailedRunsExport | null;
 };
 
-type ViewMode = 'newest' | 'groups';
+type ViewMode = 'newest' | 'groups' | 'rerun' | 'cleared';
 
 function shortUrl(url: string) {
   try {
@@ -95,6 +95,14 @@ export function QualityTab() {
     });
   }, [data, vendorFilter, issueFilter]);
 
+  const recentlyCleared = useMemo(() => {
+    if (!data?.recentlyCleared?.length) return [];
+    return data.recentlyCleared.filter((row) => {
+      if (vendorFilter !== 'all' && row.vendor !== vendorFilter) return false;
+      return true;
+    });
+  }, [data, vendorFilter]);
+
   async function copyText(text: string, label: string) {
     await navigator.clipboard.writeText(text);
     setCopyNote(label);
@@ -103,6 +111,10 @@ export function QualityTab() {
 
   function copyJsonRows(rows: FailedRunExportItem[], label: string) {
     return copyText(failedRunsAnalysisJson(rows), label);
+  }
+
+  function copyUrlList(urls: string[], label: string) {
+    return copyText(urls.join('\n'), label);
   }
 
   async function copyFailedTsv() {
@@ -149,8 +161,8 @@ export function QualityTab() {
     <div className={styles.historyLayout}>
       <div className={styles.historyToolbar}>
         <p className={styles.analysisIntro}>
-          <strong>Quality</strong> — latest failure per URL from Postgres (newest first). Use{' '}
-          <strong>Copy JSON</strong> to paste rows into your analysis workflow.
+          <strong>Quality</strong> — latest failure per URL from Postgres. Fix KMS → use{' '}
+          <strong>Re-run queue</strong> (copy URL → Product → Run) → cleared rows show fail/pass times.
         </p>
         <div className={styles.historyToolbarActions}>
           <button type="button" className={styles.textToolBtn} onClick={() => load()} disabled={loading}>
@@ -216,6 +228,12 @@ export function QualityTab() {
             Open failures: <strong>{items.length}</strong>
             {items.length !== data.currentFailureCount ? ` (of ${data.currentFailureCount} total)` : ''} · Resolved
             (latest PASS): {data.resolvedPassCount}
+            {recentlyCleared.length > 0 && (
+              <>
+                {' '}
+                · Fixed &amp; re-run (fail→pass): <strong>{recentlyCleared.length}</strong>
+              </>
+            )}
           </div>
 
           <div className={styles.analyticsFilters} style={{ marginTop: '0.75rem' }}>
@@ -270,6 +288,20 @@ export function QualityTab() {
               >
                 Issue groups
               </button>
+              <button
+                type="button"
+                className={viewMode === 'rerun' ? styles.tabActive : styles.textToolBtn}
+                onClick={() => setViewMode('rerun')}
+              >
+                Re-run queue ({items.length})
+              </button>
+              <button
+                type="button"
+                className={viewMode === 'cleared' ? styles.tabActive : styles.textToolBtn}
+                onClick={() => setViewMode('cleared')}
+              >
+                Cleared ({recentlyCleared.length})
+              </button>
             </div>
           </div>
 
@@ -321,6 +353,124 @@ export function QualityTab() {
                           {row.aiScore != null ? ` · ${row.aiScore}` : ''}
                         </td>
                         <td className={styles.statusHintMuted}>{row.promptId}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          )}
+
+          {viewMode === 'rerun' && (
+            <div className={styles.historyMain} style={{ marginTop: '1rem' }}>
+              <div className={styles.historyToolbar} style={{ marginBottom: '0.65rem' }}>
+                <p className={styles.statusHintMuted} style={{ margin: 0, flex: 1 }}>
+                  One URL per row — failed timestamp is the latest open FAIL snapshot. After KMS fix, copy URL or
+                  open Product to Run.
+                </p>
+                <button
+                  type="button"
+                  className={styles.textToolBtn}
+                  disabled={!items.length}
+                  onClick={() =>
+                    copyUrlList(
+                      items.map((r) => r.productUrl),
+                      `Copied ${items.length} URLs (one per line)`,
+                    ).catch((e) => setCopyNote(e.message))
+                  }
+                >
+                  <ClipboardCopy size={14} aria-hidden /> Copy all URLs
+                </button>
+              </div>
+              {items.length === 0 ? (
+                <p className={styles.statusHintMuted}>No failures match filters.</p>
+              ) : (
+                <table className={styles.lookupTable} style={{ width: '100%', fontSize: '0.9rem' }}>
+                  <thead>
+                    <tr>
+                      <th>Vendor</th>
+                      <th>Failed at</th>
+                      <th>Product URL</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {items.map((row) => (
+                      <tr key={row.snapshotId}>
+                        <td>{row.vendor}</td>
+                        <td className={styles.statusHintMuted} title={`Snapshot ${row.snapshotId}`}>
+                          {formatRunFinishedLocal(row.finishedAt)}
+                        </td>
+                        <td>
+                          <span title={row.productUrl}>{shortUrl(row.productUrl)}</span>
+                        </td>
+                        <td>
+                          <div className={styles.historyToolbarActions} style={{ flexWrap: 'nowrap' }}>
+                            <button
+                              type="button"
+                              className={styles.textToolBtn}
+                              onClick={() =>
+                                copyText(row.productUrl, 'Copied URL').catch((e) => setCopyNote(e.message))
+                              }
+                            >
+                              <ClipboardCopy size={14} aria-hidden /> Copy URL
+                            </button>
+                            <Link
+                              href={portalTabHref('product', { url: row.productUrl })}
+                              className={styles.textToolBtn}
+                              style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
+                            >
+                              <Play size={14} aria-hidden /> Run
+                            </Link>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          )}
+
+          {viewMode === 'cleared' && (
+            <div className={styles.historyMain} style={{ marginTop: '1rem' }}>
+              <p className={styles.statusHintMuted}>
+                Postgres history: newest snapshot <strong>PASS</strong> with an older <strong>FAIL</strong> on the same
+                URL (within loaded snapshots). Re-run after KMS fix moves a URL here, then off open failures.
+              </p>
+              {recentlyCleared.length === 0 ? (
+                <p className={styles.statusHintMuted}>No fail→pass pairs in the current history window.</p>
+              ) : (
+                <table className={styles.lookupTable} style={{ width: '100%', fontSize: '0.9rem' }}>
+                  <thead>
+                    <tr>
+                      <th>Vendor</th>
+                      <th>Failed at</th>
+                      <th>Passed at</th>
+                      <th>QA</th>
+                      <th>URL</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {recentlyCleared.map((row) => (
+                      <tr key={row.passedSnapshotId}>
+                        <td>{row.vendor}</td>
+                        <td className={styles.statusHintMuted} title={row.failedSnapshotId}>
+                          {formatRunFinishedLocal(row.failedAt)}
+                        </td>
+                        <td className={styles.statusHintMuted} title={row.passedSnapshotId}>
+                          {formatRunFinishedLocal(row.passedAt)}
+                        </td>
+                        <td>
+                          <span className={styles.statusHintMuted}>{row.failedQaStatus}</span>
+                          {' → '}
+                          {row.passedQaStatus}
+                        </td>
+                        <td>
+                          <Link href={portalTabHref('history', { url: row.productUrl })} title={row.productUrl}>
+                            {shortUrl(row.productUrl)}
+                          </Link>
+                        </td>
                       </tr>
                     ))}
                   </tbody>

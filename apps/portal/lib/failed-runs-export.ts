@@ -105,6 +105,19 @@ export function failedRunsAnalysisJson(items: FailedRunExportItem[]) {
   );
 }
 
+/** Latest snapshot PASS after an older FAIL for the same URL (within loaded history). */
+export type QualityUrlCleared = {
+  productUrl: string;
+  normalizedUrl: string;
+  vendor: string;
+  failedAt: string;
+  passedAt: string;
+  failedSnapshotId: string;
+  passedSnapshotId: string;
+  failedQaStatus: string;
+  passedQaStatus: string;
+};
+
 export type FailedRunsExport = {
   exportedAt: string;
   snapshotRowsScanned: number;
@@ -113,7 +126,61 @@ export type FailedRunsExport = {
   resolvedPassCount: number;
   items: FailedRunExportItem[];
   clusters: FailedRunCluster[];
+  /** URLs whose newest run PASSes after a prior FAIL in the scan window (post–KMS-fix re-runs). */
+  recentlyCleared: QualityUrlCleared[];
 };
+
+function groupSnapshotsByUrl(rowsNewestFirst: SnapshotListRow[]) {
+  const map = new Map<string, SnapshotListRow[]>();
+  for (const row of rowsNewestFirst) {
+    const key = normalizeProductUrl(row.product_url);
+    const list = map.get(key) ?? [];
+    list.push(row);
+    map.set(key, list);
+  }
+  for (const list of map.values()) {
+    list.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  }
+  return map;
+}
+
+function qaStatusFromSnapshot(row: SnapshotListRow) {
+  const p = productFromPayload(row.payload_json);
+  return p?.qaStatus ?? '';
+}
+
+function vendorFromSnapshot(row: SnapshotListRow) {
+  const p = productFromPayload(row.payload_json);
+  return String(p?.vendor || '').trim() || '—';
+}
+
+/** Find fail → pass transitions per URL (newest must be PASS). */
+export function buildRecentlyCleared(rowsNewestFirst: SnapshotListRow[]): QualityUrlCleared[] {
+  const groups = groupSnapshotsByUrl(rowsNewestFirst);
+  const out: QualityUrlCleared[] = [];
+  for (const [, snapshots] of groups) {
+    if (snapshots.length < 2) continue;
+    const latest = snapshots[0];
+    const latestQa = qaStatusFromSnapshot(latest);
+    if (!isQaPassStatus(latestQa)) continue;
+    const priorFail = snapshots.find((s, i) => i > 0 && isQaFailedStatus(qaStatusFromSnapshot(s)));
+    if (!priorFail) continue;
+    const failQa = qaStatusFromSnapshot(priorFail);
+    out.push({
+      productUrl: latest.product_url,
+      normalizedUrl: normalizeProductUrl(latest.product_url),
+      vendor: vendorFromSnapshot(latest) !== '—' ? vendorFromSnapshot(latest) : vendorFromSnapshot(priorFail),
+      failedAt: priorFail.created_at,
+      passedAt: latest.created_at,
+      failedSnapshotId: priorFail.id,
+      passedSnapshotId: latest.id,
+      failedQaStatus: failQa,
+      passedQaStatus: latestQa,
+    });
+  }
+  out.sort((a, b) => b.passedAt.localeCompare(a.passedAt));
+  return out;
+}
 
 function snippet(text: string, max = 220) {
   const t = String(text || '').replace(/\s+/g, ' ').trim();
@@ -311,6 +378,7 @@ export function buildFailedRunsExport(
     resolvedPassCount,
     items,
     clusters,
+    recentlyCleared: buildRecentlyCleared(rowsNewestFirst),
   };
 }
 
