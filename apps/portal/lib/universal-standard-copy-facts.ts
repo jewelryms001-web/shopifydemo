@@ -52,6 +52,27 @@ export function universalStandardCopyFacts(
   }
 
   if (
+    slug.includes('cooling-cupro') ||
+    slug.includes('perfect-palais') ||
+    (/\bcupro\b/.test(hay) && /\bwide[- ]leg\b/.test(hay) && /\bpant/.test(hay))
+  ) {
+    facts.push(
+      'Perfect Palais cooling cupro wide leg pant: cupro fabric and wide leg when factual — UK listing may say trousers; do not stack the same title words as the US PDP.',
+      'FORBIDDEN title mirrors: "Cooling Cupro Wide Leg Trousers in Black" or any title repeating "Cooling Cupro Wide Leg" + trousers/pant + colour (title Jaccard under 45%).',
+      'New title structure — do not lead with the full "Perfect Palais" product name spine from source.',
+      'FORBIDDEN description: "cool breeze on your tropical vacation", "Flowy, airy, and elegant", "smooth as silk", "button-downs to tanks and tees", "cooling cupro is as smooth" — paraphrase drape and breathability.',
+      'No 6+ consecutive words from Source Title or Source Description.',
+    );
+  }
+
+  if (!facts.length && promptId === 'womens-trouser-qa90' && /\b(pant|trouser)\b/.test(slug)) {
+    facts.push(
+      'Universal Standard bottom: avoid "{Fabric} Wide Leg … in {Colour}" title clones — new headline; title Jaccard under 45%.',
+      'No 6+ consecutive words from Source Title or Description.',
+    );
+  }
+
+  if (
     slug.includes('wrap-cardigan') ||
     slug.includes('monterey') ||
     (/\bwrap\b/.test(hay) && /\bcardigan\b/.test(hay) && /\bbrushed wool\b/.test(hay))
