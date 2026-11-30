@@ -61,5 +61,19 @@ const sourceTitle = 'The Cashmere Crew | Soft Stripe';
     'sustainability — no cert chains in listing',
   );
 
+  const fullZipCotton = await computeProductEnrichment(
+    'https://www.everlane.com/products/f-swtr-cty-fzip-ls-cab',
+    {
+      title: 'The Full-Zip Sweater in Everyday Cotton | Cabernet',
+      description:
+        'We took our best-selling Half Zip style and made a full zip version. Same iconic rib stitch texture, now in a cropped silhouette.',
+    },
+  );
+  assert.equal(fullZipCotton.matched.promptId, 'womens-sweater-qa90');
+  const fzipDesc = fullZipCotton.enrichment['Prompt Description'] || '';
+  assert.match(fzipDesc, /Everyday Cotton|cty slug/i);
+  assert.match(fzipDesc, /FORBIDDEN.*Full-Zip Sweater/i);
+  assert.match(fzipDesc, /best-selling Half Zip/i);
+
   console.log('everlane sweater QA tests passed');
 })();
