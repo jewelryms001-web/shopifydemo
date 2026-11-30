@@ -424,7 +424,7 @@ function isOuterwearProductCategory(productCategory: string): boolean {
   const cat = productCategory.toLowerCase();
   return (
     cat.includes('outerwear') ||
-    /\b(jacket|coat|blazer|hoodie|parka|puffer|windbreaker|fleece)\b/.test(cat)
+    /\b(jacket|coat|blazer|vest|hoodie|parka|puffer|windbreaker|fleece)\b/.test(cat)
   );
 }
 
@@ -565,6 +565,7 @@ function resolveShopifyCategoryGid(
   const denimBottoms =
     (cat.includes('jean') || u.includes('/jeans/') || /\bdenim\b/.test(u)) &&
     !u.includes('trucker') &&
+    !slugOrTitleLooksLikeVest(url) &&
     !cat.includes('jacket') &&
     !cat.includes('outerwear');
   if (denimBottoms) candidates.push('jeans', 'jean');
@@ -697,6 +698,13 @@ function keywordMatches(
       return /(?:^|\/|-)dress(?:es)?(?:-|\?|$|\/)/.test(hayDress) || hayDress.includes('/dresses/');
     }
     return /\bdress(?:es)?\b/.test(hayDress);
+  }
+
+  // Denim vests / gilets (US Edwin Denim Look Vest) — not jeans or womens-bottoms.
+  if (kw === 'denim' || kw === 'jean' || kw === 'jeans') {
+    const garment = `${url} ${titleOnly}`.toLowerCase();
+    if (slugOrTitleLooksLikeVest(url, titleOnly)) return false;
+    if (/\b(jacket|blazer|coat|trucker)\b/.test(garment)) return false;
   }
 
   // Fleece fabric in sweatpants/joggers is not a fleece jacket (MATE, Everlane lounge).
@@ -970,6 +978,26 @@ function resolveVariantPreset(
   };
 }
 
+function slugOrTitleLooksLikeVest(url: string, titleOnly = ''): boolean {
+  const u = url.toLowerCase();
+  const garment = `${u} ${titleOnly}`.toLowerCase();
+  return (
+    /(?:^|\/|-)vest(?:-|$|\?)/.test(u) ||
+    /\bgilet\b/.test(garment) ||
+    /\bvest\b/.test(garment)
+  );
+}
+
+/** Denim in slug/title without jacket/vest/trucker cues — usually jeans, not outerwear. */
+function isDenimBottomsContext(url: string, titleOnly = ''): boolean {
+  const u = url.toLowerCase();
+  if (slugOrTitleLooksLikeVest(url, titleOnly)) return false;
+  if (u.includes('trucker')) return false;
+  const garment = `${u} ${titleOnly}`.toLowerCase();
+  if (/\b(jacket|blazer|coat)\b/.test(garment)) return false;
+  return /\b(jean|jeans|denim)\b/.test(garment);
+}
+
 function applyUrlCategoryHints(
   url: string,
   lookupGender: 'men' | 'women' | 'kids' | null,
@@ -1064,8 +1092,19 @@ function applyUrlCategoryHints(
       };
     }
   }
+  if (slugOrTitleLooksLikeVest(url)) {
+    const women =
+      lookupGender === 'women' ||
+      (u.includes('women') && !u.includes('mens')) ||
+      (!lookupGender && !/\bmens?\b/.test(u));
+    return {
+      product_type: women ? 'Women > Outerwear > Jacket' : 'Men > Outerwear > Jacket',
+      variant_profile: 'clothing_alpha',
+      collection_handle: women ? 'womens-outerwear' : 'mens-outerwear',
+    };
+  }
   if (lookupGender === 'men' && !/\bwomen'?s?\b/.test(u)) {
-    if (/\b(jean|jeans|denim)\b/.test(u) && !u.includes('trucker')) {
+    if (isDenimBottomsContext(url)) {
       return {
         product_type: 'Men > Jeans > Straight',
         variant_profile: 'clothing_numeric',
@@ -1081,7 +1120,7 @@ function applyUrlCategoryHints(
     }
   }
   if (lookupGender === 'women' && !/\bmens?\b/.test(u)) {
-    if (/\b(jean|jeans|denim)\b/.test(u) && !u.includes('trucker')) {
+    if (isDenimBottomsContext(url)) {
       return {
         product_type: 'Women > Jeans > Straight',
         variant_profile: 'clothing_numeric',
@@ -1179,7 +1218,13 @@ function resolvePromptId(
         u.includes('trucker') ||
         /(?:^|[-/])jkt(?:[-/]|$)/.test(u) ||
         u.includes('otwr'))) ||
-    (isWomen && !cat.includes('sweater') && (cat.includes('blazer') || cat.includes('jacket') || cat.includes('coat')))
+    (isWomen &&
+      !cat.includes('sweater') &&
+      (cat.includes('blazer') ||
+        cat.includes('jacket') ||
+        cat.includes('coat') ||
+        cat.includes('vest') ||
+        /(?:^|\/|-)vest(?:-|$|\?)/.test(u)))
   ) {
     return isWomen ? 'womens-outerwear-qa90' : 'mens-outerwear-qa90';
   }
