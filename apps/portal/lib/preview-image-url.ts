@@ -7,7 +7,9 @@ function isCloudinaryUrl(url: string) {
 }
 
 /**
- * Insert a Cloudinary transformation segment after `/upload/` (skips if `segment` already present).
+ * Insert a Cloudinary transformation after existing delivery transforms (e.g. material `c_crop`)
+ * and before the `v123…/` version segment. Replacing the whole chain drops `c_crop` and shows
+ * the full competitor upload in portal preview — even when the sheet URL is cropped.
  */
 export function cloudinaryWithTransform(url: string, segment: string): string {
   const raw = url.trim();
@@ -18,11 +20,22 @@ export function cloudinaryWithTransform(url: string, segment: string): string {
   const head = raw.slice(0, i + marker.length);
   const tail = raw.slice(i + marker.length);
   const seg = segment.replace(/\/$/, '');
-  if (tail.startsWith(`${seg}/`)) return raw;
-  const versionIdx = tail.search(/(^|\/)v\d+\//);
-  if (versionIdx >= 0) {
-    const versionAndFile = tail.slice(versionIdx + (tail[versionIdx] === '/' ? 1 : 0));
+  if (tail.startsWith(`${seg}/`) || tail.includes(`/${seg}/`)) return raw;
+
+  const versionSlash = tail.search(/\/v\d+\//);
+  if (versionSlash >= 0) {
+    const transforms = tail.slice(0, versionSlash).replace(/\/$/, '');
+    const versionAndFile = tail.slice(versionSlash + 1);
+    if (transforms) {
+      if (transforms.includes(seg)) return raw;
+      return `${head}${transforms}/${seg}/${versionAndFile}`;
+    }
     return `${head}${seg}/${versionAndFile}`;
+  }
+
+  const versionLead = tail.match(/^v\d+\//);
+  if (versionLead) {
+    return `${head}${seg}/${tail}`;
   }
   return `${head}${seg}/${tail}`;
 }
