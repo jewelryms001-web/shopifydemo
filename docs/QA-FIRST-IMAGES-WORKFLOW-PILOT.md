@@ -53,6 +53,8 @@ The rebuilt pilot runs **Download image for vision → Analyze image** before li
 
 **Everlane raglan henley FAIL_COPY:** model copied “three-quarter raglan sleeves and a six-button placket” (8 words). Portal lookup adds extra henley copyFacts; re-check URLs from the Product tab after deploy so Prompt Description refreshes.
 
+**FAIL 85 with overlap OK (e.g. Universal Standard Dakota dress):** one listing scored &lt;90 — not a copy overlap fail. Re-import fixes pass→fail **only** when multiple items raced on the sheet; tune prompts via portal Check URLs for product-specific copyFacts.
+
 ## Rebuild pilot JSON from `main`
 
 ```bash
