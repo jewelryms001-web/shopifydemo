@@ -43,5 +43,19 @@ const sourceTitle = 'The Cashmere Crew | Soft Stripe';
   assert.match(halfDesc, /merino/i, 'merino fact required for Luxe Merino title');
   assert.match(halfDesc, /NOT full-zip/i);
 
+  const boxyCrew = await computeProductEnrichment(
+    'https://www.everlane.com/products/womens-cashmere-boxy-crew-sweater-centaurea-blue',
+    {
+      title: 'The Boxy Crew in Cashmere | Centaurea Blue',
+      description:
+        'GRS-certified recycled cashmere and Good Cashmere Standard®-certified cashmere blend.',
+    },
+  );
+  assert.equal(boxyCrew.matched.promptId, 'womens-sweater-qa90');
+  assert.ok(boxyCrew.matched.everlaneSlugTokens.length > 0, 'readable sweater slug should set Everlane tokens');
+  const boxyDesc = boxyCrew.enrichment['Prompt Description'] || '';
+  assert.match(boxyDesc, /boxy|Boxy Crew/i, 'boxy crew copy guard');
+  assert.match(boxyDesc, /Did You Know|GRS|7\+ consecutive/i, 'sustainability paraphrase guard');
+
   console.log('everlane sweater QA tests passed');
 })();

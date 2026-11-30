@@ -55,6 +55,19 @@ The rebuilt pilot runs **Download image for vision → Analyze image** before li
 
 **FAIL 85 with overlap OK (e.g. Universal Standard Dakota dress):** one listing scored &lt;90 — not a copy overlap fail. Re-import fixes pass→fail **only** when multiple items raced on the sheet; tune prompts via portal Check URLs for product-specific copyFacts.
 
+## Why pilot QA can fail when production “passed”
+
+The pilot uses the **same** overlap thresholds and QA ≥90 gate as `PortalShopiProAddV5.10.7.json`. It is **not** a stricter scorer.
+
+| Difference | Effect |
+| --- | --- |
+| **Order** | Pilot runs **vision → listing → QA** before spend on mannequin. Production ran **images first**; you may be comparing different runs or SKUs. |
+| **Long sustainability scrapes** | Everlane “Did You Know?” blocks tempt the model to copy certification phrases → **FAIL_COPY** (e.g. GRS + Good Cashmere Standard chains). |
+| **Readable Everlane slugs** | URLs like `womens-cashmere-boxy-crew-sweater-*` used to skip Everlane **sweater copyFacts** (only `f-swtr-*` did). Fixed in portal lookup — **Check URLs** after deploy. |
+| **Parallel listing items** | Fixed with **Single listing item** (#258) after re-import. |
+
+To compare fairly: run the **same URL** on production vs pilot after re-import; or treat pilot failures as real copy/QA issues to fix (prompts), not a broken workflow.
+
 ## Rebuild pilot JSON from `main`
 
 ```bash

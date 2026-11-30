@@ -197,6 +197,22 @@ function everlaneSweaterCopyFacts(slug: string, sourceTitle = ''): string[] {
   if (slug.includes('slim') || /(?:^|-)slm(?:-|$)/.test(slug)) {
     facts.push('Slim fit silhouette — paraphrase slim fit; do not copy Everlane marketing phrases.');
   }
+  if (slug.includes('boxy') || hay.includes('boxy crew')) {
+    facts.push(
+      'Boxy crew sweater: title must mention boxy/relaxed fit and crew neck — do not mirror "The Boxy Crew in Cashmere | {colour}" title spine.',
+      'If source has "Did You Know?" / GRS / Good Cashmere Standard: one short paraphrased sentence on recycled + responsible cashmere — FORBIDDEN 7+ consecutive words from that block (do not copy "grs certified recycled cashmere and good cashmere standard certified cashmere").',
+    );
+  }
+  if (
+    hay.includes('grs') ||
+    hay.includes('good cashmere') ||
+    hay.includes('recycled cashmere') ||
+    hay.includes('did you know')
+  ) {
+    facts.push(
+      'Everlane sustainability block: at most one short sentence on recycled + responsibly sourced cashmere — FORBIDDEN 7+ consecutive words from the "Did You Know?" paragraph (e.g. do not copy "grs certified recycled cashmere and good cashmere standard" as one chain). Split certifications into new wording.',
+    );
+  }
   facts.push(
     'FORBIDDEN verbatim Everlane sweater copy: best-selling, doubled neckline, thoughtful construction, pass it down, wear it forever, our softest.',
   );
@@ -204,8 +220,20 @@ function everlaneSweaterCopyFacts(slug: string, sourceTitle = ''): string[] {
   return facts;
 }
 
+function isEverlaneSweaterSlug(slug: string, sourceTitle = ''): boolean {
+  const hay = `${slug} ${sourceTitle}`.toLowerCase();
+  return (
+    /(?:^|-)swtr(?:-|$)/.test(slug) ||
+    /^f-swtr/.test(slug) ||
+    /^m-swtr/.test(slug) ||
+    /(?:^|-)sweater(?:-|$)/.test(slug) ||
+    (hay.includes('crew') && hay.includes('sweater')) ||
+    slug.includes('boxy-crew')
+  );
+}
+
 function withSweaterCopyFacts<T extends EverlaneSlugHint>(hint: T, slug: string, sourceTitle?: string): T {
-  if (!/(?:^|-)swtr(?:-|$)/.test(slug) && !/^f-swtr/.test(slug) && !/^m-swtr/.test(slug)) {
+  if (!isEverlaneSweaterSlug(slug, sourceTitle)) {
     return hint;
   }
   const copyFacts = everlaneSweaterCopyFacts(slug, sourceTitle);
@@ -398,13 +426,19 @@ export function resolveEverlaneSlugHints(
         reason: 'Everlane f-swtr-*-jkt-* jacket beats swtr',
       };
     }
-    if (/^f-swtr/.test(slug) || /(?:^|-)swtr(?:-|$)/.test(slug)) {
+    if (isEverlaneSweaterSlug(slug, sourceTitle)) {
+      const token =
+        /(?:^|-)swtr(?:-|$)/.test(slug) || /^f-swtr/.test(slug) ? 'swtr' : 'sweater';
       return withSweaterCopyFacts(
         {
-          ...tok('swtr'),
+          ...tok(token),
           product_type: 'Women > Tops > Sweater',
           variant_profile: 'clothing_alpha',
           collection_handle: 'womens-sweaters',
+          reason:
+            token === 'swtr'
+              ? 'Everlane slug “swtr”'
+              : 'Everlane readable sweater slug (womens-*-sweater) → womens-sweaters',
         },
         slug,
         sourceTitle,
