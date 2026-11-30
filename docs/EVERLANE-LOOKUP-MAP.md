@@ -31,6 +31,7 @@ Maps [everlane.com](https://www.everlane.com/) nav to **sheet / portal** fields.
 | Everlane | Your collection | Prompt ID |
 |----------|-----------------|-----------|
 | Tees | `womens-tees` | `womens-tee-qa90` · `uk-tees` |
+| Henley (`hnly`, `rag-hen`, title henley) | `womens-tops` | `womens-top-qa90` (not plain tee) |
 | Shirts / blouses / casual tops | `womens-tops` / `womens-shirts` | `womens-top-qa90` · `uk-shirts` |
 | Sweaters / cardigans | `womens-sweaters` | `womens-sweater-qa90` · `uk-sweaters` |
 | Denim / Pants / Shorts & Skirts | `womens-bottoms` | `womens-jeans-qa90` / `womens-trouser-qa90` / `womens-skirt-qa90` |
@@ -51,6 +52,9 @@ Maps [everlane.com](https://www.everlane.com/) nav to **sheet / portal** fields.
 
 | Token | Meaning | QA hint |
 |-------|---------|---------|
+| `hnly` / `rag-hen` | Henley knit top | `womens-top-qa90` — placket/henley, not crew tee |
+| `cdgn` / `apc` | Cardigan / alpaca | Say cardigan + alpaca from source — not cashmere crew |
+| `hzip` | Half-zip sweater | Half-zip / merino — not full-zip or cashmere unless source says so |
 | `ecm` | Cashmere | Keep “cashmere” in copy — do not genericize to “knit” only |
 | `cr` | Crew neck pullover | No “cardigan” unless `fzip` or source says cardigan |
 | `fzip` | Full zip | Cardigan / zip-front language OK |
