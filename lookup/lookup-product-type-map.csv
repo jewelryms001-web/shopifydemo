@@ -32,6 +32,9 @@ long-liner,url,6,women,Women > Outerwear > Jacket,clothing_alpha,womens-outerwea
 liner,url,5,women,Women > Outerwear > Jacket,clothing_alpha,womens-outerwear,jacket,Slug *-liner-*
 blazer,any,8,women,Women > Outerwear > Blazer,clothing_alpha,womens-outerwear,blazer,Blazers taxonomy — not Sport Jackets
 blazer,title,7,women,Women > Outerwear > Blazer,clothing_alpha,womens-outerwear,blazer,Title/slug oversized blazer
+vest,any,13,women,Women > Outerwear > Jacket,clothing_alpha,womens-outerwear,vest,Slug/title vest — beats denim→jeans
+vest,title,12,women,Women > Outerwear > Jacket,clothing_alpha,womens-outerwear,vest,
+vest,any,13,men,Men > Outerwear > Jacket,clothing_alpha,mens-outerwear,vest,
 hoodie,any,10,women,Women > Outerwear > Hoodie,clothing_alpha,womens-outerwear,jacket,
 fleece,any,10,women,Women > Outerwear > Fleece,clothing_alpha,womens-outerwear,jacket,Patagonia
 parka,any,10,women,Women > Outerwear > Parka,clothing_alpha,womens-outerwear,coat,
@@ -53,6 +56,8 @@ shirt,any,15,men,Men > Shirts > Casual,clothing_alpha,mens-shirts,shirt,
 polo,any,10,men,Men > Shirts > Polo,clothing_alpha,mens-shirts,shirt,
 jean,any,10,men,Men > Jeans > Straight,clothing_numeric,mens-pants,jean,
 501,title,5,men,Men > Jeans > 501 Original,clothing_numeric,mens-pants,jean,Levi's
+chino,any,13,men,Men > Pants > Casual,clothing_alpha,mens-pants,pant,Slug/title chinos
+chino,title,12,men,Men > Pants > Casual,clothing_alpha,mens-pants,pant,
 pant,any,12,men,Men > Pants > Casual,clothing_alpha,mens-pants,pant,
 short,any,10,men,Men > Shorts > Casual,clothing_alpha,mens-pants,pant,
 trucker,any,5,men,Men > Outerwear > Jacket,clothing_alpha,mens-outerwear,trucker,Fashion Nova denim trucker slug

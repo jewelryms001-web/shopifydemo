@@ -296,7 +296,8 @@ async function loadLookupTablesFromDb() {
     if (
       !variantsUsable(variants) ||
       !variants.some((v) => (v.preset_id || '') === 'uk-outerwear') ||
-      !variants.some((v) => (v.preset_id || '') === 'uk-trousers')
+      !variants.some((v) => (v.preset_id || '') === 'uk-trousers') ||
+      !variants.some((v) => (v.preset_id || '') === 'uk-pants')
     ) {
       variants = csv.variants;
     }
@@ -373,7 +374,19 @@ export function disclosurePresetAnchor(opts: DisclosureResolveOpts): string {
   }
   if (coll.includes('pants') || coll.includes('bottoms')) {
     if (cat.includes('jean') || cat.includes('denim')) return 'uk-jeans';
-    return 'uk-trousers';
+    if (
+      cat.includes('skirt') ||
+      ((cat.includes('short') || /\bshorts\b/.test(cat)) &&
+        !cat.includes('shirt') &&
+        !cat.includes('sleeve'))
+    ) {
+      return 'uk-trousers';
+    }
+    return 'uk-pants';
+  }
+  if (cat.includes('pant') || cat.includes('trouser') || cat.includes('chino') || cat.includes('legging')) {
+    if (cat.includes('jean') || (cat.includes('denim') && !cat.includes('jacket'))) return 'uk-jeans';
+    return 'uk-pants';
   }
   if (coll.includes('shoe')) return 'uk-shoes';
   if (coll.includes('accessories')) return 'uk-bags';
@@ -424,7 +437,7 @@ function isOuterwearProductCategory(productCategory: string): boolean {
   const cat = productCategory.toLowerCase();
   return (
     cat.includes('outerwear') ||
-    /\b(jacket|coat|blazer|hoodie|parka|puffer|windbreaker|fleece)\b/.test(cat)
+    /\b(jacket|coat|blazer|vest|hoodie|parka|puffer|windbreaker|fleece)\b/.test(cat)
   );
 }
 
@@ -478,7 +491,7 @@ export function resolveDisclosureFromLibrary(
     }
     if (
       outerwearCtx &&
-      ['uk-trousers', 'uk-jeans'].includes(presetId) &&
+      ['uk-trousers', 'uk-pants', 'uk-jeans'].includes(presetId) &&
       ['pant', 'pants', 'trouser', 'chino', 'jean', 'denim'].includes(kw)
     ) {
       continue;
@@ -565,6 +578,7 @@ function resolveShopifyCategoryGid(
   const denimBottoms =
     (cat.includes('jean') || u.includes('/jeans/') || /\bdenim\b/.test(u)) &&
     !u.includes('trucker') &&
+    !slugOrTitleLooksLikeVest(url) &&
     !cat.includes('jacket') &&
     !cat.includes('outerwear');
   if (denimBottoms) candidates.push('jeans', 'jean');
@@ -586,13 +600,52 @@ function resolveShopifyCategoryGid(
     (cat.includes('shirt') || cat.includes('blouse') || u.includes('/linen/'))
   )
     candidates.push('shirt', 'shirts', 'linen');
-  if (cat.includes('pant') || cat.includes('trouser')) candidates.push('pant', 'pants', 'trouser');
+  if (cat.includes('pant') || cat.includes('trouser') || cat.includes('chino')) {
+    candidates.unshift('pant', 'pants', 'chinos', 'trouser');
+  }
+  if (/(?:^|\/|-)chino(?:-|$|\?)/.test(u) || /\bchinos?\b/.test(u)) {
+    candidates.unshift('chinos', 'pant', 'pants');
+  }
 
   for (const c of candidates) {
     const slug = taxonomyKeywords[c];
     if (slug) return `${prefix}${slug}`;
   }
   return '';
+}
+
+/** Description “tee” must not drive taxonomy when URL/hint category is pants/chinos. */
+function productTypeRowConflictsWithCategory(
+  typeRow: Record<string, string> | null,
+  productCategory: string,
+): boolean {
+  if (!typeRow?.product_type || !productCategory) return false;
+  const row = typeRow.product_type.toLowerCase();
+  const cat = productCategory.toLowerCase();
+  if (row === cat) return false;
+  const rowTop =
+    row.includes('t-shirt') ||
+    (/\btee\b/.test(row) && !row.includes('sweater')) ||
+    row.includes('blouse') ||
+    (row.includes('top') && !row.includes('sweatshirt'));
+  const catBottoms =
+    cat.includes('pant') ||
+    cat.includes('jean') ||
+    cat.includes('short') ||
+    cat.includes('skirt') ||
+    cat.includes('trouser');
+  if (rowTop && catBottoms) return true;
+  const rowBottoms =
+    row.includes('pant') ||
+    row.includes('jean') ||
+    row.includes('short') ||
+    row.includes('skirt');
+  const catTop =
+    (cat.includes('shirt') && !cat.includes('sweatshirt')) ||
+    cat.includes('t-shirt') ||
+    (/\btee\b/.test(cat) && !cat.includes('sweater'));
+  if (rowBottoms && catTop) return true;
+  return false;
 }
 
 function resolveShopifyCategoryWithSuggest(
@@ -666,6 +719,78 @@ function genderMatches(rowGender: string, urlGender: 'men' | 'women' | 'kids' | 
   return g === urlGender;
 }
 
+/** Companion pieces named in PDP copy (“wear with a tee”) — not the product itself. */
+const STYLING_COMPANION_KEYWORDS = new Set([
+  'tee',
+  't-shirt',
+  'shirt',
+  'shirts',
+  'blouse',
+  'blazer',
+  'jacket',
+  'coat',
+  'sweater',
+  'sweaters',
+  'swtr',
+  'hoodie',
+  'cardigan',
+  'sneaker',
+  'shoe',
+  'boot',
+  'trainer',
+  'heel',
+  'skirt',
+  'dress',
+  'jean',
+  'jeans',
+]);
+
+/** Remove wear-with / pair-with styling sentences before description keyword scans. */
+export function stripWearWithStylingCopy(text: string): string {
+  let t = String(text || '');
+  const patterns = [
+    /\bwears?\s+(?:it|them|this|these|those)\s+with\b[^.!?;\n]*/gi,
+    /\bwears?\s+with\b[^.!?;\n]*/gi,
+    /\bpair(?:s|ed|ing)?\s+(?:it|them|this|these|those)?\s*with\b[^.!?;\n]*/gi,
+    /\bstyle(?:s|d)?\s+(?:it|them|this|these|those)?\s*with\b[^.!?;\n]*/gi,
+    /\blayer(?:s|ed|ing)?\s+(?:over|under|beneath|on)\b[^.!?;\n]*/gi,
+    /\b(?:perfect|great|ideal)\s+with\b[^.!?;\n]*/gi,
+    /\b(?:works?|work)\s+with\b[^.!?;\n]*/gi,
+  ];
+  for (const re of patterns) t = t.replace(re, ' ');
+  return t.replace(/\s{2,}/g, ' ').trim();
+}
+
+function descriptionSliceFromSearch(searchText: string, url: string, titleOnly: string): string {
+  let d = searchText;
+  const u = url.trim();
+  const title = titleOnly.trim();
+  if (u && d.includes(u)) d = d.replace(u, ' ');
+  if (title && d.includes(title)) d = d.replace(title, ' ');
+  return d.trim();
+}
+
+function keywordSearchHay(
+  matchWhere: string,
+  searchText: string,
+  url: string,
+  titleOnly: string,
+  keyword: string,
+): string {
+  const where = (matchWhere || 'any').toLowerCase();
+  if (where === 'url') return url.toLowerCase();
+  if (where === 'title') return titleOnly.toLowerCase();
+  const kw = keyword.trim().toLowerCase();
+  const garmentHay = `${url} ${titleOnly}`.toLowerCase();
+  if (!STYLING_COMPANION_KEYWORDS.has(kw)) {
+    return `${searchText} ${url}`.toLowerCase();
+  }
+  const descHay = stripWearWithStylingCopy(
+    descriptionSliceFromSearch(searchText, url, titleOnly),
+  );
+  return `${garmentHay} ${descHay} ${url}`.toLowerCase().replace(/\s{2,}/g, ' ');
+}
+
 function keywordMatches(
   keyword: string,
   matchWhere: string,
@@ -676,12 +801,7 @@ function keywordMatches(
   const kw = keyword.trim().toLowerCase();
   if (!kw) return false;
   const where = (matchWhere || 'any').toLowerCase();
-  const hay =
-    where === 'url'
-      ? url.toLowerCase()
-      : where === 'title'
-        ? titleOnly.toLowerCase()
-        : `${searchText} ${url}`.toLowerCase();
+  const hay = keywordSearchHay(where, searchText, url, titleOnly, keyword);
 
   // "short" in lookup tables must not match short-sleeve shirts (Everlane linen-ss-shirt, titles).
   if (kw === 'short') {
@@ -697,6 +817,13 @@ function keywordMatches(
       return /(?:^|\/|-)dress(?:es)?(?:-|\?|$|\/)/.test(hayDress) || hayDress.includes('/dresses/');
     }
     return /\bdress(?:es)?\b/.test(hayDress);
+  }
+
+  // Denim vests / gilets (US Edwin Denim Look Vest) — not jeans or womens-bottoms.
+  if (kw === 'denim' || kw === 'jean' || kw === 'jeans') {
+    const garment = `${url} ${titleOnly}`.toLowerCase();
+    if (slugOrTitleLooksLikeVest(url, titleOnly)) return false;
+    if (/\b(jacket|blazer|coat|trucker)\b/.test(garment)) return false;
   }
 
   // Fleece fabric in sweatpants/joggers is not a fleece jacket (MATE, Everlane lounge).
@@ -805,6 +932,41 @@ function isJeanCategory(productCategory: string, url: string) {
   return cat.includes('jean') || (cat.includes('denim') && /\/jeans?\//.test(u));
 }
 
+function isShortsGarment(productCategory: string, url: string): boolean {
+  const cat = productCategory.toLowerCase();
+  const u = url.toLowerCase();
+  return (
+    (cat.includes('short') && !cat.includes('shirt') && !cat.includes('sleeve')) ||
+    (/\bshorts\b/.test(u) && !u.includes('short-sleeve') && !u.includes('shortsleeve'))
+  );
+}
+
+/** Pants/trousers/chinos/joggers — not jeans, skirts, or shorts. */
+function isPantsGarmentCategory(
+  productCategory: string,
+  url: string,
+  collectionHandle = '',
+): boolean {
+  const cat = productCategory.toLowerCase();
+  const coll = collectionHandle.toLowerCase();
+  const u = url.toLowerCase();
+  if (isJeanCategory(productCategory, url)) return false;
+  if (/\bshirt\b/.test(cat) && !cat.includes('sweatshirt')) return false;
+  if (cat.includes('skirt') || isShortsGarment(productCategory, url)) return false;
+  return (
+    cat.includes('pant') ||
+    cat.includes('trouser') ||
+    cat.includes('chino') ||
+    cat.includes('legging') ||
+    coll === 'mens-pants' ||
+    coll === 'mens-bottoms' ||
+    (coll.includes('bottoms') && !coll.includes('skirts')) ||
+    /\/pant/.test(u) ||
+    /womens-.*-pant/.test(u) ||
+    (/\bpants\b/.test(u) && !/\bshorts\b/.test(u))
+  );
+}
+
 /** Alpha or numeric pants / skirts / shorts — not woven shirts (uk-shirts fallback). */
 function isBottomsGarmentCategory(
   productCategory: string,
@@ -816,16 +978,10 @@ function isBottomsGarmentCategory(
   const u = url.toLowerCase();
   if (isJeanCategory(productCategory, url)) return false;
   if (/\bshirt\b/.test(cat) && !cat.includes('sweatshirt')) return false;
-  const shorts =
-    (cat.includes('short') && !cat.includes('shirt') && !cat.includes('sleeve')) ||
-    (/\bshorts\b/.test(u) && !u.includes('short-sleeve') && !u.includes('shortsleeve'));
   return (
-    cat.includes('pant') ||
-    cat.includes('trouser') ||
-    cat.includes('chino') ||
-    cat.includes('legging') ||
+    isPantsGarmentCategory(productCategory, url, collectionHandle) ||
     cat.includes('skirt') ||
-    shorts ||
+    isShortsGarment(productCategory, url) ||
     coll.includes('bottoms') ||
     coll === 'mens-pants' ||
     coll === 'mens-bottoms' ||
@@ -914,7 +1070,16 @@ function resolveVariantPreset(
 
   if (
     (profile === 'clothing_alpha' || profile === 'clothing_numeric') &&
-    isBottomsGarmentCategory(productCategory, url, collectionHandle)
+    isPantsGarmentCategory(productCategory, url, collectionHandle)
+  ) {
+    const pants = variantPresetRow(variants, 'uk-pants');
+    if (pants) return pants;
+  }
+
+  if (
+    (profile === 'clothing_alpha' || profile === 'clothing_numeric') &&
+    isBottomsGarmentCategory(productCategory, url, collectionHandle) &&
+    !isPantsGarmentCategory(productCategory, url, collectionHandle)
   ) {
     const trousers = variantPresetRow(variants, 'uk-trousers');
     if (trousers) return trousers;
@@ -968,6 +1133,26 @@ function resolveVariantPreset(
     option3Name: pick.option3_name || '',
     option3Values: pick.option3_values || '',
   };
+}
+
+function slugOrTitleLooksLikeVest(url: string, titleOnly = ''): boolean {
+  const u = url.toLowerCase();
+  const garment = `${u} ${titleOnly}`.toLowerCase();
+  return (
+    /(?:^|\/|-)vest(?:-|$|\?)/.test(u) ||
+    /\bgilet\b/.test(garment) ||
+    /\bvest\b/.test(garment)
+  );
+}
+
+/** Denim in slug/title without jacket/vest/trucker cues — usually jeans, not outerwear. */
+function isDenimBottomsContext(url: string, titleOnly = ''): boolean {
+  const u = url.toLowerCase();
+  if (slugOrTitleLooksLikeVest(url, titleOnly)) return false;
+  if (u.includes('trucker')) return false;
+  const garment = `${u} ${titleOnly}`.toLowerCase();
+  if (/\b(jacket|blazer|coat)\b/.test(garment)) return false;
+  return /\b(jean|jeans|denim)\b/.test(garment);
 }
 
 function applyUrlCategoryHints(
@@ -1064,8 +1249,19 @@ function applyUrlCategoryHints(
       };
     }
   }
+  if (slugOrTitleLooksLikeVest(url)) {
+    const women =
+      lookupGender === 'women' ||
+      (u.includes('women') && !u.includes('mens')) ||
+      (!lookupGender && !/\bmens?\b/.test(u));
+    return {
+      product_type: women ? 'Women > Outerwear > Jacket' : 'Men > Outerwear > Jacket',
+      variant_profile: 'clothing_alpha',
+      collection_handle: women ? 'womens-outerwear' : 'mens-outerwear',
+    };
+  }
   if (lookupGender === 'men' && !/\bwomen'?s?\b/.test(u)) {
-    if (/\b(jean|jeans|denim)\b/.test(u) && !u.includes('trucker')) {
+    if (isDenimBottomsContext(url)) {
       return {
         product_type: 'Men > Jeans > Straight',
         variant_profile: 'clothing_numeric',
@@ -1081,7 +1277,7 @@ function applyUrlCategoryHints(
     }
   }
   if (lookupGender === 'women' && !/\bmens?\b/.test(u)) {
-    if (/\b(jean|jeans|denim)\b/.test(u) && !u.includes('trucker')) {
+    if (isDenimBottomsContext(url)) {
       return {
         product_type: 'Women > Jeans > Straight',
         variant_profile: 'clothing_numeric',
@@ -1179,7 +1375,13 @@ function resolvePromptId(
         u.includes('trucker') ||
         /(?:^|[-/])jkt(?:[-/]|$)/.test(u) ||
         u.includes('otwr'))) ||
-    (isWomen && !cat.includes('sweater') && (cat.includes('blazer') || cat.includes('jacket') || cat.includes('coat')))
+    (isWomen &&
+      !cat.includes('sweater') &&
+      (cat.includes('blazer') ||
+        cat.includes('jacket') ||
+        cat.includes('coat') ||
+        cat.includes('vest') ||
+        /(?:^|\/|-)vest(?:-|$|\?)/.test(u)))
   ) {
     return isWomen ? 'womens-outerwear-qa90' : 'mens-outerwear-qa90';
   }
@@ -1445,8 +1647,15 @@ export async function computeProductEnrichment(
     prompts['Prompt Description'] =
       `${base}\n\nUniversal Standard copy facts: ${usFacts.join(' ')}`.trim();
   }
+  let taxonomyTypeRow: Record<string, string> | null = typeRow;
+  if (productTypeRowConflictsWithCategory(typeRow, productCategory)) {
+    taxonomyTypeRow = typeRowUrlTitle;
+    if (productTypeRowConflictsWithCategory(taxonomyTypeRow, productCategory)) {
+      taxonomyTypeRow = null;
+    }
+  }
   const taxonomy = resolveShopifyCategoryWithSuggest(
-    typeRow,
+    taxonomyTypeRow,
     productCategory,
     url,
     taxonomySearchText,

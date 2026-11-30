@@ -47,10 +47,10 @@ const title = 'Controlled Desires Long Sleeve Blouse';
   assert.equal(matePant.matched.promptId, 'womens-trouser-qa90');
   assert.equal(
     matePant.enrichment['Variant preset ID'],
-    'uk-trousers',
+    'uk-pants',
     'women’s pants should not use uk-shirts',
   );
-  assert.equal(matePant.enrichment['Disclosure preset ID'], 'uk-trousers');
+  assert.equal(matePant.enrichment['Disclosure preset ID'], 'uk-pants');
 
   const everlaneBarrel =
     'https://www.everlane.com/products/womens-anywhere-barrel-pant-black';
@@ -59,8 +59,8 @@ const title = 'Controlled Desires Long Sleeve Blouse';
     title: 'The Anywhere Barrel Pant | Black',
   });
   assert.equal(everlaneBarrelPack.enrichment.Collection, 'womens-bottoms');
-  assert.equal(everlaneBarrelPack.enrichment['Variant preset ID'], 'uk-trousers');
-  assert.equal(everlaneBarrelPack.enrichment['Disclosure preset ID'], 'uk-trousers');
+  assert.equal(everlaneBarrelPack.enrichment['Variant preset ID'], 'uk-pants');
+  assert.equal(everlaneBarrelPack.enrichment['Disclosure preset ID'], 'uk-pants');
   assert.equal(everlaneBarrelPack.matched.promptId, 'womens-trouser-qa90');
 
   const usUrl =
