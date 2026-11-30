@@ -35,8 +35,8 @@ export function QualityTab() {
   const [configured, setConfigured] = useState(true);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
-  const [vendorFilter, setVendorFilter] = useState('');
-  const [issueFilter, setIssueFilter] = useState('');
+  const [vendorFilter, setVendorFilter] = useState('all');
+  const [issueFilter, setIssueFilter] = useState('all');
   const [copyNote, setCopyNote] = useState<string | null>(null);
   const [expandedCluster, setExpandedCluster] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>('newest');
@@ -64,12 +64,23 @@ export function QualityTab() {
     load();
   }, [load]);
 
+  const vendorOptions = useMemo(() => {
+    if (!data?.items?.length) return [];
+    const counts = new Map<string, number>();
+    for (const row of data.items) {
+      const v = String(row.vendor || '').trim();
+      if (!v || v === '—') continue;
+      counts.set(v, (counts.get(v) ?? 0) + 1);
+    }
+    return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  }, [data]);
+
   const items = useMemo(() => {
     if (!data?.items) return [];
     return data.items
       .filter((row) => {
-        if (vendorFilter && !row.vendor.toLowerCase().includes(vendorFilter.toLowerCase())) return false;
-        if (issueFilter && row.issueType !== issueFilter) return false;
+        if (vendorFilter !== 'all' && row.vendor !== vendorFilter) return false;
+        if (issueFilter !== 'all' && row.issueType !== issueFilter) return false;
         return true;
       })
       .sort((a, b) => b.finishedAt.localeCompare(a.finishedAt));
@@ -78,8 +89,8 @@ export function QualityTab() {
   const clusters = useMemo(() => {
     if (!data?.clusters) return [];
     return data.clusters.filter((c) => {
-      if (vendorFilter && !c.vendor.toLowerCase().includes(vendorFilter.toLowerCase())) return false;
-      if (issueFilter && c.issueType !== issueFilter) return false;
+      if (vendorFilter !== 'all' && c.vendor !== vendorFilter) return false;
+      if (issueFilter !== 'all' && c.issueType !== issueFilter) return false;
       return true;
     });
   }, [data, vendorFilter, issueFilter]);
@@ -207,24 +218,32 @@ export function QualityTab() {
             (latest PASS): {data.resolvedPassCount}
           </div>
 
-          <div className={styles.historyToolbar} style={{ marginTop: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-            <label className={styles.batchAudienceSelect}>
-              <span className={styles.statusHintMuted}>Vendor contains</span>
-              <input
-                className={styles.historyNavSearch}
+          <div className={styles.analyticsFilters} style={{ marginTop: '0.75rem' }}>
+            <label className={styles.analyticsFilterField}>
+              Vendor
+              <select
+                className={styles.portalSelect}
                 value={vendorFilter}
                 onChange={(e) => setVendorFilter(e.target.value)}
-                placeholder="Everlane"
-              />
+                aria-label="Filter by vendor"
+              >
+                <option value="all">All vendors</option>
+                {vendorOptions.map(([name, count]) => (
+                  <option key={name} value={name}>
+                    {name} ({count})
+                  </option>
+                ))}
+              </select>
             </label>
-            <label className={styles.batchAudienceSelect}>
-              <span className={styles.statusHintMuted}>Issue type</span>
+            <label className={styles.analyticsFilterField}>
+              Issue type
               <select
-                className={styles.historyNavSearch}
+                className={styles.portalSelect}
                 value={issueFilter}
                 onChange={(e) => setIssueFilter(e.target.value)}
+                aria-label="Filter by issue type"
               >
-                <option value="">All</option>
+                <option value="all">All issues</option>
                 <option value="KMS_ROUTE">Preload mismatch</option>
                 <option value="KMS_CONFLICT">Conflicting setup</option>
                 <option value="COPY_FAIL">Copy too similar</option>
@@ -234,6 +253,8 @@ export function QualityTab() {
                 <option value="OTHER">Other</option>
               </select>
             </label>
+          </div>
+          <div className={styles.historyToolbar} style={{ marginTop: '0.65rem' }}>
             <div className={styles.historyToolbarActions}>
               <button
                 type="button"
