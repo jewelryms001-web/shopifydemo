@@ -57,10 +57,12 @@ export function universalStandardCopyFacts(
     (/\bcupro\b/.test(hay) && /\bwide[- ]leg\b/.test(hay) && /\bpant/.test(hay))
   ) {
     facts.push(
-      'Perfect Palais cooling cupro wide leg pant: cupro fabric and wide leg when factual — UK listing may say trousers; do not stack the same title words as the US PDP.',
+      'Perfect Palais cooling cupro wide leg pant: title must name cupro or cooling cupro and wide leg — UK listing may say trousers; not generic comfort-only titles.',
       'FORBIDDEN title mirrors: "Cooling Cupro Wide Leg Trousers in Black" or any title repeating "Cooling Cupro Wide Leg" + trousers/pant + colour (title Jaccard under 45%).',
       'New title structure — do not lead with the full "Perfect Palais" product name spine from source.',
-      'FORBIDDEN description: "cool breeze on your tropical vacation", "Flowy, airy, and elegant", "smooth as silk", "button-downs to tanks and tees", "cooling cupro is as smooth" — paraphrase drape and breathability.',
+      'Body must state cooling cupro and wide leg silhouette; FORBIDDEN vague-only copy ("premium fabric", "ultimate comfort", "breezy feel") with no cupro.',
+      'FORBIDDEN description chains: "cool breeze on your tropical vacation", "Flowy, airy, and elegant", "smooth as silk", "cooling cupro is as smooth" — paraphrase drape and breathability.',
+      'Styling "wear with button-downs, tanks, tees" is pairing advice — not the product type; do not drop cupro to describe tees.',
       'No 6+ consecutive words from Source Title or Source Description.',
     );
   }
