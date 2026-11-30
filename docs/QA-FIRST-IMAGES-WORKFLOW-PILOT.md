@@ -6,8 +6,8 @@ This pilot file changes order only:
 
 | Phase | When | What runs |
 | --- | --- | --- |
-| Copy | Always after scrape | Scrape → **download + Analyze image** → AI listing + QA (no Photoroom/mannequin) |
-| Images | **Only if QA ≥ 90 and not FAIL_COPY** | Photoroom → mannequin → sheet image URLs → Shopify build |
+| Copy | After scrape until QA pass | **Active product row** → listing **vision only** → AI listing + overlap + QA (no Photoroom/mannequin) |
+| Images | **Only after QA ≥ 90** | Re-read sheet → **Active product row** → **Has product image?** → Photoroom → mannequin → Shopify |
 | Fail | QA fail | Sheet `QA Status` updated; **no image nodes** |
 
 ## Files
@@ -45,7 +45,7 @@ If not: deactivate/delete the n8n import; production file and portal UI stay unc
 
 The first pilot revision jumped straight from scrape to **AI write listing** without **Analyze image**. Listing then leaned on scraped Title/Description and echoed competitor phrases (e.g. Everlane henley: “three-quarter raglan sleeves”, “six-button placket”) → **FAIL_COPY** even when production passed.
 
-The rebuilt pilot runs **Download image for vision → Analyze image** before listing, then **QA-first route after vision** (stub ran + sheet not PASS yet → listing; otherwise mannequin).
+The pilot runs **listing vision before Photoroom**: **QA-first listing copy only?** (true) → vision → listing; (false) after QA pass → **Has product image?** (production image path). **Mannequin** is not wired as a parallel sibling of listing on the same vision hop — it runs only on the post-QA Photoroom → Analyze → **QA-first copy phase?** false branch.
 
 **n8n error “AI write listing hasn't been executed”:** the old IF checked `$json.qa_first_copy_phase` after Analyze, but vision output drops that flag — the run jumped to mannequin first. Re-import the latest pilot JSON after #257 (or rebuild with `build-qa-first-images-workflow.py`).
 

@@ -141,6 +141,41 @@ def patch_overlap_single_item(wf: dict) -> None:
     node["parameters"]["mode"] = "runOnceForAllItems"
 
 
+def patch_active_product_row_post_qa_reread(wf: dict) -> None:
+    """After QA pass, Re-read sheet row → Active product row must see PASS + listing on sheet."""
+    node = find_node(wf, "Active product row")
+    code = node["parameters"]["jsCode"]
+    needle = "const resolvedImage = pickImageUrl(merged);"
+    injection = """try {
+  const postQaSheet = $('Re-read sheet row').first().json;
+  merged = overlaySheetFormulas(merged, postQaSheet);
+  const qaCols = [
+    'QA Status',
+    'AI Score',
+    'Title',
+    'Description',
+    'Tags',
+    'SEO title',
+    'SEO description',
+    'Image alt text',
+    'Source Title',
+    'Source Description',
+    'Overlap Status',
+    'Batch run',
+    'Image views status',
+  ];
+  for (const key of qaCols) {
+    const v = postQaSheet[key];
+    if (v !== undefined && v !== null && String(v).trim() !== '') merged[key] = v;
+  }
+} catch { /* listing phase — Re-read sheet row after QA did not run */ }
+
+const resolvedImage = pickImageUrl(merged);"""
+    if needle not in code:
+        raise RuntimeError("Active product row: expected pickImageUrl anchor")
+    node["parameters"]["jsCode"] = code.replace(needle, injection)
+
+
 def patch_merge_refreshed_lookup(wf: dict, reread_after_images: str) -> None:
     node = find_node(wf, "Merge refreshed lookup")
     code = node["parameters"]["jsCode"]
@@ -226,6 +261,35 @@ def main() -> None:
         "name": "Collapse listing items",
     }
 
+    stub_route_if = {
+        "parameters": {
+            "conditions": {
+                "options": {
+                    "caseSensitive": True,
+                    "leftValue": "",
+                    "typeValidation": "loose",
+                    "version": 3,
+                },
+                "conditions": [
+                    {
+                        "id": "qa-first-stub-copy",
+                        "leftValue": "={{ $json.qa_first_copy_phase === true }}",
+                        "rightValue": "",
+                        "operator": {"type": "boolean", "operation": "true", "singleValue": True},
+                    }
+                ],
+                "combinator": "and",
+            },
+            "looseTypeValidation": True,
+            "options": {},
+        },
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [-980, 0],
+        "id": new_id(),
+        "name": "QA-first listing copy only?",
+    }
+
     route_if = {
         "parameters": {
             "conditions": {
@@ -259,9 +323,10 @@ def main() -> None:
         "parameters": {
             "content": "## QA-first images (pilot)\n\n"
             "**Import this workflow in n8n** — do not replace production `PortalShopiProAddV5.10.7` until validated.\n\n"
-            "1. **Copy/QA first** — scrape → download + **vision only** → AI listing → QA (no Photoroom, no mannequin).\n"
-            "2. **On QA FAIL** — sheet updated; **no Photoroom/mannequin** spend.\n"
-            "3. **On QA PASS** — re-read row → full image pipeline → sheet image columns → Shopify build.\n\n"
+            "1. **Copy/QA first** — scrape → **Active product row** → listing vision → AI write → overlap → QA (no Photoroom/mannequin).\n"
+            "2. **On QA FAIL** — sheet updated; **no image spend**.\n"
+            "3. **On QA PASS** — re-read row → **Active product row** → **Has product image?** (production Photoroom path) → mannequin → Shopify.\n"
+            "Mannequin is **not** a parallel branch next to listing — it runs only after QA pass on the image pipeline.\n\n"
             "Portal UI messages stay unchanged until this pilot succeeds."
         },
         "type": "n8n-nodes-base.stickyNote",
@@ -272,27 +337,42 @@ def main() -> None:
     }
 
     wf["nodes"].extend(
-        [stub_node, reread_after, update_images, route_code, route_if, limit_listing, collapse_listing, sticky]
+        [
+            stub_node,
+            reread_after,
+            update_images,
+            route_code,
+            stub_route_if,
+            route_if,
+            limit_listing,
+            collapse_listing,
+            sticky,
+        ]
     )
 
     patch_update_sheet_qa_score(wf)
+    patch_active_product_row_post_qa_reread(wf)
     patch_merge_refreshed_lookup(wf, "Re-read sheet row after QA images")
     patch_build_shopify_listing_fallback(wf)
     patch_overlap_single_item(wf)
 
     conns = wf["connections"]
 
-    # Pre-QA: vision for listing quality, skip Photoroom/mannequin until QA pass
+    # Pre-QA listing vs post-QA images — same nodes, sequential phases (not parallel IF branches)
     connect(conns, "Active product row", "QA-first scrape image stub")
-    connect(conns, "QA-first scrape image stub", "Download image for vision")
+    connect(conns, "QA-first scrape image stub", "QA-first listing copy only?")
+    connect(conns, "QA-first listing copy only?", "Download image for vision", output_index=0)
+    connect(conns, "QA-first listing copy only?", "Has product image?", output_index=1)
+
     connect(conns, "Analyze image", "QA-first route after vision")
     connect(conns, "QA-first route after vision", "QA-first copy phase?")
     connect(conns, "QA-first copy phase?", "Single listing item", output_index=0)
     connect(conns, "Single listing item", "Collapse listing items")
     connect(conns, "Collapse listing items", "AI write listing")
+    # Mannequin only after QA pass — vision on Photoroom path sets routeToListing false
     connect(conns, "QA-first copy phase?", "Build mannequin view jobs", output_index=1)
 
-    # Post-QA pass: images then Shopify
+    # Post-QA pass: refresh Active row from sheet, then production image pipeline
     connect(conns, "Re-read sheet row", "Active product row")
     connect(conns, "Resolve product image", "Update sheet post-QA image URLs")
     connect(conns, "Update sheet post-QA image URLs", "Re-read sheet row after QA images")
