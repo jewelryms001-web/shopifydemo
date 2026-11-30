@@ -17,11 +17,15 @@ import {
 import { pipelineIcon } from '@/lib/pipeline-icons';
 import {
   clearActiveJob,
+  clearAllRunWatchState,
   clearRunSnapshot,
+  markWatchedJobOutcome,
   readActiveJob,
+  readResumeJob,
   readRunSnapshot,
-  writeActiveJob,
+  readWatchedJob,
   writeRunSnapshot,
+  writeWatchedJob,
 } from '@/lib/portal-session';
 import type { AudienceChoice } from '@/lib/audience-gender';
 import { AudiencePicker, audienceGenderForApi, type PeekSuggestion } from './AudiencePicker';
@@ -501,9 +505,15 @@ export function ProductTab() {
     );
   }, []);
 
+  const finishWatch = useCallback((jobId: string, targetUrl: string, outcome: 'complete' | 'failed') => {
+    const startedAt = readWatchedJob()?.startedAt || new Date().toISOString();
+    markWatchedJobOutcome({ jobId, url: targetUrl, startedAt }, outcome);
+    clearActiveJob();
+  }, []);
+
   function clearBrowserTabRunCache() {
     clearRunSnapshot();
-    clearActiveJob();
+    clearAllRunWatchState();
     pollCancelledRef.current = false;
     currentPollingJobIdRef.current = null;
     setHasSavedRun(false);
@@ -553,7 +563,7 @@ export function ProductTab() {
               : {}),
           });
           setHasSavedRun(true);
-          clearActiveJob();
+          finishWatch(jobId, url.trim(), 'complete');
           if (data.pollRecovered) {
             setStatusHint(
               'Run finished on sheet — portal synced History after a brief server timeout (no action needed).',
@@ -562,7 +572,7 @@ export function ProductTab() {
           return p;
         }
         if (data.status === 'failed') {
-          clearActiveJob();
+          finishWatch(jobId, url.trim(), 'failed');
           const failProduct = data.product as ProductRecord | undefined;
           if (failProduct) {
             setProduct(failProduct);
@@ -597,16 +607,16 @@ export function ProductTab() {
         'Still waiting for the Shopify link. Use Refresh sheet or History — if QA is PASS, you can RETRY and keep Generated Image URL on the row.',
       );
     },
-    [applyPollPayload, url],
+    [applyPollPayload, finishWatch, url],
   );
 
   useEffect(() => {
     if (mode !== 'n8n') return;
-    const active = readActiveJob();
+    const active = readResumeJob();
     if (!active?.jobId) return;
     const ageMs = Date.now() - new Date(active.startedAt).getTime();
     if (ageMs > 15 * 60 * 1000) {
-      clearActiveJob();
+      clearAllRunWatchState();
       return;
     }
     let cancelled = false;
@@ -881,7 +891,7 @@ export function ProductTab() {
         return;
       }
       if (data.jobId) {
-        writeActiveJob({
+        writeWatchedJob({
           jobId: String(data.jobId),
           url: target,
           startedAt: new Date().toISOString(),

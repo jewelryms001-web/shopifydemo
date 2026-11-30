@@ -15,6 +15,7 @@ import { LookupsTab } from './LookupsTab';
 import { ProductTab } from './ProductTab';
 import { QaAuthBar } from './QaAuthBar';
 import { QaSignInGate } from './QaSignInGate';
+import { RunWatchBanner } from './RunWatchBanner';
 import { ThemeSettings } from './ThemeSettings';
 import styles from './portal.module.css';
 
@@ -104,6 +105,8 @@ function PortalShellInner({ activeTab }: Props) {
           )}
         </nav>
       </div>
+
+      <RunWatchBanner />
 
       <main className={styles.main}>
         {tab === 'product' && <ProductTab />}

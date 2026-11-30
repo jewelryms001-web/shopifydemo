@@ -3,7 +3,12 @@
 import { ClipboardCopy, Download, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { FailedRunCluster, FailedRunExportItem, FailedRunsExport } from '@/lib/failed-runs-export';
+import {
+  failedRunsAnalysisJson,
+  type FailedRunCluster,
+  type FailedRunExportItem,
+  type FailedRunsExport,
+} from '@/lib/failed-runs-export';
 import { portalTabHref } from '@/lib/portal-nav';
 import { formatRunFinishedLocal } from '@/lib/run-progress-ui';
 import styles from './portal.module.css';
@@ -13,6 +18,8 @@ type ExportResponse = {
   message?: string;
   export: FailedRunsExport | null;
 };
+
+type ViewMode = 'newest' | 'groups';
 
 function shortUrl(url: string) {
   try {
@@ -32,6 +39,8 @@ export function QualityTab() {
   const [issueFilter, setIssueFilter] = useState('');
   const [copyNote, setCopyNote] = useState<string | null>(null);
   const [expandedCluster, setExpandedCluster] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<ViewMode>('newest');
+  const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -47,6 +56,7 @@ export function QualityTab() {
     setConfigured(body.configured !== false);
     setMessage(body.message || null);
     setData(body.export);
+    setSelected(new Set());
     setLoading(false);
   }, []);
 
@@ -56,11 +66,13 @@ export function QualityTab() {
 
   const items = useMemo(() => {
     if (!data?.items) return [];
-    return data.items.filter((row) => {
-      if (vendorFilter && !row.vendor.toLowerCase().includes(vendorFilter.toLowerCase())) return false;
-      if (issueFilter && row.issueType !== issueFilter) return false;
-      return true;
-    });
+    return data.items
+      .filter((row) => {
+        if (vendorFilter && !row.vendor.toLowerCase().includes(vendorFilter.toLowerCase())) return false;
+        if (issueFilter && row.issueType !== issueFilter) return false;
+        return true;
+      })
+      .sort((a, b) => b.finishedAt.localeCompare(a.finishedAt));
   }, [data, vendorFilter, issueFilter]);
 
   const clusters = useMemo(() => {
@@ -76,6 +88,10 @@ export function QualityTab() {
     await navigator.clipboard.writeText(text);
     setCopyNote(label);
     setTimeout(() => setCopyNote(null), 2500);
+  }
+
+  function copyJsonRows(rows: FailedRunExportItem[], label: string) {
+    return copyText(failedRunsAnalysisJson(rows), label);
   }
 
   async function copyFailedTsv() {
@@ -97,15 +113,33 @@ export function QualityTab() {
   }
 
   function clusterRows(cluster: FailedRunCluster): FailedRunExportItem[] {
-    return items.filter((i) => i.clusterKey === cluster.clusterKey);
+    return items
+      .filter((i) => i.clusterKey === cluster.clusterKey)
+      .sort((a, b) => b.finishedAt.localeCompare(a.finishedAt));
   }
+
+  function toggleRow(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleAllVisible() {
+    if (selected.size === items.length) setSelected(new Set());
+    else setSelected(new Set(items.map((i) => i.snapshotId)));
+  }
+
+  const selectedRows = items.filter((i) => selected.has(i.snapshotId));
 
   return (
     <div className={styles.historyLayout}>
       <div className={styles.historyToolbar}>
         <p className={styles.analysisIntro}>
-          <strong>Quality</strong> — current failures from Postgres History (latest run per product URL). Resolved
-          URLs with a PASS snapshot are excluded automatically.
+          <strong>Quality</strong> — latest failure per URL from Postgres (newest first). Use{' '}
+          <strong>Copy JSON</strong> to paste rows into your analysis workflow.
         </p>
         <div className={styles.historyToolbarActions}>
           <button type="button" className={styles.textToolBtn} onClick={() => load()} disabled={loading}>
@@ -114,16 +148,31 @@ export function QualityTab() {
           <button
             type="button"
             className={styles.textToolBtn}
-            onClick={() => copyFailedTsv().catch((e) => setCopyNote(e.message))}
-            disabled={!data?.currentFailureCount}
+            onClick={() =>
+              copyJsonRows(
+                selectedRows.length ? selectedRows : items,
+                selectedRows.length
+                  ? `Copied JSON (${selectedRows.length} selected)`
+                  : `Copied JSON (${items.length} failures)`,
+              ).catch((e) => setCopyNote(e.message))
+            }
+            disabled={!items.length}
           >
-            <ClipboardCopy size={16} aria-hidden /> Copy rows
+            <ClipboardCopy size={16} aria-hidden /> Copy JSON
+          </button>
+          <button
+            type="button"
+            className={styles.textToolBtn}
+            onClick={() => copyFailedTsv().catch((e) => setCopyNote(e.message))}
+            disabled={!items.length}
+          >
+            <ClipboardCopy size={16} aria-hidden /> Copy TSV
           </button>
           <button
             type="button"
             className={styles.textToolBtn}
             onClick={() => copyClusterSummary().catch((e) => setCopyNote(e.message))}
-            disabled={!data?.clusters.length}
+            disabled={!clusters.length}
           >
             <ClipboardCopy size={16} aria-hidden /> Copy summary
           </button>
@@ -131,12 +180,12 @@ export function QualityTab() {
             type="button"
             className={styles.textToolBtn}
             onClick={() => download('csv')}
-            disabled={!data?.currentFailureCount}
+            disabled={!items.length}
           >
             <Download size={16} aria-hidden /> CSV
           </button>
           <button type="button" className={styles.textToolBtn} onClick={() => download('json')} disabled={!data}>
-            <Download size={16} aria-hidden /> JSON
+            <Download size={16} aria-hidden /> JSON file
           </button>
         </div>
       </div>
@@ -153,11 +202,12 @@ export function QualityTab() {
       {data && (
         <>
           <div className={styles.modeBannerMuted}>
-            Current failures: <strong>{data.currentFailureCount}</strong> · URLs tracked: {data.uniqueUrls} ·
-            Latest PASS (resolved): {data.resolvedPassCount} · Clusters: {data.clusters.length}
+            Open failures: <strong>{items.length}</strong>
+            {items.length !== data.currentFailureCount ? ` (of ${data.currentFailureCount} total)` : ''} · Resolved
+            (latest PASS): {data.resolvedPassCount}
           </div>
 
-          <div className={styles.historyToolbar} style={{ marginTop: '0.75rem' }}>
+          <div className={styles.historyToolbar} style={{ marginTop: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
             <label className={styles.batchAudienceSelect}>
               <span className={styles.statusHintMuted}>Vendor contains</span>
               <input
@@ -170,7 +220,7 @@ export function QualityTab() {
             <label className={styles.batchAudienceSelect}>
               <span className={styles.statusHintMuted}>Issue type</span>
               <select
-                className={styles.batchAudienceSelect}
+                className={styles.historyNavSearch}
                 value={issueFilter}
                 onChange={(e) => setIssueFilter(e.target.value)}
               >
@@ -184,84 +234,140 @@ export function QualityTab() {
                 <option value="OTHER">Other</option>
               </select>
             </label>
+            <div className={styles.historyToolbarActions}>
+              <button
+                type="button"
+                className={viewMode === 'newest' ? styles.tabActive : styles.textToolBtn}
+                onClick={() => setViewMode('newest')}
+              >
+                Newest first
+              </button>
+              <button
+                type="button"
+                className={viewMode === 'groups' ? styles.tabActive : styles.textToolBtn}
+                onClick={() => setViewMode('groups')}
+              >
+                Issue groups
+              </button>
+            </div>
           </div>
 
-          <div className={styles.historyMain} style={{ marginTop: '1rem' }}>
-            <h3 className={styles.historyNavTitle}>Issue groups</h3>
-            {clusters.length === 0 ? (
-              <p className={styles.statusHintMuted}>No failures match filters — good for demo.</p>
-            ) : (
-              <ul className={styles.historyNavList}>
-                {clusters.map((c) => (
-                  <li key={c.clusterKey}>
-                    <button
-                      type="button"
-                      className={styles.textToolBtn}
-                      style={{ width: '100%', textAlign: 'left', marginBottom: '0.35rem' }}
-                      onClick={() => setExpandedCluster(expandedCluster === c.clusterKey ? null : c.clusterKey)}
-                    >
-                      <strong>{c.issueTypeLabel}</strong> — {c.vendor} · {c.promptId} ({c.count})
-                    </button>
-                    {expandedCluster === c.clusterKey && (
-                      <div className={styles.modeBannerMuted} style={{ marginBottom: '1rem' }}>
-                        <p>
-                          Source: {c.exampleSourceTitle || '—'}
-                          <br />
-                          Generated: {c.exampleGeneratedTitle || '—'}
-                        </p>
-                        {c.exampleQaIssues && <p>QA: {c.exampleQaIssues}</p>}
-                        <ul className={styles.historyNavList}>
-                          {clusterRows(c).map((row) => (
-                            <li key={row.snapshotId}>
-                              <Link href={portalTabHref('history', { url: row.productUrl })}>
-                                {shortUrl(row.productUrl)}
-                              </Link>
-                              {' · '}
-                              {row.qaStatus}
-                              {row.aiScore != null ? ` · ${row.aiScore}` : ''}
-                              {' · '}
-                              {formatRunFinishedLocal(row.finishedAt)}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
+          {viewMode === 'newest' && (
+            <div className={styles.historyMain} style={{ marginTop: '1rem' }}>
+              <h3 className={styles.historyNavTitle}>Newest failures</h3>
+              {items.length === 0 ? (
+                <p className={styles.statusHintMuted}>No failures match filters.</p>
+              ) : (
+                <table className={styles.lookupTable} style={{ width: '100%', fontSize: '0.9rem' }}>
+                  <thead>
+                    <tr>
+                      <th>
+                        <input
+                          type="checkbox"
+                          checked={selected.size === items.length && items.length > 0}
+                          onChange={toggleAllVisible}
+                          aria-label="Select all visible rows"
+                        />
+                      </th>
+                      <th>When</th>
+                      <th>URL</th>
+                      <th>Issue</th>
+                      <th>QA</th>
+                      <th>Prompt</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {items.map((row) => (
+                      <tr key={row.snapshotId}>
+                        <td>
+                          <input
+                            type="checkbox"
+                            checked={selected.has(row.snapshotId)}
+                            onChange={() => toggleRow(row.snapshotId)}
+                            aria-label={`Select ${shortUrl(row.productUrl)}`}
+                          />
+                        </td>
+                        <td className={styles.statusHintMuted}>{formatRunFinishedLocal(row.finishedAt)}</td>
+                        <td>
+                          <Link href={portalTabHref('history', { url: row.productUrl })} title={row.productUrl}>
+                            {shortUrl(row.productUrl)}
+                          </Link>
+                          <div className={styles.statusHintMuted}>{row.vendor}</div>
+                        </td>
+                        <td>{row.issueTypeLabel}</td>
+                        <td>
+                          {row.qaStatus}
+                          {row.aiScore != null ? ` · ${row.aiScore}` : ''}
+                        </td>
+                        <td className={styles.statusHintMuted}>{row.promptId}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          )}
 
-            <h3 className={styles.historyNavTitle} style={{ marginTop: '1.5rem' }}>
-              All current failures
-            </h3>
-            <table className={styles.lookupTable} style={{ width: '100%', fontSize: '0.9rem' }}>
-              <thead>
-                <tr>
-                  <th>URL</th>
-                  <th>Vendor</th>
-                  <th>Prompt</th>
-                  <th>QA</th>
-                  <th>Issue</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((row) => (
-                  <tr key={row.snapshotId}>
-                    <td>
-                      <Link href={portalTabHref('history', { url: row.productUrl })}>{shortUrl(row.productUrl)}</Link>
-                    </td>
-                    <td>{row.vendor}</td>
-                    <td>{row.promptId}</td>
-                    <td>
-                      {row.qaStatus}
-                      {row.aiScore != null ? ` (${row.aiScore})` : ''}
-                    </td>
-                    <td>{row.issueTypeLabel}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {viewMode === 'groups' && (
+            <div className={styles.historyMain} style={{ marginTop: '1rem' }}>
+              <h3 className={styles.historyNavTitle}>Issue groups (newest group first)</h3>
+              {clusters.length === 0 ? (
+                <p className={styles.statusHintMuted}>No failures match filters.</p>
+              ) : (
+                <ul className={styles.historyNavList}>
+                  {clusters.map((c) => {
+                    const rows = clusterRows(c);
+                    return (
+                      <li key={c.clusterKey} style={{ marginBottom: '0.75rem' }}>
+                        <button
+                          type="button"
+                          className={styles.textToolBtn}
+                          style={{ width: '100%', textAlign: 'left' }}
+                          onClick={() =>
+                            setExpandedCluster(expandedCluster === c.clusterKey ? null : c.clusterKey)
+                          }
+                        >
+                          <strong>{c.issueTypeLabel}</strong> · {c.vendor} · {c.promptId} ({c.count}) — latest{' '}
+                          {formatRunFinishedLocal(c.newestFinishedAt)}
+                        </button>
+                        {expandedCluster === c.clusterKey && (
+                          <div className={styles.modeBannerMuted} style={{ marginTop: '0.35rem' }}>
+                            <p style={{ margin: '0 0 0.5rem' }}>
+                              Source: {c.exampleSourceTitle || '—'}
+                              <br />
+                              Generated: {c.exampleGeneratedTitle || '—'}
+                            </p>
+                            {c.exampleQaIssues && <p style={{ margin: '0 0 0.5rem' }}>QA: {c.exampleQaIssues}</p>}
+                            <button
+                              type="button"
+                              className={styles.textToolBtn}
+                              onClick={() =>
+                                copyJsonRows(rows, `Copied JSON for group (${rows.length})`).catch((e) =>
+                                  setCopyNote(e.message),
+                                )
+                              }
+                            >
+                              <ClipboardCopy size={14} aria-hidden /> Copy JSON for this group
+                            </button>
+                            <ul className={styles.historyNavList} style={{ marginTop: '0.5rem' }}>
+                              {rows.map((row) => (
+                                <li key={row.snapshotId}>
+                                  {formatRunFinishedLocal(row.finishedAt)} —{' '}
+                                  <Link href={portalTabHref('history', { url: row.productUrl })}>
+                                    {shortUrl(row.productUrl)}
+                                  </Link>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          )}
         </>
       )}
     </div>

@@ -56,11 +56,54 @@ export type FailedRunCluster = {
   vendor: string;
   promptId: string;
   count: number;
+  newestFinishedAt: string;
   urls: string[];
   exampleSourceTitle: string;
   exampleGeneratedTitle: string;
   exampleQaIssues: string;
 };
+
+/** JSON bundle for offline review (e.g. paste into an analysis workflow). */
+export function failedRunsAnalysisJson(items: FailedRunExportItem[]) {
+  return JSON.stringify(
+    {
+      exportedAt: new Date().toISOString(),
+      failureCount: items.length,
+      rows: items.map((row) => ({
+        snapshotId: row.snapshotId,
+        productUrl: row.productUrl,
+        finishedAt: row.finishedAt,
+        vendor: row.vendor,
+        issueType: row.issueType,
+        issueTypeLabel: row.issueTypeLabel,
+        clusterKey: row.clusterKey,
+        preload: {
+          productCategory: row.productCategory,
+          collection: row.collection,
+          promptId: row.promptId,
+          variantPresetId: row.variantPresetId,
+          variantProfile: row.variantProfile,
+        },
+        qa: {
+          status: row.qaStatus,
+          aiScore: row.aiScore,
+          overlapPercent: row.overlapPercent,
+          issues: row.qaIssues,
+        },
+        compare: {
+          sourceTitle: row.sourceTitle,
+          generatedTitle: row.generatedTitle,
+          sourceDescriptionSnippet: row.sourceDescriptionSnippet,
+          generatedDescriptionSnippet: row.generatedDescriptionSnippet,
+        },
+        scrapeStatus: row.scrapeStatus,
+        shopifyProductUrl: row.shopifyProductUrl,
+      })),
+    },
+    null,
+    2,
+  );
+}
 
 export type FailedRunsExport = {
   exportedAt: string;
@@ -241,6 +284,7 @@ export function buildFailedRunsExport(
         vendor: item.vendor,
         promptId: item.promptId,
         count: 1,
+        newestFinishedAt: item.finishedAt,
         urls: [item.productUrl],
         exampleSourceTitle: item.sourceTitle,
         exampleGeneratedTitle: item.generatedTitle,
@@ -249,10 +293,15 @@ export function buildFailedRunsExport(
     } else {
       existing.count += 1;
       existing.urls.push(item.productUrl);
+      if (item.finishedAt > existing.newestFinishedAt) {
+        existing.newestFinishedAt = item.finishedAt;
+      }
     }
   }
 
-  const clusters = [...clusterMap.values()].sort((a, b) => b.count - a.count);
+  const clusters = [...clusterMap.values()].sort((a, b) =>
+    b.newestFinishedAt.localeCompare(a.newestFinishedAt),
+  );
 
   return {
     exportedAt: new Date().toISOString(),
