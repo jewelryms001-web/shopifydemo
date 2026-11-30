@@ -154,9 +154,19 @@ assert.equal(
   's1',
 );
 
-const exportData = buildFailedRunsExport([jeansPass, henleyB, henleyA, henleyAOldFail]);
+const henleyAPass = mockSnapshot(
+  's1-pass',
+  'https://www.everlane.com/products/f-t-prb-hnly-ls-blu',
+  '2026-01-15T12:00:00.000Z',
+  { qaStatus: 'PASS', aiScore: 92, qaIssues: 'OK' },
+);
+
+const exportData = buildFailedRunsExport([jeansPass, henleyB, henleyAPass, henleyAOldFail]);
 assert.equal(exportData.uniqueUrls, 3);
-assert.equal(exportData.currentFailureCount, 2);
-assert.ok(exportData.clusters.some((c) => c.count === 2 && c.promptId === 'womens-tee-qa90'));
+assert.equal(exportData.currentFailureCount, 1);
+assert.ok(exportData.clusters.some((c) => c.count === 1 && c.promptId === 'womens-tee-qa90'));
+assert.equal(exportData.recentlyCleared.length, 1);
+assert.equal(exportData.recentlyCleared[0]!.failedSnapshotId, 's0');
+assert.equal(exportData.recentlyCleared[0]!.passedSnapshotId, 's1-pass');
 
 console.log('test-failed-runs-export: ok');

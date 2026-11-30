@@ -1088,6 +1088,13 @@ function resolvePromptId(
       (u.includes('/linen/') && (u.includes('/shirt') || u.includes('/shirts/'))));
   if (mangoLinen) return 'mango-linen-qa90';
 
+  if (isWomen && (u.includes('long-liner') || (u.includes('/products/womens-renew-') && u.includes('liner')))) {
+    return 'womens-outerwear-qa90';
+  }
+  if (isWomen && (/(?:^|[-/])hnly(?:[-/]|$)/.test(u) || u.includes('rag-hen'))) {
+    return 'womens-top-qa90';
+  }
+
   if (coll === 'mens-tees' || (isMen && (cat.includes('t-shirt') || (/\btee\b/.test(cat) && !cat.includes('sweater')))))
     return 'mens-tee-qa90';
   if (coll === 'womens-tees' || (isWomen && (cat.includes('t-shirt') || (/\btee\b/.test(cat) && !cat.includes('sweater')))))
