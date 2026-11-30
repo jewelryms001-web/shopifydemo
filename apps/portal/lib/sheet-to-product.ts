@@ -198,19 +198,53 @@ export function isSheetRowCompleteForJob(
   return fingerprintChanged(row, baselineFingerprint);
 }
 
-/** n8n QA node wrote FAIL, FAIL_COPY, etc. — pipeline stopped without Shopify. */
+function sheetProductImageUsable(url: string): boolean {
+  const u = String(url || '').trim();
+  if (!u.startsWith('http')) return false;
+  if (/\.html(?:\?|$|#)/i.test(u)) return false;
+  return true;
+}
+
+const SCRAPE_NO_IMAGE_STATUSES = new Set([
+  'SCRAPED_NO_IMAGE',
+  'NEEDS_BROWSER',
+  'BLOCKED',
+  'BLOCKED_NO_IMAGE',
+]);
+
+/** Scrape could not provide a product image (bot wall, thin HTML, manual fix needed). */
+export function isSheetRowScrapeBlocked(row: Record<string, string>): boolean {
+  const qa = String(row['QA Status'] || '').trim().toUpperCase();
+  if (qa.startsWith('BLOCKED')) return true;
+
+  const rowStatus = String(row['Status'] || '').trim().toUpperCase();
+  if (rowStatus === 'NEEDS_IMAGE' || rowStatus === 'NEEDS_BROWSER') return true;
+
+  const scrape = String(row['Scrape Status'] || '').trim().toUpperCase();
+  if (!SCRAPE_NO_IMAGE_STATUSES.has(scrape)) return false;
+
+  return !sheetProductImageUsable(row['Product image URL'] || '');
+}
+
+/** n8n QA node wrote FAIL, FAIL_COPY, BLOCKED_*, etc. — pipeline stopped without Shopify. */
 export function isSheetRowQaFailed(row: Record<string, string>) {
   const qa = String(row['QA Status'] || '').trim().toUpperCase();
-  if (!qa || qa === 'PASS') return false;
+  if (!qa || qa === 'PASS' || qa === 'PASS_NO_IMAGE') return false;
+  if (qa.startsWith('BLOCKED')) return true;
   return qa.startsWith('FAIL');
 }
 
-/** QA failed after scrape + copy — treat as finished Run (not “still processing”). */
+/** QA / scrape blocked — treat as finished Run (not “still processing”). */
 export function isSheetRowQaFailedForJob(
   row: Record<string, string>,
   baselineFingerprint: string | null | undefined,
 ) {
   if (!isSheetRowQaFailed(row)) return false;
+
+  if (isSheetRowScrapeBlocked(row)) {
+    return fingerprintChanged(row, baselineFingerprint);
+  }
+
   const hasPipelineOutput = Boolean(
     String(row['Title'] || '').trim() && String(row['Scrape Status'] || '').trim(),
   );
@@ -220,8 +254,21 @@ export function isSheetRowQaFailedForJob(
 
 export function sheetRowQaFailureMessage(row: Record<string, string>) {
   const qa = String(row['QA Status'] || '').trim();
-  const issues = String(row['QA Issues'] || '').trim();
+  const issues = String(row['QA Issues'] || row['QA issues'] || '').trim();
   const score = String(row['AI Score'] || '').trim();
+  const scrape = String(row['Scrape Status'] || '').trim();
+
+  if (isSheetRowScrapeBlocked(row)) {
+    const parts = [`Run stopped — ${qa || scrape || 'no product image'}`];
+    if (issues) parts.push(issues.slice(0, 280));
+    else if (scrape === 'SCRAPED_NO_IMAGE' || scrape === 'NEEDS_BROWSER') {
+      parts.push(
+        'No product image found. Paste a direct image URL on the row, enable Force browser and RETRY, or use another URL.',
+      );
+    }
+    return parts.join(' — ');
+  }
+
   const parts = [`QA ${qa || 'FAIL'}`];
   if (score) parts.push(`score ${score}`);
   if (issues) parts.push(issues.slice(0, 280));
@@ -288,5 +335,6 @@ export function isSheetRowPreviewable(row: Record<string, string>) {
   if (title && scrape) return true;
   const qa = String(row['QA Status'] || '').trim().toUpperCase();
   if (title && (qa === 'PASS' || qa.startsWith('FAIL'))) return true;
+  if (scrape && isSheetRowScrapeBlocked(row)) return true;
   return false;
 }

@@ -13,6 +13,7 @@ import {
   shortenRunStatusHint,
   slowRunNudge,
   stageMessageFromSheet,
+  isSheetPreviewScrapeBlocked,
   runStagePhaseKey,
   stageSublineFromSheet,
   TYPICAL_RUN_HINT,
@@ -544,8 +545,16 @@ export function ProductTab() {
     setActiveStep(progress.active);
 
     setRunSheetHint(hint ?? null);
-    if (data.qaFailedForJob || data.sheetOutcome === 'qa_failed') {
-      setStatusHint('Quality check failed — finishing run…');
+    if (
+      isSheetPreviewScrapeBlocked(hint) ||
+      data.qaFailedForJob ||
+      data.sheetOutcome === 'qa_failed'
+    ) {
+      setStatusHint(
+        isSheetPreviewScrapeBlocked(hint)
+          ? 'No product image — stopping run…'
+          : 'Quality check failed — finishing run…',
+      );
     } else if (data.staleCompleteHint && !data.completeForJob) {
       setStatusHint(shortenRunStatusHint(String(data.staleCompleteHint)));
     } else if (data.sheetHint && data.sheetRowFound === false) {
@@ -678,6 +687,11 @@ export function ProductTab() {
                 : {}),
             });
             setHasSavedRun(true);
+            const qa = String(failProduct.qaStatus || '').toUpperCase();
+            if (qa.startsWith('BLOCKED') || qa.startsWith('FAIL')) {
+              setError(null);
+              return failProduct;
+            }
             throw new Error(String(data.error || 'QA failed — see sheet fields below'));
           }
           throw new Error(String(data.error || 'Workflow failed'));
@@ -1334,6 +1348,8 @@ export function ProductTab() {
             qaStatus={product.qaStatus}
             aiScore={product.aiScore ?? undefined}
             shopifyProductUrl={product.shopifyProductUrl}
+            scrapeStatus={product.scrapeStatus}
+            qaIssues={product.qaIssues}
           />
         )}
 
@@ -1370,6 +1386,8 @@ export function ProductTab() {
             qaStatus={product.qaStatus}
             aiScore={product.aiScore ?? undefined}
             shopifyProductUrl={product.shopifyProductUrl}
+            scrapeStatus={product.scrapeStatus}
+            qaIssues={product.qaIssues}
           />
         )}
         <div className={styles.previewHeaderRow}>

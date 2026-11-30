@@ -9,22 +9,39 @@ import {
 } from '@/lib/run-progress-ui';
 import styles from './portal.module.css';
 
-type Props = {
-  timing: RunTimingSummary;
-  qaStatus?: string;
-  aiScore?: string | number;
-  shopifyProductUrl?: string;
-  /** Shorter layout for the preview column. */
-  compact?: boolean;
-};
+type Props = RunOutcomeProps;
 
 function outcomeClass(variant: RunOutcomeVariant): string {
   if (variant === 'pass') return styles.runOutcomePass;
   return styles.runOutcomeFail;
 }
 
-export function RunResultTiming({ timing, qaStatus, aiScore, shopifyProductUrl, compact }: Props) {
-  const outcome = buildRunOutcomeSummary({ qaStatus, aiScore, shopifyProductUrl });
+export type RunOutcomeProps = {
+  timing: RunTimingSummary;
+  qaStatus?: string;
+  aiScore?: string | number;
+  shopifyProductUrl?: string;
+  scrapeStatus?: string;
+  qaIssues?: string;
+  compact?: boolean;
+};
+
+export function RunResultTiming({
+  timing,
+  qaStatus,
+  aiScore,
+  shopifyProductUrl,
+  scrapeStatus,
+  qaIssues,
+  compact,
+}: Props) {
+  const outcome = buildRunOutcomeSummary({
+    qaStatus,
+    aiScore,
+    shopifyProductUrl,
+    scrapeStatus,
+    qaIssues,
+  });
 
   return (
     <div className={styles.runResultTimingWrap}>

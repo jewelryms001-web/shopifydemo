@@ -202,7 +202,7 @@ export function isQaFailedStatus(status: string) {
   if (!q) return false;
   if (isQaPassStatus(status)) return false;
   if (q === 'NEEDS_REVIEW') return true;
-  return q.startsWith('FAIL');
+  return q.startsWith('FAIL') || q.startsWith('BLOCKED');
 }
 
 export function classifyIssueType(input: {
