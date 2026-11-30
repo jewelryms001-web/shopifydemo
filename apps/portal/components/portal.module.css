@@ -1535,21 +1535,6 @@
   line-height: 0;
 }
 
-.shopifyImgZoomHint {
-  position: absolute;
-  right: 0.45rem;
-  bottom: 0.45rem;
-  font-size: 0.62rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  padding: 0.2rem 0.45rem;
-  border-radius: 4px;
-  color: rgba(255, 255, 255, 0.92);
-  background: rgba(8, 10, 16, 0.72);
-  pointer-events: none;
-}
-
 .shopifyImgOpenBtn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

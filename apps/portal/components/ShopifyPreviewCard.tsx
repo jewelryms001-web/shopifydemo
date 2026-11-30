@@ -102,7 +102,6 @@ export function ShopifyPreviewCard({ product, live, refreshKey = 0, onCopy }: Pr
               className={styles.shopifyImgOpenBtn}
               onClick={() => setLightboxOpen(true)}
               aria-label={`View full-size ${previewCaption.toLowerCase()}`}
-              title="Click to enlarge"
             >
               <img
                 src={cardImageSrc}
@@ -114,9 +113,6 @@ export function ShopifyPreviewCard({ product, live, refreshKey = 0, onCopy }: Pr
                 className={styles.shopifyImg}
                 decoding="async"
               />
-              <span className={styles.shopifyImgZoomHint} aria-hidden>
-                Enlarge
-              </span>
             </button>
           ) : (
             <div className={styles.shopifyMediaPlaceholder}>No image</div>
