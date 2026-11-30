@@ -94,6 +94,8 @@ function everlaneHenleyCopyFacts(slug: string, sourceTitle = ''): string[] {
   const facts: string[] = [
     'Henley knit top (hnly / rag-hen slug or “henley” in title): title and body must say henley — button placket, rib or Supima/organic rib when factual.',
     'FORBIDDEN: “crew neck tee”, “long sleeve t-shirt”, or plain tee copy when the scrape is a henley with placket.',
+    'FORBIDDEN title word “blouse” — use henley, rib henley top, or knit top (QA accuracy fails blouse on raglan henleys).',
+    'QA accuracy checklist: body must name three-quarter raglan sleeves AND a multi-button front placket (e.g. six-button) when source has them — separate sentences, paraphrased.',
     'Match sleeve length (long sleeve, three-quarter raglan) and neckline (mock neck, curved trim) from source — do not collapse to generic jersey tee.',
     'No 6+ consecutive words from Source Title or Source Description (FAIL_COPY threshold).',
     'FAIL_COPY guard: do not mirror the competitor sentence order (mock neck → slim fit → raglan sleeves → button placket). Spread facts across new sentences with different verbs — not "features a stylish mock neckline" after "gives this henley a little extra height".',
