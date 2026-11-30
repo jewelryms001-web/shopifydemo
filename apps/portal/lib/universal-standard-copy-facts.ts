@@ -37,9 +37,12 @@ export function universalStandardCopyFacts(
 
   if (slug.includes('shoulder-knot') || /\bshoulder knot dress\b/.test(hay)) {
     facts.push(
-      'Shoulder Knot dress: knot / asymmetric shoulder straps when factual — FORBIDDEN title reorder "Shoulder Knot Dress - {colour}" → "Elegant Knot Shoulder Dress in Black" (title Jaccard must stay under 45%).',
-      'FORBIDDEN description opens copied from source: "Resort isn\'t just a fashion season", "Dress with ease while looking sleek", "latest addition to our Resort Collection", "premium stretch cotton jersey as our".',
-      'Name premium stretch cotton jersey and care/machine wash when the scrape includes fabric or care — do not drop materials to generic "high-quality stretch cotton" only.',
+      'Shoulder Knot dress: mention knot straps / asymmetric shoulders and stretch cotton jersey when factual — drop US style name "Shoulder Knot" from title spine.',
+      'HARD FAIL title clones (do not write these): "Elegant Knot Shoulder Dress in Black", "Knot Shoulder Dress", "Shoulder Knot Dress in Black", any title keeping Knot + Shoulder + Dress in source word order.',
+      'Title MUST restructure: e.g. "Black Jersey Asymmetric-Knot Midi" or "Knot-Strap Black Dress" — not adjective insert ("Elegant") before the same noun chain.',
+      'FORBIDDEN title consecutive pairs from source: "Shoulder Knot", "Knot Dress"; title Jaccard must stay under 45%.',
+      'FORBIDDEN description opens: "Resort isn\'t just a fashion season", "Dress with ease while looking sleek", "latest addition to our Resort Collection".',
+      'FORBIDDEN body echo chains: "asymmetric shoulder straps", "chic knot detail", "premium stretch cotton jersey" in the same order as source — paraphrase fabric and strap construction with new sentences.',
       'No 6+ consecutive words from Source Title or Source Description.',
     );
   }
