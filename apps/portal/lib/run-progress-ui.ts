@@ -17,6 +17,15 @@ export type RunTimingSummary = {
   finishedAt: string;
 };
 
+export type RunOutcomeVariant = 'pass' | 'fail_copy' | 'fail_accuracy' | 'fail_other';
+
+export type RunOutcomeSummary = {
+  variant: RunOutcomeVariant;
+  lead: string;
+  detail: string;
+  nextSteps: string[];
+};
+
 export function formatElapsedMs(ms: number): string {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
   const m = Math.floor(totalSec / 60);
@@ -74,9 +83,30 @@ export type SheetProgressHint = {
   title?: string;
   productImageUrl?: string;
   generatedImageUrl?: string;
+  generatedFrontUrl?: string;
+  generatedBackUrl?: string;
+  generatedMaterialUrl?: string;
+  imageViewsStatus?: string;
   shopifyProductUrl?: string;
   vendor?: string;
 };
+
+function hasUrl(v: string | undefined): boolean {
+  const u = String(v || '').trim();
+  return u.startsWith('http');
+}
+
+function qaIsPass(qa: string): boolean {
+  const q = qa.toUpperCase();
+  return q === 'PASS' || q === 'PASS_NO_IMAGE';
+}
+
+function qaIsFail(qa: string): boolean {
+  const q = qa.toUpperCase();
+  if (!q) return false;
+  if (qaIsPass(q)) return false;
+  return q.startsWith('FAIL') || q === 'NEEDS_REVIEW';
+}
 
 /** Shorten API poll hints for the sticky run bar (stable copy, less jargon). */
 export function shortenRunStatusHint(message: string): string {
@@ -102,37 +132,176 @@ export function shortenRunStatusHint(message: string): string {
     return 'No sheet row yet for this URL.';
   }
   if (/QA passed — finishing Shopify/i.test(s)) {
-    return 'QA passed — publishing draft…';
+    return 'Building Shopify draft…';
+  }
+  if (/Quality check failed/i.test(s)) {
+    return 'Quality check did not pass — finishing run…';
   }
   return s.length > 120 ? `${s.slice(0, 117)}…` : s;
 }
 
-/** Plain-language stage line for the sticky run bar. */
+/** Plain-language stage line for the sticky run bar (driven by sheet columns). */
 export function stageMessageFromSheet(hint: SheetProgressHint | null | undefined): string {
-  if (!hint) return 'Starting automation…';
+  if (!hint) return 'Starting your run…';
+
   const shopify = String(hint.shopifyProductUrl || '').trim();
-  if (shopify.startsWith('http')) return 'Publishing to Shopify…';
-  const qa = String(hint.qaStatus || '').trim().toUpperCase();
-  if (qa && (qa === 'PASS' || qa.startsWith('FAIL'))) return 'Quality check complete';
+  if (shopify.startsWith('http')) {
+    return 'Attaching images and metadata on Shopify…';
+  }
+
+  const qa = String(hint.qaStatus || '').trim();
+  const qaUpper = qa.toUpperCase();
+  if (qa && qaIsPass(qaUpper)) {
+    return 'Building Shopify draft and variants…';
+  }
+  if (qa && qaIsFail(qaUpper)) {
+    return 'Quality check did not pass — no Shopify draft';
+  }
+
   const title = String(hint.title || '').trim();
-  if (title) return 'Writing and checking listing copy…';
-  const hasImage = Boolean(
-    String(hint.generatedImageUrl || '').trim() || String(hint.productImageUrl || '').trim(),
-  );
-  if (hasImage) return 'Generating product images…';
+  if (title) {
+    return 'Writing listing and running quality check…';
+  }
+
+  const front = hasUrl(hint.generatedFrontUrl) || hasUrl(hint.generatedImageUrl);
+  const back = hasUrl(hint.generatedBackUrl);
+  const material = hasUrl(hint.generatedMaterialUrl);
+
+  if (front && back && material) {
+    return 'Uploading images to cloud storage…';
+  }
+  if (front && back) {
+    return 'Finishing detail view and cloud upload…';
+  }
+  if (front) {
+    return 'Creating side view and detail images…';
+  }
+
+  const refImage = hasUrl(hint.productImageUrl);
+  if (refImage) {
+    return 'Analysing photo and creating front view…';
+  }
+
   const scrape = String(hint.scrapeStatus || '').trim();
   if (scrape) return 'Reading competitor product page…';
-  if (hint.vendor) return 'Preparing sheet row and lookups…';
-  return 'Syncing with sheet — checking for updates';
+
+  if (hint.vendor) return 'Preparing row from KMS lookups…';
+
+  return 'Syncing with the sheet…';
 }
 
-/** Extra reassurance during long runs (sticky bar, second line). */
+/** Second line under the stage message — extra detail for demos (rotates during copy/QA). */
+export function stageSublineFromSheet(
+  hint: SheetProgressHint | null | undefined,
+  elapsedMs = 0,
+): string | null {
+  if (!hint) return 'Category, collection, and prompt lock on before automation.';
+
+  const shopify = String(hint.shopifyProductUrl || '').trim();
+  if (shopify.startsWith('http')) {
+    return 'Variants, SEO fields, and image links are applied to the draft.';
+  }
+
+  const qa = String(hint.qaStatus || '').trim().toUpperCase();
+  if (qa && qaIsPass(qa)) {
+    return 'QA passed — product shell, variants, and images are publishing next.';
+  }
+  if (qa && qaIsFail(qa)) {
+    return 'Images may already be on the sheet. We stop before Shopify when QA fails.';
+  }
+
+  const title = String(hint.title || '').trim();
+  if (title) {
+    const bucket = Math.floor(elapsedMs / 18_000) % 3;
+    if (bucket === 0) return 'New title and description from your preset prompt.';
+    if (bucket === 1) return 'Checking paraphrase against the source (copyright gate).';
+    return 'Scoring accuracy — needs 90+ to publish.';
+  }
+
+  const front = hasUrl(hint.generatedFrontUrl) || hasUrl(hint.generatedImageUrl);
+  const back = hasUrl(hint.generatedBackUrl);
+  if (front && !back) {
+    return 'Front view done — generating side view for merchandising.';
+  }
+  if (front && back) {
+    return 'Saving front, side, and material URLs to the sheet.';
+  }
+  if (hasUrl(hint.productImageUrl)) {
+    return 'Vision checks fabric and pattern, then builds front, side, and detail views.';
+  }
+
+  const scrape = String(hint.scrapeStatus || '').trim();
+  if (scrape) return 'Title, description, image link, and variant matrix from the source page.';
+
+  if (hint.vendor) return 'KMS sets category, collection, and prompt ID on the sheet.';
+
+  return null;
+}
+
+/** Post-run summary shown under the duration badge (Product tab). */
+export function buildRunOutcomeSummary(input: {
+  qaStatus?: string;
+  aiScore?: string | number;
+  shopifyProductUrl?: string;
+}): RunOutcomeSummary | null {
+  const qa = String(input.qaStatus || '').trim();
+  if (!qa) return null;
+
+  const score = Number(input.aiScore || 0);
+  const scoreLabel = Number.isFinite(score) && score > 0 ? ` (score ${score})` : '';
+  const shopify = String(input.shopifyProductUrl || '').trim();
+  const qaUpper = qa.toUpperCase();
+
+  if (qaIsPass(qaUpper)) {
+    return {
+      variant: 'pass',
+      lead: `Quality check passed${scoreLabel}.`,
+      detail:
+        'Scrape, cloud image URLs, copy/QA, and Shopify draft steps completed. Typical full runs are about two to two-and-a-half minutes.',
+      nextSteps: ['Refresh the Shopify preview to see the draft.'],
+    };
+  }
+
+  const nextSteps = [
+    'Check URLs on this row to refresh KMS prompts on the sheet.',
+    'Retry this product (about two more minutes) or run another checked URL.',
+  ];
+
+  if (qaUpper.includes('COPY') || qaUpper === 'FAIL_COPY') {
+    return {
+      variant: 'fail_copy',
+      lead: `Copy too close to the source${scoreLabel}. Publish stopped on purpose.`,
+      detail:
+        'This is our paraphrase and copyright gate — not a server crash. We tighten prompts from real brand URLs over time.',
+      nextSteps,
+    };
+  }
+
+  if (qaUpper.startsWith('FAIL') && score >= 80 && score < 90) {
+    return {
+      variant: 'fail_accuracy',
+      lead: `Quality below 90${scoreLabel}. Listing needs more accurate product facts.`,
+      detail:
+        'Paraphrase may be OK, but fabric, type, or colour must match the scrape. Adjust mapping or prompts, then retry.',
+      nextSteps,
+    };
+  }
+
+  return {
+    variant: 'fail_other',
+    lead: `Quality check did not pass${scoreLabel}. No Shopify draft.`,
+    detail: 'Review QA status and issues on the Result tab or in Quality export.',
+    nextSteps,
+  };
+}
+
+/** Extra reassurance during long runs (sticky bar, fallback when no subline). */
 export function slowRunNudge(elapsedMs: number): string | null {
   if (elapsedMs >= 4 * 60 * 1000) {
     return 'Still running — you can leave this tab. Check History when the run finishes.';
   }
   if (elapsedMs >= 150 * 1000) {
-    return 'Still working — QA and Shopify steps continue in the background.';
+    return 'Still working — copy, QA, and Shopify steps continue in the background.';
   }
   return null;
 }

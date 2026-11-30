@@ -13,8 +13,10 @@ import {
   shortenRunStatusHint,
   slowRunNudge,
   stageMessageFromSheet,
+  stageSublineFromSheet,
   TYPICAL_RUN_HINT,
   type RunTimingSummary,
+  type SheetProgressHint,
 } from '@/lib/run-progress-ui';
 import { pipelineIcon } from '@/lib/pipeline-icons';
 import {
@@ -134,15 +136,7 @@ async function fetchJobPollWithRetry(jobId: string, productUrl: string) {
   throw lastError ?? new Error('Job poll failed');
 }
 
-type SheetPreview = {
-  scrapeStatus?: string;
-  qaStatus?: string;
-  title?: string;
-  productImageUrl?: string;
-  generatedImageUrl?: string;
-  shopifyProductUrl?: string;
-  vendor?: string;
-};
+type SheetPreview = SheetProgressHint;
 
 function applySheetProgress(hint: SheetPreview | null | undefined, queueStarted: boolean) {
   const done = new Set<string>();
@@ -154,7 +148,8 @@ function applySheetProgress(hint: SheetPreview | null | undefined, queueStarted:
   const qaUpper = qa.toUpperCase();
   const hasImage = Boolean(
     String(hint?.productImageUrl || '').trim() ||
-      String(hint?.generatedImageUrl || '').trim(),
+      String(hint?.generatedImageUrl || '').trim() ||
+      String(hint?.generatedFrontUrl || '').trim(),
   );
   const shopify = String(hint?.shopifyProductUrl || '').trim();
 
@@ -295,6 +290,7 @@ export function ProductTab() {
   const [runStartedAt, setRunStartedAt] = useState<number | null>(null);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [lastRunTiming, setLastRunTiming] = useState<RunTimingSummary | null>(null);
+  const [runSheetHint, setRunSheetHint] = useState<SheetProgressHint | null>(null);
   const runStartedAtRef = useRef<number | null>(null);
   const [previewRefreshKey, setPreviewRefreshKey] = useState(0);
   const [hasSavedRun, setHasSavedRun] = useState(false);
@@ -538,6 +534,7 @@ export function ProductTab() {
     setActiveStep(progress.active);
 
     const stage = stageMessageFromSheet(hint);
+    setRunSheetHint(hint ?? null);
     if (data.qaFailedForJob || data.sheetOutcome === 'qa_failed') {
       setStatusHint('Quality check failed — finishing run…');
     } else if (data.staleCompleteHint && !data.completeForJob) {
@@ -574,6 +571,7 @@ export function ProductTab() {
     setRunStartedAt(null);
     setElapsedMs(0);
     setActiveStep(-1);
+    setRunSheetHint(null);
     setStatusHint(
       'Stopped waiting in this tab — the engine may still be running. Check History when the run finishes.',
     );
@@ -1006,7 +1004,9 @@ export function ProductTab() {
   }
 
   const progressPct = progressPercentFromDoneSteps(doneSteps, running);
-  const slowNudge = running ? slowRunNudge(elapsedMs) : null;
+  const runSubline = running
+    ? stageSublineFromSheet(runSheetHint, elapsedMs) || slowRunNudge(elapsedMs)
+    : null;
 
   return (
     <div className={styles.productLayout}>
@@ -1040,7 +1040,7 @@ export function ProductTab() {
             <div className={styles.progressBarTrack} aria-hidden>
               <div className={styles.progressBarFill} style={{ width: `${progressPct}%` }} />
             </div>
-            {slowNudge ? <p className={styles.runNudge}>{slowNudge}</p> : null}
+            {runSubline ? <p className={styles.runNudge}>{runSubline}</p> : null}
           </div>
         )}
 
@@ -1317,7 +1317,12 @@ export function ProductTab() {
         )}
 
         {productPane === 'result' && product && lastRunTiming && !running && (
-          <RunResultTiming timing={lastRunTiming} />
+          <RunResultTiming
+            timing={lastRunTiming}
+            qaStatus={product.qaStatus}
+            aiScore={product.aiScore ?? undefined}
+            shopifyProductUrl={product.shopifyProductUrl}
+          />
         )}
 
         {productPane === 'result' && product && (
@@ -1347,7 +1352,13 @@ export function ProductTab() {
 
       <aside className={styles.productAside}>
         {product && lastRunTiming && !running && productPane !== 'result' && (
-          <RunResultTiming timing={lastRunTiming} compact />
+          <RunResultTiming
+            timing={lastRunTiming}
+            compact
+            qaStatus={product.qaStatus}
+            aiScore={product.aiScore ?? undefined}
+            shopifyProductUrl={product.shopifyProductUrl}
+          />
         )}
         <div className={styles.previewHeaderRow}>
           <p className={styles.previewLabel}>Shopify admin preview</p>

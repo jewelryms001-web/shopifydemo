@@ -968,6 +968,48 @@
   width: 100%;
 }
 
+.runResultTimingWrap {
+  margin-bottom: 0.85rem;
+}
+
+.runOutcomeBox {
+  padding: 0.65rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid rgba(124, 108, 255, 0.28);
+  background: rgba(12, 14, 20, 0.55);
+  font-size: 0.72rem;
+  line-height: 1.45;
+}
+
+.runOutcomeBoxCompact {
+  padding: 0.5rem 0.75rem;
+}
+
+.runOutcomePass {
+  border-color: rgba(200, 245, 66, 0.35);
+}
+
+.runOutcomeFail {
+  border-color: rgba(239, 68, 68, 0.32);
+}
+
+.runOutcomeLead {
+  margin: 0 0 0.35rem;
+  font-weight: 650;
+  color: var(--text);
+}
+
+.runOutcomeDetail {
+  margin: 0 0 0.45rem;
+  color: var(--muted);
+}
+
+.runOutcomeSteps {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--text);
+}
+
 .runStageLine {
   font-size: 0.72rem;
   color: var(--text);
