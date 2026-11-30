@@ -3,8 +3,8 @@ import { PIPELINE_STEPS } from './demo-payload';
 /** Shown under URL field on Product tab (empty = hidden). */
 export const TYPICAL_RUN_HINT = '';
 
-/** Reserved for optional pacing; stage lines are sheet-accurate and do not rotate. */
-export const RUN_STAGE_READ_MS = 10_000;
+/** Demo hold per image-pipeline step while the sheet is still on front (keeps narration moving ~12s each). */
+export const RUN_STAGE_READ_MS = 12_000;
 
 const STEP_WEIGHT: Record<string, number> = {
   queue: 5,
@@ -175,6 +175,7 @@ export type RunStagePhase =
   | 'scrape_blocked'
   | 'vision_gen_front'
   | 'vision_gen_side'
+  | 'vision_material_crop'
   | 'cdn_host'
   | 'copy'
   | 'qa_shopify'
@@ -201,10 +202,11 @@ export function imagePipelineComplete(hint: SheetProgressHint): boolean {
 
   const front = hasGeneratedFront(hint);
   const back = hasUrl(hint.generatedBackUrl);
+  const material = hasUrl(hint.generatedMaterialUrl);
   if (!front) return false;
 
-  // Crop pipeline: front + side only (no separate detail / material shot).
-  if (front && back) return true;
+  if (front && back && material) return true;
+  if (front && back && (status === 'READY' || status === 'PHOTOROOM_FRONT')) return true;
 
   if (status === 'PENDING' || status === 'PARTIAL') return false;
   if (!back) return false;
@@ -227,10 +229,12 @@ export function runStagePhaseKey(hint: SheetProgressHint | null | undefined): Ru
 
   const front = hasGeneratedFront(hint);
   const back = hasUrl(hint.generatedBackUrl);
+  const material = hasUrl(hint.generatedMaterialUrl);
   const imagesDone = imagePipelineComplete(hint);
   const listingTitle = String(hint.title || '').trim();
 
   if (!imagesDone) {
+    if (front && back && !material) return 'vision_material_crop';
     if (front && back) return 'cdn_host';
     if (front) return 'vision_gen_side';
     if (hasUrl(hint.productImageUrl)) return 'vision_gen_front';
@@ -257,6 +261,7 @@ const STAGE_MAIN: Record<RunStagePhase, string> = {
   scrape_blocked: 'Scrape blocked — no product image…',
   vision_gen_front: 'Generating front product image…',
   vision_gen_side: 'Generating side view image…',
+  vision_material_crop: 'Cropping fabric close-up from competitor photo…',
   cdn_host: 'Hosting images on CDN and saving URLs…',
   copy: 'Writing listing copy and running quality check…',
   qa_shopify: 'Building Shopify draft and variants…',
@@ -271,31 +276,138 @@ const STAGE_SUB: Record<RunStagePhase, string> = {
   scrape_blocked:
     'Bot protection (e.g. Saks). Paste a direct image URL, turn on Force browser, or RETRY.',
   vision_gen_front: 'Vision model uses the scraped reference photo — often the longest step.',
-  vision_gen_side: 'Cropping and building side view from the front — front URL is on the sheet.',
-  cdn_host: 'Front and side CDN links land on the row for copy and Shopify.',
+  vision_gen_side: 'Side mannequin view — matches what you will see under Side in the preview.',
+  vision_material_crop:
+    'Center crop of the scrape photo for weave and colour — not the full PDP image.',
+  cdn_host: 'Front, side, and material CDN links land on the row for copy and Shopify.',
   copy: 'Preset writes Title on the row; paraphrase and 90+ accuracy gate run after images.',
   qa_shopify: 'QA passed — product shell, variants, and images publish next.',
   qa_fail: 'Images may exist; we stop before Shopify. Check URLs → RETRY.',
   shopify: 'Variants, SEO, and hosted image URLs attach to the draft.',
 };
 
-/** Plain-language stage line — one message per sheet phase (no carousel). */
-export function stageMessageFromSheet(
-  hint: SheetProgressHint | null | undefined,
-  _timeInPhaseMs = 0,
-): string {
-  const phase = runStagePhaseKey(hint);
-  return STAGE_MAIN[phase];
+export type RunStageDisplay = {
+  main: string;
+  sub: string;
+  /** 0 = Front, 1 = Side, 2 = Material — aligns Shopify admin preview tabs. */
+  previewView: 0 | 1 | 2;
+};
+
+const IMAGE_PIPELINE_DEMO: RunStageDisplay[] = [
+  {
+    main: STAGE_MAIN.vision_gen_front,
+    sub: STAGE_SUB.vision_gen_front,
+    previewView: 0,
+  },
+  {
+    main: STAGE_MAIN.vision_gen_side,
+    sub: STAGE_SUB.vision_gen_side,
+    previewView: 1,
+  },
+  {
+    main: STAGE_MAIN.vision_material_crop,
+    sub: STAGE_SUB.vision_material_crop,
+    previewView: 2,
+  },
+  {
+    main: STAGE_MAIN.cdn_host,
+    sub: STAGE_SUB.cdn_host,
+    previewView: 0,
+  },
+];
+
+function previewViewForPhase(phase: RunStagePhase): 0 | 1 | 2 {
+  if (phase === 'vision_gen_side') return 1;
+  if (phase === 'vision_material_crop') return 2;
+  if (phase === 'cdn_host' || phase === 'shopify') return 0;
+  return 0;
 }
 
-/** Second line under the stage message — static, matches the same phase. */
+function imagePipelineDemoStep(timeInImagePipelineMs: number, minStep = 0): RunStageDisplay {
+  const idx = Math.min(
+    Math.max(minStep, Math.floor(Math.max(0, timeInImagePipelineMs) / RUN_STAGE_READ_MS)),
+    IMAGE_PIPELINE_DEMO.length - 1,
+  );
+  return IMAGE_PIPELINE_DEMO[idx];
+}
+
+/** Sticky bar + preview alignment (sheet truth when URLs exist; time pacing during long front gen). */
+export function runStageDisplayFromSheet(
+  hint: SheetProgressHint | null | undefined,
+  timeInImagePipelineMs = 0,
+): RunStageDisplay {
+  if (!hint) {
+    return {
+      main: STAGE_MAIN.sync,
+      sub: STAGE_SUB.sync,
+      previewView: 0,
+    };
+  }
+
+  const phase = runStagePhaseKey(hint);
+
+  if (!imagePipelineComplete(hint) && !isSheetPreviewScrapeBlocked(hint)) {
+    const front = hasGeneratedFront(hint);
+    const back = hasUrl(hint.generatedBackUrl);
+    const material = hasUrl(hint.generatedMaterialUrl);
+
+    if (hint && !front && hasUrl(hint.productImageUrl)) {
+      return imagePipelineDemoStep(timeInImagePipelineMs, 0);
+    }
+    if (front && !back) {
+      return {
+        main: STAGE_MAIN.vision_gen_side,
+        sub: STAGE_SUB.vision_gen_side,
+        previewView: 1,
+      };
+    }
+    if (front && back && !material) {
+      return {
+        main: STAGE_MAIN.vision_material_crop,
+        sub: STAGE_SUB.vision_material_crop,
+        previewView: 2,
+      };
+    }
+    if (front && back && material) {
+      return {
+        main: STAGE_MAIN.cdn_host,
+        sub: STAGE_SUB.cdn_host,
+        previewView: 0,
+      };
+    }
+  }
+
+  return {
+    main: STAGE_MAIN[phase],
+    sub: STAGE_SUB[phase] ?? '',
+    previewView: previewViewForPhase(phase),
+  };
+}
+
+/** Plain-language stage line for the sticky run bar. */
+export function stageMessageFromSheet(
+  hint: SheetProgressHint | null | undefined,
+  timeInImagePipelineMs = 0,
+): string {
+  return runStageDisplayFromSheet(hint, timeInImagePipelineMs).main;
+}
+
+/** Second line under the stage message. */
 export function stageSublineFromSheet(
   hint: SheetProgressHint | null | undefined,
   _elapsedMs = 0,
-  _timeInPhaseMs = 0,
+  timeInImagePipelineMs = 0,
 ): string | null {
-  const phase = runStagePhaseKey(hint);
-  return STAGE_SUB[phase] ?? null;
+  const sub = runStageDisplayFromSheet(hint, timeInImagePipelineMs).sub;
+  return sub || null;
+}
+
+/** Shopify preview tab index aligned with the current run stage. */
+export function previewViewIndexFromSheet(
+  hint: SheetProgressHint | null | undefined,
+  timeInImagePipelineMs = 0,
+): 0 | 1 | 2 {
+  return runStageDisplayFromSheet(hint, timeInImagePipelineMs).previewView;
 }
 
 /** Post-run summary shown under the duration badge (Product tab). */
@@ -397,7 +509,7 @@ export function slowRunNudge(elapsedMs: number): string | null {
     return 'Still running — you can leave this tab. Check History when the run finishes.';
   }
   if (elapsedMs >= 150 * 1000) {
-    return 'Still working — copy, QA, and Shopify steps continue in the background.';
+    return 'Still working — images, listing, QA, and Shopify continue in the background.';
   }
   return null;
 }
