@@ -58,6 +58,10 @@ const cases: { url: string; title: string; promptId: string; collection: string 
       assert.match(desc, /cardigan/i, `${c.url} cardigan facts`);
       assert.match(desc, /alpaca/i, `${c.url} alpaca facts`);
     }
+    if (c.url.includes('crb-rag-hen')) {
+      assert.match(desc, /FAIL_COPY|6\+ consecutive/i, `${c.url} henley copy guard`);
+      assert.match(desc, /sentence order|mirror/i, `${c.url} henley paraphrase`);
+    }
   }
   console.log('everlane henley / liner / cardigan lookup tests passed');
 })();

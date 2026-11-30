@@ -549,6 +549,18 @@ export function QualityTab() {
                 >
                   <ClipboardCopy size={14} aria-hidden /> Copy all URLs
                 </button>
+                <button
+                  type="button"
+                  className={styles.textToolBtn}
+                  disabled={!items.length}
+                  onClick={() =>
+                    copyJsonRows(items, `Copied JSON (${items.length} failures)`).catch((e) =>
+                      setCopyNote(e.message),
+                    )
+                  }
+                >
+                  <ClipboardCopy size={14} aria-hidden /> Copy all JSON
+                </button>
               </div>
               {items.length === 0 ? (
                 <p className={styles.statusHintMuted}>No failures match filters.</p>
@@ -582,6 +594,15 @@ export function QualityTab() {
                               }
                             >
                               <ClipboardCopy size={14} aria-hidden /> Copy URL
+                            </button>
+                            <button
+                              type="button"
+                              className={styles.textToolBtn}
+                              onClick={() =>
+                                copyJsonRows([row], 'Copied row JSON').catch((e) => setCopyNote(e.message))
+                              }
+                            >
+                              <ClipboardCopy size={14} aria-hidden /> Copy JSON
                             </button>
                             <Link
                               href={portalTabHref('product', { url: row.productUrl, rerun: '1' })}

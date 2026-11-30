@@ -8,7 +8,12 @@ import {
   n8nExecutionsDashboardUrl,
   triggerN8nProductUrl,
 } from '@/lib/n8n-webhook';
-import { detectGenderFromUrl, detectUnisexFromUrl, parseAudienceGender } from '@/lib/audience-gender';
+import {
+  detectGenderFromUrl,
+  detectUnisexFromUrl,
+  parseAudienceChoice,
+  parseAudienceGender,
+} from '@/lib/audience-gender';
 import type { ModelFaceAudience } from '@/lib/model-face-audience';
 import { resolveModelFaceForRun } from '@/lib/model-faces-pg';
 import { processProductFromUrl } from '@/lib/process-product';
@@ -36,6 +41,7 @@ export async function POST(req: Request) {
   let body: {
     url?: string;
     audienceGender?: string;
+    audienceChoice?: string;
     competitorTitle?: string;
     competitorDescription?: string;
     /** Set by the Product tab when the user explicitly wants no page read (typed hints only). */
@@ -75,8 +81,10 @@ export async function POST(req: Request) {
         { status: 401 },
       );
     }
-    const manualAudience = parseAudienceGender(body.audienceGender);
-    const detectedAudience = detectGenderFromUrl(url);
+    const audienceChoice = parseAudienceChoice(body.audienceChoice ?? body.audienceGender);
+    const isUnisexPick = audienceChoice === 'unisex';
+    const manualAudience = isUnisexPick ? null : parseAudienceGender(body.audienceGender);
+    const detectedAudience = isUnisexPick ? null : detectGenderFromUrl(url);
     const typedTitle = String(body.competitorTitle || '').trim();
     const typedDescription = String(body.competitorDescription || '').trim();
     let audienceGender = manualAudience ?? detectedAudience;
@@ -101,11 +109,27 @@ export async function POST(req: Request) {
     }
 
     if (!audienceGender) {
+      if (isUnisexPick) {
+        const guess = peek?.audience.gender
+          ? ` Best guess from the page: ${peek.audience.gender} (${peek.audience.confidence}%) — choose Men or Women for routing.`
+          : peek && !peek.ok
+            ? ` The page could not be read (${peek.error ?? 'fetch failed'}).`
+            : '';
+        return NextResponse.json(
+          {
+            error: `Unisex pick — the page has no confident Men / Women signal for lookups.${guess}`,
+            needsAudience: true,
+            unisexUrl: true,
+            peek: peekSummary(peek),
+          },
+          { status: 400 },
+        );
+      }
       if (detectUnisexFromUrl(url) && !manualAudience) {
         return NextResponse.json(
           {
             error:
-              'Unisex URL (/collections/unisex-… or similar). Pick Men or Women on the Product tab before Run — blank tees are tagged for both and we will not auto-guess.',
+              'Unisex URL (/collections/unisex-… or similar). Pick Men, Women, or Unisex on the Product tab before Run — blank tees are tagged for both and we will not auto-guess.',
             needsAudience: true,
             unisexUrl: true,
             peek: peekSummary(peek),
@@ -154,6 +178,7 @@ export async function POST(req: Request) {
 
     await prepareSheetRowForProductUrl(url, {
       audienceGender,
+      audienceLabel: isUnisexPick ? 'Unisex' : undefined,
       competitorTitle: typedTitle || (peek?.ok ? peek.title : '') || undefined,
       competitorDescription: typedDescription || (peek?.ok ? peek.description : '') || undefined,
       modelFaceId: resolvedFace?.id,

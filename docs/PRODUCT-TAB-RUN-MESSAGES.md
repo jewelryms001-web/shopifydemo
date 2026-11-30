@@ -39,7 +39,7 @@
 | Engine started — syncing with the sheet (use Refresh sheet if cells look stuck). | First poll tick |
 | Quality check failed — finishing run… | QA failed |
 | QA passed — finishing Shopify publish (draft product and images). | `waitingForShopify` from API |
-| Sheet still shows pre-RETRY values… | `staleCompleteHint` |
+| Sheet not updated yet — still working. | `staleCompleteHint` |
 | No sheet row found for this URL… | `sheetHint` |
 | Row has portal lookups but Scrape Status is not written yet… | `waitingHint` early |
 

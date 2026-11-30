@@ -96,12 +96,22 @@ function everlaneHenleyCopyFacts(slug: string, sourceTitle = ''): string[] {
     'FORBIDDEN: “crew neck tee”, “long sleeve t-shirt”, or plain tee copy when the scrape is a henley with placket.',
     'Match sleeve length (long sleeve, three-quarter raglan) and neckline (mock neck, curved trim) from source — do not collapse to generic jersey tee.',
     'No 6+ consecutive words from Source Title or Source Description (FAIL_COPY threshold).',
+    'FAIL_COPY guard: do not mirror the competitor sentence order (mock neck → slim fit → raglan sleeves → button placket). Spread facts across new sentences with different verbs — not "features a stylish mock neckline" after "gives this henley a little extra height".',
   ];
   if (hay.includes('raglan')) {
-    facts.push('Raglan henley: mention raglan sleeves and placket length (e.g. six-button) when factual.');
+    facts.push(
+      'Raglan henley: mention raglan sleeves and placket length (e.g. six-button) when factual — paraphrase; never copy six consecutive words from the raglan/placket clause.',
+    );
   }
   if (hay.includes('rib') || slug.includes('prb') || slug.includes('crb')) {
-    facts.push('Rib henley / Effortless Rib: mention rib knit fabric; not interchangeable with smooth jersey tee only.');
+    facts.push(
+      'Rib henley / Effortless Rib (crb slug): name rib organic / ribbed knit when factual; title may say rib henley but must not replay "Effortless Rib Raglan Henley" word order from Source Title.',
+    );
+  }
+  if (hay.includes('mock') || hay.includes('neckline')) {
+    facts.push(
+      'Mock neckline henley: say mock neck or mock neckline once — do not stack mock neckline + slim cut + raglan + placket in the same clause order as the scrape.',
+    );
   }
   return facts;
 }
@@ -130,6 +140,8 @@ function everlaneSweaterCopyFacts(slug: string, sourceTitle = ''): string[] {
     facts.push(
       'Button cardigan (cdgn slug or cardigan in title): title must say cardigan — cropped/boxy/raglan/crew-neckline as scraped; NOT “crew sweater” or pullover.',
       'Material from source only (alpaca, wool, cashmere) — never swap alpaca for cashmere.',
+      'FAIL_COPY guard: title must not reorder source nouns only (e.g. avoid "Cropped Alpaca Cardigan with Ribbed Texture in …" when source is "Ribbed Cropped Cardigan in Alpaca"). Lead with colour or fit in a new structure; title Jaccard under 45%.',
+      'No 6+ consecutive words from Source Title or Description. Body: reorganize fit, length, raglan, and rib facts — do not mirror the competitor sentence order.',
     );
   }
   if (/(?:^|-)apc(?:-|$)/.test(slug) || (hay.includes('alpaca') && !hay.includes('cashmere'))) {
@@ -254,6 +266,8 @@ function everlaneLinenShirtCopyFacts(sourceTitle = ''): string[] {
     'Everlane linen short-sleeve: mens-shirt QA. FORBIDDEN title leads from source: "The Classic Short-Sleeve Shirt in Linen", opening with "Classic" or "Classic Breathable Linen".',
     'Use a new structure (e.g. "Relaxed European Linen Button-Down — Short Sleeves" or "Easy-Wear Linen Camp Shirt — Stripe") — not the pipe-colour Everlane pattern.',
     'Paraphrase body: no 5-word phrases from "naturally breathable", "short-sleeve linen button down", "classic warm-weather choice".',
+    'FORBIDDEN title mirrors: "Breezy Linen Short-Sleeve Shirt in {colour}", "Linen Short-Sleeve Shirt in White" — same noun stack as "The Classic Short-Sleeve Shirt in Linen".',
+    'Do not open description with "This short-sleeve shirt crafted from linen" or "light and airy feel" when source already says breathable linen / warm-weather.',
     'No 6+ consecutive words from Source Title or Source Description (FAIL_COPY / title Jaccard ≥45%).',
   ];
   if (/\bstripe\b/.test(hay) || /\bcheck\b/.test(hay)) {

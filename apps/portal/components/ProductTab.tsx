@@ -10,6 +10,7 @@ import {
   buildRunTimingSummary,
   formatElapsedMs,
   progressPercentFromDoneSteps,
+  shortenRunStatusHint,
   slowRunNudge,
   stageMessageFromSheet,
   TYPICAL_RUN_HINT,
@@ -23,14 +24,19 @@ import {
   engineTabIsBusy,
   markWatchedJobOutcome,
   readActiveJob,
+  readAudiencePreference,
   readResumeJob,
   readRunSnapshot,
   readWatchedJob,
+  rememberAudienceFromResolvedGender,
+  writeAudiencePreference,
   writeRunSnapshot,
   writeWatchedJob,
 } from '@/lib/portal-session';
-import type { AudienceChoice } from '@/lib/audience-gender';
+import type { AudienceChoice, AudienceGender } from '@/lib/audience-gender';
+import { parseAudienceGender } from '@/lib/audience-gender';
 import { portalTabHref } from '@/lib/portal-nav';
+import { PORTAL_RUN_STARTED_EVENT } from './RunWatchBanner';
 import { AudiencePicker, audienceGenderForApi, type PeekSuggestion } from './AudiencePicker';
 import { LookupPreviewResult } from './LookupPreviewResult';
 import { RunResultTiming } from './RunResultTiming';
@@ -285,7 +291,7 @@ export function ProductTab() {
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<'n8n' | 'demo' | 'loading'>('loading');
   const [statusHint, setStatusHint] = useState<string | null>(null);
-  const [productPane, setProductPane] = useState<'run' | 'setup' | 'result'>('run');
+  const [productPane, setProductPane] = useState<'run' | 'result'>('run');
   const [runStartedAt, setRunStartedAt] = useState<number | null>(null);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [lastRunTiming, setLastRunTiming] = useState<RunTimingSummary | null>(null);
@@ -314,7 +320,6 @@ export function ProductTab() {
   const [competitorDescription, setCompetitorDescription] = useState('');
   const [sellPrice, setSellPrice] = useState('');
   const [variantQty, setVariantQty] = useState('5');
-  const [forceBrowserChoice, setForceBrowserChoice] = useState<'auto' | 'yes' | 'no'>('auto');
   /** Last portal peek for the current URL (page title + audience guess), from Check lookups or Run. */
   const [peekSuggestion, setPeekSuggestion] = useState<PeekSuggestion | null>(null);
   const peekUrlRef = useRef<string>('');
@@ -336,12 +341,33 @@ export function ProductTab() {
     setPeekSuggestion(peek as PeekSuggestion);
   }
 
+  function applyAudiencePrefForUrl(target: string) {
+    const pref = readAudiencePreference(target);
+    setAudienceChoice(pref ?? 'auto');
+  }
+
+  function rememberAudienceAfterRun(
+    target: string,
+    choice: AudienceChoice,
+    resolvedGender: unknown,
+  ) {
+    const gender = parseAudienceGender(resolvedGender);
+    if (gender && (choice === 'auto' || choice === 'unisex')) {
+      rememberAudienceFromResolvedGender(target, gender);
+      setAudienceChoice(gender);
+      return;
+    }
+    if (choice !== 'auto') writeAudiencePreference(target, choice);
+  }
+
   function onUrlInput(next: string) {
     setUrl(next);
     if (peekUrlRef.current && next.trim() !== peekUrlRef.current) {
       setPeekSuggestion(null);
       peekUrlRef.current = '';
     }
+    const trimmed = next.trim();
+    if (trimmed.startsWith('http')) applyAudiencePrefForUrl(trimmed);
   }
 
   /** Quality Re-run queue — prefill URL; clear stale tab when engine slot is free (no confirm). */
@@ -379,7 +405,7 @@ export function ProductTab() {
     if (runningRef.current || busy) return;
     setUrl(fromQuery);
     setProductPane('run');
-    setAudienceChoice('auto');
+    applyAudiencePrefForUrl(fromQuery);
     setPeekSuggestion(null);
     peekUrlRef.current = '';
     setLookupPreview(null);
@@ -515,15 +541,15 @@ export function ProductTab() {
     if (data.qaFailedForJob || data.sheetOutcome === 'qa_failed') {
       setStatusHint('Quality check failed — finishing run…');
     } else if (data.staleCompleteHint && !data.completeForJob) {
-      setStatusHint(String(data.staleCompleteHint).replace(/\bn8n\b/gi, 'engine'));
+      setStatusHint(shortenRunStatusHint(String(data.staleCompleteHint)));
     } else if (data.sheetHint && data.sheetRowFound === false) {
-      setStatusHint(String(data.sheetHint).replace(/\bn8n\b/gi, 'engine'));
+      setStatusHint(shortenRunStatusHint(String(data.sheetHint)));
     } else if (data.waitingHint && !hint?.scrapeStatus && !hint?.title) {
-      setStatusHint(String(data.waitingHint).replace(/\bn8n\b/gi, 'engine'));
+      setStatusHint(shortenRunStatusHint(String(data.waitingHint)));
     } else if (data.waitingForShopify && data.waitingHint) {
-      setStatusHint(String(data.waitingHint).replace(/\bn8n\b/gi, 'engine'));
+      setStatusHint(shortenRunStatusHint(String(data.waitingHint)));
     } else if (attempt === 0) {
-      setStatusHint('Engine started — syncing with the sheet (use Refresh sheet if cells look stuck).');
+      setStatusHint('Engine started — syncing with the sheet.');
     } else {
       setStatusHint(stage);
     }
@@ -579,7 +605,8 @@ export function ProductTab() {
     setError(null);
     setLastRunTiming(null);
     setPreviewRefreshKey((k) => k + 1);
-    setAudienceChoice('auto');
+    if (keepUrl?.trim().startsWith('http')) applyAudiencePrefForUrl(keepUrl.trim());
+    else setAudienceChoice('auto');
   }
 
   const pollJob = useCallback(
@@ -843,7 +870,6 @@ export function ProductTab() {
         setError(String(data.error || 'Lookup preview failed'));
         return;
       }
-      setProductPane('setup');
       setLookupPreview({
         starterPack: (data.sheetWritePreview ?? data.starterPack) as Record<string, string>,
         sheetWritePreview: data.sheetWritePreview as Record<string, string> | undefined,
@@ -889,6 +915,9 @@ export function ProductTab() {
     setError(null);
     pollCancelledRef.current = false;
     currentPollingJobIdRef.current = null;
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event(PORTAL_RUN_STARTED_EVENT));
+    }
     setRunning(true);
     setDoneSteps(new Set());
     setActiveStep(0);
@@ -910,9 +939,11 @@ export function ProductTab() {
         body: JSON.stringify({
           url: target,
           audienceGender: audience.audienceGender ?? undefined,
+          audienceChoice:
+            audience.audienceChoice !== 'auto' ? audience.audienceChoice : undefined,
           variantQty: variantQty.trim() === '' ? '5' : variantQty.trim(),
           sellPrice: sellPrice.trim() || undefined,
-          forceBrowser: forceBrowserChoice,
+          forceBrowser: 'auto',
           ...lookupHintPayload(),
         }),
       });
@@ -941,6 +972,8 @@ export function ProductTab() {
         setRunning(false);
         return;
       }
+      rememberAudienceAfterRun(target, audienceChoice, data.audienceGender);
+
       if (data.jobId) {
         writeWatchedJob({
           jobId: String(data.jobId),
@@ -982,7 +1015,6 @@ export function ProductTab() {
           {(
             [
               ['run', 'Run'],
-              ['setup', 'Setup & lookups'],
               ['result', product ? 'Result' : 'Result (empty)'],
             ] as const
           ).map(([id, label]) => (
@@ -1061,9 +1093,94 @@ export function ProductTab() {
               onChange={(c) => {
                 setAudienceChoice(c);
                 setLookupPreview(null);
+                if (url.trim().startsWith('http') && c !== 'auto') {
+                  writeAudiencePreference(url.trim(), c);
+                }
               }}
               disabled={running}
               suggestion={peekSuggestion}
+            />
+          )}
+          {mode === 'n8n' && (
+            <div className={styles.commerceFields}>
+              <label className={styles.commerceField}>
+                <span>Sell price</span>
+                <input
+                  className={styles.lookupInput}
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="Blank = competitor price"
+                  value={sellPrice}
+                  onChange={(e) => setSellPrice(e.target.value)}
+                  disabled={running}
+                  aria-label="Sell price for every variant"
+                />
+              </label>
+              <label className={styles.commerceField}>
+                <span>Qty each variant</span>
+                <input
+                  className={styles.lookupInput}
+                  type="number"
+                  min={0}
+                  max={9999}
+                  step={1}
+                  value={variantQty}
+                  onChange={(e) => setVariantQty(e.target.value)}
+                  disabled={running}
+                  aria-label="Quantity on each scraped variant"
+                />
+              </label>
+            </div>
+          )}
+          {mode === 'n8n' && authChecked && qaUser && (
+            <details className={styles.howRunDetails}>
+              <summary>Optional lookup hints</summary>
+              <div className={styles.lookupHintFields}>
+                <input
+                  className={styles.lookupInput}
+                  type="text"
+                  placeholder="Competitor title (when the page is blocked)"
+                  value={competitorTitle}
+                  onChange={(e) => {
+                    setCompetitorTitle(e.target.value);
+                    setLookupPreview(null);
+                  }}
+                  disabled={running}
+                  aria-label="Competitor product title for lookups"
+                />
+                <textarea
+                  className={styles.lookupTextarea}
+                  placeholder="Short description snippet (fabric, fit, …)"
+                  value={competitorDescription}
+                  onChange={(e) => {
+                    setCompetitorDescription(e.target.value);
+                    setLookupPreview(null);
+                  }}
+                  disabled={running}
+                  rows={2}
+                  aria-label="Competitor description snippet for lookups"
+                />
+              </div>
+              <button
+                type="button"
+                className={styles.textToolBtn}
+                onClick={() => void checkLookupsBeforeRun()}
+                disabled={running || lookupPreviewLoading || !url.trim()}
+                style={{ marginTop: '0.5rem' }}
+              >
+                <Search size={14} aria-hidden />
+                {lookupPreviewLoading ? 'Checking lookups…' : 'Check lookups'}
+              </button>
+            </details>
+          )}
+          {lookupPreview && productPane === 'run' && (
+            <LookupPreviewResult
+              starterPack={lookupPreview.sheetWritePreview ?? lookupPreview.starterPack}
+              matched={lookupPreview.matched as Parameters<typeof LookupPreviewResult>[0]['matched']}
+              missingKeys={lookupPreview.missingKeys}
+              missingCriticalKeys={lookupPreview.missingCriticalKeys}
+              inputsUsed={lookupPreview.inputsUsed}
+              title="Lookup preview"
             />
           )}
           <div className={styles.demoTop}>
@@ -1194,123 +1311,6 @@ export function ProductTab() {
             })}
           </ol>
         </section>
-        )}
-
-        {productPane === 'setup' && mode === 'n8n' && (
-          <section className={styles.urlPanel}>
-            <div className={styles.commerceFields}>
-              <label className={styles.commerceField}>
-                <span>Sell price</span>
-                <input
-                  className={styles.lookupInput}
-                  type="text"
-                  inputMode="decimal"
-                  placeholder="Blank = competitor price"
-                  value={sellPrice}
-                  onChange={(e) => setSellPrice(e.target.value)}
-                  disabled={running}
-                  aria-label="Sell price for every variant"
-                />
-              </label>
-              <label className={styles.commerceField}>
-                <span>Qty each variant</span>
-                <input
-                  className={styles.lookupInput}
-                  type="number"
-                  min={0}
-                  max={9999}
-                  step={1}
-                  value={variantQty}
-                  onChange={(e) => setVariantQty(e.target.value)}
-                  disabled={running}
-                  aria-label="Quantity on each scraped variant"
-                />
-              </label>
-              <label className={styles.commerceField}>
-                <span>Force browser</span>
-                <select
-                  className={styles.lookupInput}
-                  value={forceBrowserChoice}
-                  onChange={(e) =>
-                    setForceBrowserChoice(e.target.value as 'auto' | 'yes' | 'no')
-                  }
-                  disabled={running}
-                  aria-label="Force Browserless scrape"
-                >
-                  <option value="auto">Auto (engine rules)</option>
-                  <option value="yes">Yes — Browserless</option>
-                  <option value="no">No — HTTP / Shopify JSON</option>
-                </select>
-              </label>
-              <p className={styles.lookupHint}>
-                Every scraped size and color is created. This qty is the stock on each one (default 5).
-                Sell price, when filled, is the price on each one. The mannequin images still generate
-                on their own after the draft exists.
-              </p>
-            </div>
-            <details className={styles.howRunDetails}>
-              <summary>How Run uses the sheet & lookups</summary>
-              <p className={styles.lookupHint}>
-                On Run the portal <strong>reads the competitor page</strong> for Type, Collection, and
-                audience. Paste a <strong>competitor title</strong> when bots are blocked. The engine
-                replaces listing <strong>Title</strong> / <strong>Description</strong> after scrape;
-                portal-written <strong>Type</strong>, <strong>Collection</strong>, and{' '}
-                <strong>Shopify Category</strong> stay unless you edit the sheet.
-              </p>
-            </details>
-            <div className={styles.lookupHintFields}>
-              <input
-                className={styles.lookupInput}
-                type="text"
-                placeholder="Competitor product title (for lookup rules)"
-                value={competitorTitle}
-                onChange={(e) => {
-                  setCompetitorTitle(e.target.value);
-                  setLookupPreview(null);
-                }}
-                disabled={running}
-                aria-label="Competitor product title for lookups"
-              />
-              <textarea
-                className={styles.lookupTextarea}
-                placeholder="Optional description snippet (fabric, silhouette, etc.)"
-                value={competitorDescription}
-                onChange={(e) => {
-                  setCompetitorDescription(e.target.value);
-                  setLookupPreview(null);
-                }}
-                disabled={running}
-                rows={2}
-                aria-label="Competitor description snippet for lookups"
-              />
-            </div>
-            {authChecked && qaUser && (
-              <button
-                type="button"
-                className={styles.textToolBtn}
-                onClick={() => void checkLookupsBeforeRun()}
-                disabled={running || lookupPreviewLoading || !url.trim()}
-                title="See full portal lookup pack (vendor, prompts, taxonomy) before Run"
-              >
-                <Search size={14} aria-hidden />
-                {lookupPreviewLoading ? 'Checking lookups…' : 'Check lookups before Run'}
-              </button>
-            )}
-            {lookupPreview && (
-              <LookupPreviewResult
-                starterPack={lookupPreview.sheetWritePreview ?? lookupPreview.starterPack}
-                matched={lookupPreview.matched as Parameters<typeof LookupPreviewResult>[0]['matched']}
-                missingKeys={lookupPreview.missingKeys}
-                missingCriticalKeys={lookupPreview.missingCriticalKeys}
-                inputsUsed={lookupPreview.inputsUsed}
-                title="Lookup preview (same as sheet starter pack on Run)"
-              />
-            )}
-          </section>
-        )}
-
-        {productPane === 'setup' && mode !== 'n8n' && (
-          <p className={styles.statusHintMuted}>Setup & lookups are available in live mode after sign-in.</p>
         )}
 
         {productPane === 'result' && product && lastRunTiming && !running && (

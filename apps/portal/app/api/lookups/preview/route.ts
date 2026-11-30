@@ -78,11 +78,27 @@ export async function POST(req: Request) {
   }
 
   if (!lookupGender) {
+    if (choice === 'unisex') {
+      const guess = peek?.audience.gender
+        ? ` Best guess: ${peek.audience.gender} (${peek.audience.confidence}%).`
+        : '';
+      return NextResponse.json(
+        {
+          error: `Unisex pick — lookups need a confident Men or Women signal from the page.${guess}`,
+          genderAmbiguous: true,
+          needsAudience: true,
+          unisexUrl: true,
+          detectedFromUrl: resolved.detectedFromUrl,
+          peek: peekSummary(peek),
+        },
+        { status: 400 },
+      );
+    }
     if (detectUnisexFromUrl(url) && choice === 'auto') {
       return NextResponse.json(
         {
           error:
-            'Unisex URL — pick Men or Women first, then check lookups again (blank products are often tagged Men and Women).',
+            'Unisex URL — pick Men, Women, or Unisex first, then check lookups again (blank products are often tagged Men and Women).',
           genderAmbiguous: true,
           needsAudience: true,
           unisexUrl: true,
@@ -121,6 +137,9 @@ export async function POST(req: Request) {
 
   const { sheetWritePreview, missingKeys, missingCriticalKeys } =
     buildSheetWritePreview(enrichment);
+  if (choice === 'unisex') {
+    sheetWritePreview['Target audience'] = 'Unisex';
+  }
 
   const titleUsed =
     typedTitle ||

@@ -14,6 +14,11 @@ const men = resolveLookupGender(neutralPant, 'men');
 assert.equal(men.canRun, true);
 assert.equal(men.lookupGender, 'men');
 
+const unisexPick = resolveLookupGender(neutralPant, 'unisex');
+assert.equal(unisexPick.canRun, true);
+assert.equal(unisexPick.lookupGender, null);
+assert.equal(unisexPick.audienceSource, 'manual');
+
 (async () => {
   const { enrichment, matched } = await computeProductEnrichment(neutralPant, {
     audienceGender: 'men',

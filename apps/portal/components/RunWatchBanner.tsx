@@ -2,24 +2,35 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { portalTabHref, type PortalTab } from '@/lib/portal-nav';
 import {
   clearActiveJob,
   markWatchedJobOutcome,
+  PORTAL_WATCHED_JOB_STORAGE_KEY,
   readWatchedJob,
   watchedJobIsStale,
   type PortalActiveJob,
+  type PortalWatchedJob,
 } from '@/lib/portal-session';
 import styles from './portal.module.css';
 
 const POLL_MS = 3000;
 const DISMISS_KEY = 'portalWatchBannerDismissedJob';
+const SHOWN_KEY = 'portalWatchBannerShownJob';
+/** One short toast on the Product tab — not a sticky banner across tabs. */
+const TOAST_MS = 8_000;
 
-type BannerKind = 'finished' | 'failed' | 'in_progress';
+export const PORTAL_RUN_STARTED_EVENT = 'portal-run-started';
+
+type BannerKind = 'finished' | 'failed';
 
 function dismissKey(jobId: string) {
   return `${DISMISS_KEY}:${jobId}`;
+}
+
+function shownKey(jobId: string) {
+  return `${SHOWN_KEY}:${jobId}`;
 }
 
 function shortUrl(url: string) {
@@ -31,19 +42,69 @@ function shortUrl(url: string) {
   }
 }
 
+function terminalAlreadyHandled(jobId: string) {
+  if (typeof window === 'undefined') return true;
+  return (
+    Boolean(sessionStorage.getItem(dismissKey(jobId))) ||
+    Boolean(sessionStorage.getItem(shownKey(jobId)))
+  );
+}
+
+function markTerminalShown(jobId: string) {
+  if (typeof window === 'undefined') return;
+  sessionStorage.setItem(shownKey(jobId), '1');
+}
+
 export function RunWatchBanner() {
   const pathname = usePathname();
   const onProductTab = pathname === '/product' || pathname === '/';
-  const [banner, setBanner] = useState<{ kind: BannerKind; url: string; jobId: string } | null>(null);
+  const [banner, setBanner] = useState<{ kind: BannerKind; url: string; jobId: string } | null>(
+    null,
+  );
   const [inProgressHint, setInProgressHint] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
-  const applyTerminal = useCallback((job: PortalActiveJob, kind: 'finished' | 'failed') => {
-    markWatchedJobOutcome(job, kind === 'finished' ? 'complete' : 'failed');
-    clearActiveJob();
-    if (typeof window !== 'undefined' && sessionStorage.getItem(dismissKey(job.jobId))) return;
-    setBanner({ kind, url: job.url, jobId: job.jobId });
-    setInProgressHint(null);
+  const clearToastTimer = useCallback(() => {
+    if (toastTimerRef.current != null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
   }, []);
+
+  const showProductToast = useCallback(
+    (kind: BannerKind, job: PortalActiveJob) => {
+      if (!onProductTab) return;
+      if (terminalAlreadyHandled(job.jobId)) return;
+      markTerminalShown(job.jobId);
+      clearToastTimer();
+      setBanner({ kind, url: job.url, jobId: job.jobId });
+      toastTimerRef.current = window.setTimeout(() => {
+        setBanner(null);
+        toastTimerRef.current = null;
+      }, TOAST_MS);
+    },
+    [clearToastTimer, onProductTab],
+  );
+
+  const applyTerminal = useCallback(
+    (job: PortalActiveJob, kind: 'finished' | 'failed') => {
+      markWatchedJobOutcome(job, kind === 'finished' ? 'complete' : 'failed');
+      clearActiveJob();
+      setInProgressHint(null);
+      showProductToast(kind, job);
+    },
+    [showProductToast],
+  );
+
+  const maybeShowStoredOutcome = useCallback(
+    (watched: PortalWatchedJob) => {
+      if (watched.watching || watchedJobIsStale(watched)) return;
+      if (watched.outcome !== 'complete' && watched.outcome !== 'failed') return;
+      if (terminalAlreadyHandled(watched.jobId)) return;
+      showProductToast(watched.outcome === 'complete' ? 'finished' : 'failed', watched);
+    },
+    [showProductToast],
+  );
 
   const pollWatchedJob = useCallback(async () => {
     const watched = readWatchedJob();
@@ -51,15 +112,15 @@ export function RunWatchBanner() {
       setInProgressHint(null);
       return;
     }
+
+    if (watched.watching) {
+      clearToastTimer();
+      setBanner(null);
+    }
+
     if (!watched.watching) {
-      if (watched.outcome === 'complete' || watched.outcome === 'failed') {
-        if (!sessionStorage.getItem(dismissKey(watched.jobId))) {
-          setBanner({
-            kind: watched.outcome === 'complete' ? 'finished' : 'failed',
-            url: watched.url,
-            jobId: watched.jobId,
-          });
-        }
+      if (onProductTab) {
+        maybeShowStoredOutcome(watched);
       }
       return;
     }
@@ -89,7 +150,7 @@ export function RunWatchBanner() {
     } catch {
       /* network — retry on next tick */
     }
-  }, [applyTerminal, onProductTab]);
+  }, [applyTerminal, clearToastTimer, maybeShowStoredOutcome, onProductTab]);
 
   useEffect(() => {
     pollWatchedJob();
@@ -107,8 +168,39 @@ export function RunWatchBanner() {
     return () => document.removeEventListener('visibilitychange', onVis);
   }, [pollWatchedJob]);
 
+  useEffect(() => {
+    const onRunStarted = () => {
+      clearToastTimer();
+      setBanner(null);
+    };
+    window.addEventListener(PORTAL_RUN_STARTED_EVENT, onRunStarted);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== PORTAL_WATCHED_JOB_STORAGE_KEY || !e.newValue) return;
+      try {
+        const w = JSON.parse(e.newValue) as PortalWatchedJob;
+        if (w.watching) onRunStarted();
+      } catch {
+        /* ignore */
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(PORTAL_RUN_STARTED_EVENT, onRunStarted);
+      window.removeEventListener('storage', onStorage);
+      clearToastTimer();
+    };
+  }, [clearToastTimer]);
+
+  useEffect(() => {
+    if (!onProductTab) {
+      clearToastTimer();
+      setBanner(null);
+    }
+  }, [clearToastTimer, onProductTab]);
+
   function dismiss() {
     if (banner) sessionStorage.setItem(dismissKey(banner.jobId), '1');
+    clearToastTimer();
     setBanner(null);
   }
 
@@ -125,36 +217,29 @@ export function RunWatchBanner() {
           to watch progress, or stay on this tab (we keep checking in the background).
         </div>
       )}
-      {banner && (
-        <div className={styles.modeBanner} style={{ margin: '0 0 0.75rem' }}>
-          <p style={{ margin: 0 }}>
-            {banner.kind === 'finished' && (
-              <>
-                Run finished for <strong>{shortUrl(banner.url)}</strong> — open Product or History to review.
-              </>
-            )}
-            {banner.kind === 'failed' && (
-              <>
-                Run ended with QA fail for <strong>{shortUrl(banner.url)}</strong> — check Quality or History.
-              </>
-            )}
-            {banner.kind === 'in_progress' && <>Run still in progress for {shortUrl(banner.url)}.</>}
-          </p>
-          <p style={{ margin: '0.5rem 0 0', display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <Link href={productHref} className={styles.textToolBtn}>
-              Product tab
-            </Link>
-            <Link
-              href={portalTabHref('history', { url: banner.url })}
-              className={styles.textToolBtn}
-            >
-              History
-            </Link>
-            <button type="button" className={styles.textToolBtn} onClick={dismiss}>
-              Dismiss
-            </button>
-          </p>
-        </div>
+      {onProductTab && banner && (
+        <p className={styles.copyToast} role="status" style={{ margin: '0 0 0.75rem' }}>
+          {banner.kind === 'finished' ? (
+            <>
+              Run finished for <strong>{shortUrl(banner.url)}</strong>. See History or Restore last
+              run below.
+            </>
+          ) : (
+            <>
+              Run finished with QA issues for <strong>{shortUrl(banner.url)}</strong>. Open{' '}
+              <Link href={portalTabHref('quality')}>Quality</Link> or{' '}
+              <Link href={portalTabHref('history', { url: banner.url })}>History</Link>.
+            </>
+          )}{' '}
+          <button
+            type="button"
+            className={styles.textToolBtn}
+            onClick={dismiss}
+            style={{ marginLeft: '0.5rem' }}
+          >
+            Dismiss
+          </button>
+        </p>
       )}
     </>
   );

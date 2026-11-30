@@ -56,14 +56,13 @@ function staleCompleteHint(
     ageMs > 90_000 && batch === 'RETRY' && !scrape && !String(row['Title'] || '').trim();
 
   if (batch === 'RETRY') {
-    const base =
-      'Sheet still shows pre-RETRY values — waiting for the engine to write new Scrape/QA/Shopify columns (or use Refresh sheet).';
+    const base = 'Sheet not updated yet — still working.';
     if (n8nLikelyExitedEarly) {
-      return `${base} If the run finished very quickly, the row may have been skipped — use Refresh sheet or retry from the portal. Use Stop waiting to exit Processing while you fix the sheet row.`;
+      return `${base} Run ended fast — row may be stuck.`;
     }
     return base;
   }
-  return 'Sheet matches values from when this Run started — waiting for the engine to update the row.';
+  return 'Waiting for new sheet cells…';
 }
 
 export async function GET(_req: Request, { params }: Params) {

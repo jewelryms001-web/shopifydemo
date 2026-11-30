@@ -1,7 +1,7 @@
 /** Shared URL audience detection (portal UI + lookup enrich). */
 
 export type AudienceGender = 'men' | 'women' | 'kids';
-export type AudienceChoice = 'auto' | AudienceGender;
+export type AudienceChoice = 'auto' | AudienceGender | 'unisex';
 
 /**
  * Audience signals in the URL path or product handle (not the full query string).
@@ -73,6 +73,14 @@ export function parseAudienceGender(value: unknown): AudienceGender | null {
   const v = String(value || '').trim().toLowerCase();
   if (v === 'men' || v === 'women' || v === 'kids') return v;
   return null;
+}
+
+export function parseAudienceChoice(value: unknown): AudienceChoice {
+  const v = String(value || '').trim().toLowerCase();
+  if (v === 'auto') return 'auto';
+  if (v === 'unisex') return 'unisex';
+  const g = parseAudienceGender(v);
+  return g ?? 'auto';
 }
 
 /** Men / Women / Kids, or an explicit Unisex pick (batch dropdown). Not inferred from the page. */
@@ -252,6 +260,17 @@ export function resolveLookupGender(
   message?: string;
 } {
   const detectedFromUrl = detectGenderFromUrl(url);
+  if (choice === 'unisex') {
+    return {
+      lookupGender: null,
+      detectedFromUrl,
+      ambiguous: true,
+      canRun: true,
+      audienceSource: 'manual',
+      message:
+        'Unisex listing — the engine peeks the page for Men/Women KMS routing and writes Target audience: Unisex.',
+    };
+  }
   if (choice !== 'auto') {
     return {
       lookupGender: choice,

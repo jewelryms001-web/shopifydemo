@@ -78,6 +78,29 @@ export type SheetProgressHint = {
   vendor?: string;
 };
 
+/** Shorten API poll hints for the sticky run bar (stable copy, less jargon). */
+export function shortenRunStatusHint(message: string): string {
+  let s = String(message || '').trim();
+  if (!s) return s;
+  s = s.replace(/\bn8n\b/gi, 'engine');
+  if (/pre-RETRY|Scrape\/QA\/Shopify columns/i.test(s)) {
+    return 'Sheet not updated yet — still working.';
+  }
+  if (/matches values from when this Run started/i.test(s)) {
+    return 'Waiting for new sheet cells…';
+  }
+  if (/Row has portal lookups but Scrape Status is not written yet/i.test(s)) {
+    return 'Lookups written — waiting for scrape…';
+  }
+  if (/No sheet row found for this URL/i.test(s)) {
+    return 'No sheet row yet for this URL.';
+  }
+  if (/QA passed — finishing Shopify/i.test(s)) {
+    return 'QA passed — publishing draft…';
+  }
+  return s.length > 120 ? `${s.slice(0, 117)}…` : s;
+}
+
 /** Plain-language stage line for the sticky run bar. */
 export function stageMessageFromSheet(hint: SheetProgressHint | null | undefined): string {
   if (!hint) return 'Starting automation…';
