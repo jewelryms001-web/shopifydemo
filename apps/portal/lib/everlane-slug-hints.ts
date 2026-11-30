@@ -109,6 +109,11 @@ function everlaneHenleyCopyFacts(slug: string, sourceTitle = ''): string[] {
       'Rib henley / Effortless Rib (crb slug): name rib organic / ribbed knit when factual; title may say rib henley but must not replay "Effortless Rib Raglan Henley" word order from Source Title.',
     );
   }
+  if (hay.includes('luxe rib') || slug.includes('prb-hnly')) {
+    facts.push(
+      'FORBIDDEN title clones: "Luxe Rib Henley in {colour}" or any title keeping Luxe + Rib + Henley + colour in source order — restructure (e.g. "Supima Rib Henley Top — Cashmere Blue").',
+    );
+  }
   if (hay.includes('mock') || hay.includes('neckline')) {
     facts.push(
       'Mock neckline henley: say mock neck or mock neckline once — do not stack mock neckline + slim cut + raglan + placket in the same clause order as the scrape.',
@@ -200,7 +205,7 @@ function everlaneSweaterCopyFacts(slug: string, sourceTitle = ''): string[] {
   if (slug.includes('boxy') || hay.includes('boxy crew')) {
     facts.push(
       'Boxy crew sweater: title must mention boxy/relaxed fit and crew neck — do not mirror "The Boxy Crew in Cashmere | {colour}" title spine.',
-      'If source has "Did You Know?" / GRS / Good Cashmere Standard: one short paraphrased sentence on recycled + responsible cashmere — FORBIDDEN 7+ consecutive words from that block (do not copy "grs certified recycled cashmere and good cashmere standard certified cashmere").',
+      'If source has "Did You Know?" / GRS / Good Cashmere Standard: at most ONE vague sustainability sentence (e.g. recycled and responsibly sourced fibres) — do NOT name GRS, Good Cashmere Standard®, or "certified recycled cashmere" in listing copy (FAIL_COPY).',
     );
   }
   if (
@@ -210,7 +215,8 @@ function everlaneSweaterCopyFacts(slug: string, sourceTitle = ''): string[] {
     hay.includes('did you know')
   ) {
     facts.push(
-      'Everlane sustainability block: at most one short sentence on recycled + responsibly sourced cashmere — FORBIDDEN 7+ consecutive words from the "Did You Know?" paragraph (e.g. do not copy "grs certified recycled cashmere and good cashmere standard" as one chain). Split certifications into new wording.',
+      'Everlane sustainability block: FORBIDDEN certification strings and trademark chains from source — no "GRS-certified", "Good Cashmere Standard", or "recycled cashmere and … certified cashmere" in title/tags/body. One plain sentence on lower-impact or recycled fibres only.',
+      'FORBIDDEN 6+ consecutive words from the "Did You Know?" paragraph; do not echo "unique blend" or "lower environmental footprint" as a copied phrase chain.',
     );
   }
   facts.push(
@@ -264,6 +270,18 @@ function everlaneBottomsCopyFacts(slug: string, sourceTitle = ''): string[] {
     'No 6+ consecutive words from Source Title or Source Description (FAIL_COPY). Keep title Jaccard overlap well under 50% — change word order; use trousers/pants interchangeably when accurate.',
     'Do not mirror Everlane pipe-colour title pattern or lift multi-word chains from the scrape title.',
   ];
+  if (
+    hay.includes('garment-dyed') ||
+    hay.includes('garment dyed') ||
+    slug.includes('evry-pnt') ||
+    hay.includes('everywhere pant')
+  ) {
+    facts.push(
+      'Garment-dyed / Everywhere pant: title must reflect trousers or pants with leg shape (straight, wide, ankle) and colour — not a renamed style line "Everywhere" or "Anywhere" from source.',
+      'Mention ankle-length silhouette, darts, and garment-dyed or washed finish when factual — new verbs; FORBIDDEN 5+ word runs "soft, washed feel" or "soft, washed texture" (paraphrase as broken-in hand-feel or eased fabric).',
+      'QA ≥90 accuracy: match product type (trousers/pants) and fabric story to Source Description — do not swap in unrelated fit marketing.',
+    );
+  }
   if (hay.includes('barrel') || slug.includes('barrel-pant')) {
     facts.push(
       'Barrel-leg pant: paraphrase curved leg and rise — forbidden near-copy titles like "Barrel-Leg Trousers in Black Organic Cotton".',
@@ -293,7 +311,8 @@ function everlaneLinenShirtCopyFacts(sourceTitle = ''): string[] {
   const hay = sourceTitle.toLowerCase();
   const facts = [
     'Everlane linen short-sleeve: mens-shirt QA. FORBIDDEN title leads from source: "The Classic Short-Sleeve Shirt in Linen", opening with "Classic" or "Classic Breathable Linen".',
-    'Use a new structure (e.g. "Relaxed European Linen Button-Down — Short Sleeves" or "Easy-Wear Linen Camp Shirt — Stripe") — not the pipe-colour Everlane pattern.',
+    'Use a new structure (e.g. "Relaxed European Linen Button-Down — Short Sleeves" or "Blue and White Linen Short-Sleeve Shirt") — not the pipe-colour Everlane pattern.',
+    'Pattern rule: unless Source Title or Source Description says stripe, check, or plaid, do NOT use "striped" or "stripe design" in title or body — treat "White / Blue" as a two-tone colourway. Image analysis must not override scrape on pattern.',
     'Paraphrase body: no 5-word phrases from "naturally breathable", "short-sleeve linen button down", "classic warm-weather choice".',
     'FORBIDDEN title mirrors: "Breezy Linen Short-Sleeve Shirt in {colour}", "Linen Short-Sleeve Shirt in White" — same noun stack as "The Classic Short-Sleeve Shirt in Linen".',
     'Do not open description with "This short-sleeve shirt crafted from linen" or "light and airy feel" when source already says breathable linen / warm-weather.',
@@ -301,6 +320,21 @@ function everlaneLinenShirtCopyFacts(sourceTitle = ''): string[] {
   ];
   if (/\bstripe\b/.test(hay) || /\bcheck\b/.test(hay)) {
     facts.push('Stripe/check variant: say stripe or check when factual; still do not copy the full source title.');
+  }
+  return facts;
+}
+
+function everlanePoplinShirtCopyFacts(sourceTitle = ''): string[] {
+  const hay = sourceTitle.toLowerCase();
+  const facts = [
+    'Everlane washed / organic cotton poplin shirt: mens-shirt QA — title and body must say poplin or cotton poplin when source does; FORBIDDEN chambray, oxford, or linen unless source says those words.',
+    'FORBIDDEN inventing vertical stripes or chambray from image when source title says poplin and colours only (e.g. Mazarine Blue / Optic White) — describe colourway without wrong fabric type.',
+    'Mention standard fit, chest pocket, washed or broken-in hand when factual — paraphrase; no 5-word runs from "soft, washed feel" or "100/2 organic cotton poplin".',
+    'Do not mirror "Washed Poplin Shirt | {colours}" title spine — reorder (e.g. "Easy-Wear Organic Poplin Shirt — Blue and White").',
+    'No 6+ consecutive words from Source Title or Source Description (FAIL_COPY).',
+  ];
+  if (hay.includes('organic cotton') || hay.includes('poplin')) {
+    facts.push('Source cites organic cotton poplin — name organic cotton poplin once in body; do not downgrade to generic lightweight cotton only.');
   }
   return facts;
 }
@@ -698,11 +732,22 @@ export function resolveEverlaneSlugHints(
         variant_profile: 'clothing_alpha',
         collection_handle: 'mens-shirts',
         reason: 'Everlane woven shirt (corduroy / poplin / m-btdn shrt) → mens-shirt-qa90',
-        copyFacts: [
-          'Product is a woven shirt (corduroy or poplin) — use mens-shirt QA; do not describe as linen or basic cotton tee.',
-          'Pinwale corduroy: mention corduroy texture and long sleeves; forbid linen-only wording.',
-          'No 6+ consecutive words from Source Title or Source Description (FAIL_COPY threshold).',
-        ],
+        copyFacts: (() => {
+          const t = (sourceTitle ?? '').toLowerCase();
+          const out =
+            /\bpoplin\b/.test(slug) || t.includes('poplin')
+              ? everlanePoplinShirtCopyFacts(sourceTitle)
+              : [
+                  'Product is a woven shirt (corduroy or poplin) — use mens-shirt QA; do not describe as linen or basic cotton tee.',
+                  'No 6+ consecutive words from Source Title or Source Description (FAIL_COPY threshold).',
+                ];
+          if (/\bcorduroy\b/.test(t) || slug.includes('fic-shrt')) {
+            out.push(
+              'Pinwale corduroy: mention corduroy texture and long sleeves; forbid linen-only wording.',
+            );
+          }
+          return out;
+        })(),
       };
     }
     if (

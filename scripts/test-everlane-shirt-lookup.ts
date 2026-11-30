@@ -30,6 +30,7 @@ const urls = {
   });
   assert.equal(poplin.matched.promptId, 'mens-shirt-qa90', poplin.matched.promptId);
   assert.ok(!/Linen/i.test(poplin.enrichment.Type), poplin.enrichment.Type);
+  assert.match(poplin.enrichment['Prompt Description'] || '', /FORBIDDEN chambray/i);
 
   const mango = await computeProductEnrichment(
     'https://shop.mango.com/us/en/p/men/shirts/linen/regular-fit-100-linen-shirt/37031400/51/00',
@@ -58,6 +59,16 @@ const urls = {
     { title: 'The Classic Short-Sleeve Shirt in Linen | White' },
   );
   assert.equal(linenEnriched.matched.promptId, 'mens-shirt-qa90');
+
+  const linenBlue = await computeProductEnrichment(
+    'https://www.everlane.com/products/mens-linen-ss-shirt-white-blue',
+    { title: 'The Classic Short-Sleeve Shirt in Linen | White / Blue' },
+  );
+  assert.match(
+    linenBlue.enrichment['Prompt Description'] || '',
+    /do NOT use "striped"/i,
+    'linen white-blue must forbid vision-only stripe',
+  );
 
   const flannelEnriched = await computeProductEnrichment(
     'https://www.everlane.com/products/m-btdn-fla-btn-ls2-cplm',
