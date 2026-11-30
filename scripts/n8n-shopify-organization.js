@@ -17,6 +17,10 @@ ORG.DISCLOSURE_LIBRARY = [
   {"preset_id": "uk-outerwear", "match_profile": "clothing_alpha", "keyword": "coat", "priority": "8", "disclosure_text": "Care: Follow care label. Dry clean or specialist clean for wool coats when stated. UK sizing with room for knitwear underneath."},
   {"preset_id": "uk-outerwear", "match_profile": "clothing_alpha", "keyword": "bomber", "priority": "8", "disclosure_text": "Care: Machine wash cold or dry clean per label. Lightweight insulated layer. UK alpha sizing. Rib trims and hardware may differ from reference images."},
   {"preset_id": "uk-outerwear", "match_profile": "clothing_alpha", "keyword": "puffer", "priority": "8", "disclosure_text": "Care: Machine wash gentle or specialist clean per fill type on label. Packable insulation — allow garment to loft after wash. True UK fit."},
+  {"preset_id": "uk-pants", "match_profile": "clothing_alpha", "keyword": "pant", "priority": "10", "disclosure_text": "Care: Machine wash at 30°C. Tumble dry low if label allows. UK alpha sizing — see size guide for rise and leg shape."},
+  {"preset_id": "uk-pants", "match_profile": "clothing_alpha", "keyword": "pants", "priority": "10", "disclosure_text": "Care: Machine wash at 30°C. Tumble dry low if label allows. UK alpha sizing — see size guide for rise and leg shape."},
+  {"preset_id": "uk-pants", "match_profile": "clothing_alpha", "keyword": "trouser", "priority": "10", "disclosure_text": "Care: Machine wash at 30°C. Iron medium heat. UK alpha sizing (XS–XXL). Inseam/length on size chart where listed."},
+  {"preset_id": "uk-pants", "match_profile": "clothing_alpha", "keyword": "chino", "priority": "10", "disclosure_text": "Care: Wash at 30°C. Cool iron. Classic UK alpha sizing. Colour may transfer when new — wash with similar tones first."},
   {"preset_id": "uk-trousers", "match_profile": "clothing_numeric", "keyword": "trouser", "priority": "10", "disclosure_text": "Care: Machine wash at 30°C. Iron medium heat. Numeric waist sizing (inches). Inseam/length on label where applicable."},
   {"preset_id": "uk-trousers", "match_profile": "clothing_numeric", "keyword": "pant", "priority": "10", "disclosure_text": "Care: Machine wash at 30°C. Tumble dry low if label allows. Waist sizing in inches. Check rise and leg shape on size chart."},
   {"preset_id": "uk-trousers", "match_profile": "clothing_numeric", "keyword": "chino", "priority": "10", "disclosure_text": "Care: Wash at 30°C. Cool iron. Classic UK waist sizing. Colour may transfer when new — wash with similar tones first."},
@@ -284,7 +288,19 @@ ORG.disclosurePresetAnchor = function disclosurePresetAnchor(row) {
   if (coll.includes('tops') || coll.includes('shirts') || coll.includes('intimates')) return 'uk-shirts';
   if (coll.includes('pants') || coll.includes('bottoms')) {
     if (cat.includes('jean') || cat.includes('denim')) return 'uk-jeans';
-    return 'uk-trousers';
+    if (
+      cat.includes('skirt') ||
+      ((cat.includes('short') || /\bshorts\b/.test(cat)) &&
+        !cat.includes('shirt') &&
+        !cat.includes('sleeve'))
+    ) {
+      return 'uk-trousers';
+    }
+    return 'uk-pants';
+  }
+  if (cat.includes('pant') || cat.includes('trouser') || cat.includes('chino') || cat.includes('legging')) {
+    if (cat.includes('jean') || (cat.includes('denim') && !cat.includes('jacket'))) return 'uk-jeans';
+    return 'uk-pants';
   }
   if (coll.includes('shoe')) return 'uk-shoes';
   if (coll.includes('accessories')) return 'uk-bags';
@@ -348,7 +364,7 @@ ORG.resolveDisclosureFromLibrary = function resolveDisclosureFromLibrary(searchT
     if (outerwearCtx && presetId === 'uk-shirts' && ['shirt', 'blouse', 'tee'].includes(kw)) continue;
     if (
       outerwearCtx &&
-      ['uk-trousers', 'uk-jeans'].includes(presetId) &&
+      ['uk-trousers', 'uk-pants', 'uk-jeans'].includes(presetId) &&
       ['pant', 'pants', 'trouser', 'chino', 'jean', 'denim'].includes(kw)
     ) {
       continue;
