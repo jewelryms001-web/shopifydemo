@@ -1,6 +1,7 @@
 import { PIPELINE_STEPS } from './demo-payload';
 
-export const TYPICAL_RUN_HINT = 'Typical run: 3–6 minutes. Image generation is often the longest step.';
+/** Shown under URL field on Product tab (empty = hidden). */
+export const TYPICAL_RUN_HINT = '';
 
 const STEP_WEIGHT: Record<string, number> = {
   queue: 5,
@@ -79,30 +80,30 @@ export type SheetProgressHint = {
 
 /** Plain-language stage line for the sticky run bar. */
 export function stageMessageFromSheet(hint: SheetProgressHint | null | undefined): string {
-  if (!hint) return 'Starting processing engine…';
+  if (!hint) return 'Starting automation…';
   const shopify = String(hint.shopifyProductUrl || '').trim();
-  if (shopify.startsWith('http')) return 'Publishing Shopify draft…';
+  if (shopify.startsWith('http')) return 'Publishing to Shopify…';
   const qa = String(hint.qaStatus || '').trim().toUpperCase();
-  if (qa && (qa === 'PASS' || qa.startsWith('FAIL'))) return 'Listing quality check complete';
+  if (qa && (qa === 'PASS' || qa.startsWith('FAIL'))) return 'Quality check complete';
   const title = String(hint.title || '').trim();
   if (title) return 'Writing and checking listing copy…';
   const hasImage = Boolean(
     String(hint.generatedImageUrl || '').trim() || String(hint.productImageUrl || '').trim(),
   );
-  if (hasImage) return 'Creating product images (this often takes 3–5 minutes)…';
+  if (hasImage) return 'Generating product images…';
   const scrape = String(hint.scrapeStatus || '').trim();
   if (scrape) return 'Reading competitor product page…';
   if (hint.vendor) return 'Preparing sheet row and lookups…';
-  return 'Engine running — syncing sheet every few seconds…';
+  return 'Syncing with sheet — updates every few seconds';
 }
 
-/** Extra reassurance after 2:30 and 6:00. */
+/** Extra reassurance after ~2:30 and ~4:00 (sticky bar, second line). */
 export function slowRunNudge(elapsedMs: number): string | null {
-  if (elapsedMs >= 6 * 60 * 1000) {
-    return 'Taking longer than usual — you can leave this tab. Use Refresh sheet or History when the row updates.';
+  if (elapsedMs >= 4 * 60 * 1000) {
+    return 'Still running — you can leave this tab. Use Refresh sheet or History when the row updates.';
   }
   if (elapsedMs >= 150 * 1000) {
-    return 'Still working — image generation often takes 3–5 minutes.';
+    return 'Still working — QA and Shopify steps continue in the background.';
   }
   return null;
 }
