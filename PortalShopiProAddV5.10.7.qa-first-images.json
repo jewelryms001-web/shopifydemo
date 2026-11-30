@@ -2616,7 +2616,7 @@
         -1080,
         0
       ],
-      "id": "9f09e505-2ee1-4c71-97e6-659b67ab0bd6",
+      "id": "bffa5fba-e7a4-4583-b802-9d5c9317cacf",
       "name": "QA-first scrape image stub"
     },
     {
@@ -2656,7 +2656,7 @@
         -20,
         -120
       ],
-      "id": "a09f9bf7-7971-437e-8506-962d80e37001",
+      "id": "9d541c15-7f28-4c98-ba30-59ab89690323",
       "name": "Re-read sheet row after QA images",
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -2710,7 +2710,7 @@
         -140,
         80
       ],
-      "id": "3bc07866-3b9b-445a-8cb5-5f849b7e006c",
+      "id": "6ed0c605-f93e-4136-a69a-8245b7e08a87",
       "name": "Update sheet post-QA image URLs",
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -2720,7 +2720,42 @@
     },
     {
       "parameters": {
-        "content": "## QA-first images (pilot)\n\n**Import this workflow in n8n** — do not replace production `PortalShopiProAddV5.10.7` until validated.\n\n1. **Copy/QA first** — scrape → AI listing → QA (no Photoroom, no mannequin, no vision).\n2. **On QA FAIL** — sheet updated; **no image API spend**.\n3. **On QA PASS** — re-read row → normal image pipeline → sheet image columns → Shopify build.\n\nPortal UI messages stay unchanged until this pilot succeeds."
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "qa-first-copy",
+              "leftValue": "={{ $json.qa_first_copy_phase === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -680,
+        0
+      ],
+      "id": "6ca9e114-44ef-4725-8fe2-2f8c586e47b9",
+      "name": "QA-first copy phase?"
+    },
+    {
+      "parameters": {
+        "content": "## QA-first images (pilot)\n\n**Import this workflow in n8n** — do not replace production `PortalShopiProAddV5.10.7` until validated.\n\n1. **Copy/QA first** — scrape → download + **vision only** → AI listing → QA (no Photoroom, no mannequin).\n2. **On QA FAIL** — sheet updated; **no Photoroom/mannequin** spend.\n3. **On QA PASS** — re-read row → full image pipeline → sheet image columns → Shopify build.\n\nPortal UI messages stay unchanged until this pilot succeeds."
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -2728,7 +2763,7 @@
         -1800,
         -400
       ],
-      "id": "5b49bc6a-180a-445a-bcbc-3b29d67e04d7",
+      "id": "b0c5b96c-151e-48a8-bc9e-45a27cbd5818",
       "name": "QA-first pilot note"
     }
   ],
@@ -2877,7 +2912,7 @@
       "main": [
         [
           {
-            "node": "Build mannequin view jobs",
+            "node": "QA-first copy phase?",
             "type": "main",
             "index": 0
           }
@@ -3824,7 +3859,25 @@
       "main": [
         [
           {
+            "node": "Download image for vision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "QA-first copy phase?": {
+      "main": [
+        [
+          {
             "node": "AI write listing",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build mannequin view jobs",
             "type": "main",
             "index": 0
           }
@@ -3864,5 +3917,5 @@
     "instanceId": "portal-shopify-product-add-v5-10-7"
   },
   "tags": [],
-  "id": "f65eaa96-6e98-4e56-98ff-867f72842e4d"
+  "id": "5039f14a-1606-4cf2-a3df-50ee10ce111d"
 }

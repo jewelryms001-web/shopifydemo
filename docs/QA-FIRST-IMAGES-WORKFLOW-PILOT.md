@@ -6,7 +6,7 @@ This pilot file changes order only:
 
 | Phase | When | What runs |
 | --- | --- | --- |
-| Copy | Always after scrape | Scrape → **AI listing + QA** (uses scrape text; vision optional skip) |
+| Copy | Always after scrape | Scrape → **download + Analyze image** → AI listing + QA (no Photoroom/mannequin) |
 | Images | **Only if QA ≥ 90 and not FAIL_COPY** | Photoroom → mannequin → sheet image URLs → Shopify build |
 | Fail | QA fail | Sheet `QA Status` updated; **no image nodes** |
 
@@ -40,6 +40,12 @@ If the pilot behaves well:
 - Then update portal run-stage copy / alerts (`docs/PRODUCT-TAB-RUN-MESSAGES.md`).
 
 If not: deactivate/delete the n8n import; production file and portal UI stay unchanged.
+
+## Why skips caused extra COPY_FAIL
+
+The first pilot revision jumped straight from scrape to **AI write listing** without **Analyze image**. Listing then leaned on scraped Title/Description and echoed competitor phrases (e.g. Everlane henley: “three-quarter raglan sleeves”, “six-button placket”) → **FAIL_COPY** even when production passed.
+
+The rebuilt pilot runs **Download image for vision → Analyze image** before listing, then routes **copy phase** to listing and **post-QA pass** to Photoroom/mannequin.
 
 ## Rebuild pilot JSON from `main`
 
