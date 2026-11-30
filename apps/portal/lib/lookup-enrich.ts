@@ -600,13 +600,52 @@ function resolveShopifyCategoryGid(
     (cat.includes('shirt') || cat.includes('blouse') || u.includes('/linen/'))
   )
     candidates.push('shirt', 'shirts', 'linen');
-  if (cat.includes('pant') || cat.includes('trouser')) candidates.push('pant', 'pants', 'trouser');
+  if (cat.includes('pant') || cat.includes('trouser') || cat.includes('chino')) {
+    candidates.unshift('pant', 'pants', 'chinos', 'trouser');
+  }
+  if (/(?:^|\/|-)chino(?:-|$|\?)/.test(u) || /\bchinos?\b/.test(u)) {
+    candidates.unshift('chinos', 'pant', 'pants');
+  }
 
   for (const c of candidates) {
     const slug = taxonomyKeywords[c];
     if (slug) return `${prefix}${slug}`;
   }
   return '';
+}
+
+/** Description “tee” must not drive taxonomy when URL/hint category is pants/chinos. */
+function productTypeRowConflictsWithCategory(
+  typeRow: Record<string, string> | null,
+  productCategory: string,
+): boolean {
+  if (!typeRow?.product_type || !productCategory) return false;
+  const row = typeRow.product_type.toLowerCase();
+  const cat = productCategory.toLowerCase();
+  if (row === cat) return false;
+  const rowTop =
+    row.includes('t-shirt') ||
+    (/\btee\b/.test(row) && !row.includes('sweater')) ||
+    row.includes('blouse') ||
+    (row.includes('top') && !row.includes('sweatshirt'));
+  const catBottoms =
+    cat.includes('pant') ||
+    cat.includes('jean') ||
+    cat.includes('short') ||
+    cat.includes('skirt') ||
+    cat.includes('trouser');
+  if (rowTop && catBottoms) return true;
+  const rowBottoms =
+    row.includes('pant') ||
+    row.includes('jean') ||
+    row.includes('short') ||
+    row.includes('skirt');
+  const catTop =
+    (cat.includes('shirt') && !cat.includes('sweatshirt')) ||
+    cat.includes('t-shirt') ||
+    (/\btee\b/.test(cat) && !cat.includes('sweater'));
+  if (rowBottoms && catTop) return true;
+  return false;
 }
 
 function resolveShopifyCategoryWithSuggest(
@@ -735,7 +774,16 @@ function keywordMatches(
 
   if (kw === 'tee' || kw === 't-shirt') {
     const u = url.toLowerCase();
+    const garment = `${url} ${titleOnly}`.toLowerCase();
     if (/(?:^|-)liner(?:-|$)/.test(u) || u.includes('long-liner')) return false;
+    // Styling copy (“with a tee”) on chinos/pants — not a tee product (Everlane Performance Chino).
+    if (
+      /(?:^|\/|-)chino(?:-|$|\?)/.test(u) ||
+      /\b(chino|chinos|trouser|trousers|jogger|joggers)\b/.test(garment) ||
+      (/\bpants?\b/.test(garment) && !/\bt[- ]?shirts?\b/.test(garment))
+    ) {
+      return false;
+    }
   }
 
   // “shirt” must not match t-shirt / sweatshirt (Skims long-sleeve tee titles & slugs).
@@ -1541,8 +1589,15 @@ export async function computeProductEnrichment(
     prompts['Prompt Description'] =
       `${base}\n\nUniversal Standard copy facts: ${usFacts.join(' ')}`.trim();
   }
+  let taxonomyTypeRow = typeRow;
+  if (productTypeRowConflictsWithCategory(typeRow, productCategory)) {
+    taxonomyTypeRow = typeRowUrlTitle;
+    if (productTypeRowConflictsWithCategory(taxonomyTypeRow, productCategory)) {
+      taxonomyTypeRow = null;
+    }
+  }
   const taxonomy = resolveShopifyCategoryWithSuggest(
-    typeRow,
+    taxonomyTypeRow,
     productCategory,
     url,
     taxonomySearchText,

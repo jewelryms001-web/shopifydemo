@@ -612,6 +612,32 @@ export function resolveEverlaneSlugHints(
         collection_handle: 'mens-bottoms',
       };
     }
+    if (/(?:^|-)chino(?:-|$)/.test(slug) || slug.includes('performance-chino')) {
+      return withBottomsCopyFacts(
+        {
+          ...tok('chino'),
+          product_type: 'Men > Pants > Casual',
+          variant_profile: 'clothing_alpha',
+          collection_handle: 'mens-pants',
+          reason: 'Everlane chino slug → mens-pants',
+        },
+        slug,
+        sourceTitle,
+      );
+    }
+    if (/(?:^|-)chino(?:-|$)/.test(slug) || slug.includes('performance-chino')) {
+      return withBottomsCopyFacts(
+        {
+          ...tok('chino'),
+          product_type: 'Men > Pants > Casual',
+          variant_profile: 'clothing_alpha',
+          collection_handle: 'mens-pants',
+          reason: 'Everlane chino slug → mens-pants',
+        },
+        slug,
+        sourceTitle,
+      );
+    }
     if (
       /\b(waffle|thermal)\b/.test(slug) &&
       !/(?:^|-)tee(?:-|$)/.test(slug) &&
