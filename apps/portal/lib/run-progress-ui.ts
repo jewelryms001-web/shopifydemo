@@ -20,7 +20,12 @@ export type RunTimingSummary = {
   finishedAt: string;
 };
 
-export type RunOutcomeVariant = 'pass' | 'fail_copy' | 'fail_accuracy' | 'fail_other';
+export type RunOutcomeVariant =
+  | 'pass'
+  | 'fail_copy'
+  | 'fail_accuracy'
+  | 'fail_blocked_image'
+  | 'fail_other';
 
 export type RunOutcomeSummary = {
   variant: RunOutcomeVariant;
@@ -108,7 +113,27 @@ function qaIsFail(qa: string): boolean {
   const q = qa.toUpperCase();
   if (!q) return false;
   if (qaIsPass(q)) return false;
-  return q.startsWith('FAIL') || q === 'NEEDS_REVIEW';
+  return q.startsWith('FAIL') || q.startsWith('BLOCKED') || q === 'NEEDS_REVIEW';
+}
+
+function scrapeStatusBlocked(scrape: string): boolean {
+  const s = scrape.toUpperCase();
+  return (
+    s === 'SCRAPED_NO_IMAGE' ||
+    s === 'NEEDS_BROWSER' ||
+    s === 'BLOCKED' ||
+    s === 'BLOCKED_NO_IMAGE'
+  );
+}
+
+/** Sheet preview shows scrape/QA blocked before images exist. */
+export function isSheetPreviewScrapeBlocked(hint: SheetProgressHint | null | undefined): boolean {
+  if (!hint) return false;
+  const qa = String(hint.qaStatus || '').trim().toUpperCase();
+  if (qa.startsWith('BLOCKED')) return true;
+  const scrape = String(hint.scrapeStatus || '').trim();
+  if (!scrapeStatusBlocked(scrape)) return false;
+  return !hasUrl(hint.productImageUrl);
 }
 
 /** Shorten API poll hints for the sticky run bar (stable copy, less jargon). */
@@ -147,6 +172,7 @@ export type RunStagePhase =
   | 'sync'
   | 'kms'
   | 'scrape'
+  | 'scrape_blocked'
   | 'vision_gen_front'
   | 'vision_gen_side'
   | 'cdn_host'
@@ -197,6 +223,8 @@ export function runStagePhaseKey(hint: SheetProgressHint | null | undefined): Ru
   if (qa && qaIsFail(qa)) return 'qa_fail';
   if (qa && qaIsPass(qa)) return 'qa_shopify';
 
+  if (isSheetPreviewScrapeBlocked(hint)) return 'scrape_blocked';
+
   const front = hasGeneratedFront(hint);
   const back = hasUrl(hint.generatedBackUrl);
   const imagesDone = imagePipelineComplete(hint);
@@ -226,6 +254,7 @@ const STAGE_MAIN: Record<RunStagePhase, string> = {
   sync: 'Syncing with the sheet…',
   kms: 'Preparing row from KMS lookups…',
   scrape: 'Reading competitor product page…',
+  scrape_blocked: 'Scrape blocked — no product image…',
   vision_gen_front: 'Generating front product image…',
   vision_gen_side: 'Generating side view image…',
   cdn_host: 'Hosting images on CDN and saving URLs…',
@@ -239,6 +268,8 @@ const STAGE_SUB: Record<RunStagePhase, string> = {
   sync: 'Category, collection, and prompt lock on before automation.',
   kms: 'KMS sets category, collection, and prompt on the sheet.',
   scrape: 'Source title, description, image link, and variant matrix.',
+  scrape_blocked:
+    'Bot protection (e.g. Saks). Paste a direct image URL, turn on Force browser, or RETRY.',
   vision_gen_front: 'Vision model uses the scraped reference photo — often the longest step.',
   vision_gen_side: 'Cropping and building side view from the front — front URL is on the sheet.',
   cdn_host: 'Front and side CDN links land on the row for copy and Shopify.',
@@ -272,14 +303,51 @@ export function buildRunOutcomeSummary(input: {
   qaStatus?: string;
   aiScore?: string | number;
   shopifyProductUrl?: string;
+  scrapeStatus?: string;
+  qaIssues?: string;
 }): RunOutcomeSummary | null {
   const qa = String(input.qaStatus || '').trim();
+  const scrape = String(input.scrapeStatus || '').trim();
+  const qaUpper = qa.toUpperCase();
+
+  const blockedNoImage =
+    qaUpper.startsWith('BLOCKED') ||
+    (scrapeStatusBlocked(scrape) && qaUpper && !qaIsPass(qaUpper));
+
+  if (!qa && blockedNoImage) {
+    return {
+      variant: 'fail_blocked_image',
+      lead: 'Run stopped — no product image.',
+      detail:
+        String(input.qaIssues || '').trim() ||
+        'Scrape hit bot protection or returned no image URL. Images and Shopify were skipped on purpose.',
+      nextSteps: [
+        'Paste a direct .jpg/.png URL in Product image URL on the sheet.',
+        'Enable Force browser on Product tab, then RETRY.',
+        'Or use a competitor URL that allows automated scrape.',
+      ],
+    };
+  }
+
   if (!qa) return null;
 
   const score = Number(input.aiScore || 0);
   const scoreLabel = Number.isFinite(score) && score > 0 ? ` (score ${score})` : '';
   const shopify = String(input.shopifyProductUrl || '').trim();
-  const qaUpper = qa.toUpperCase();
+  if (qaUpper.startsWith('BLOCKED') || qaUpper === 'BLOCKED_NO_IMAGE') {
+    return {
+      variant: 'fail_blocked_image',
+      lead: 'Run stopped — no product image.',
+      detail:
+        String(input.qaIssues || '').trim() ||
+        'Could not scrape a product photo (bot wall or thin page). Listing and Shopify were not started.',
+      nextSteps: [
+        'Paste a direct image URL in Product image URL on the sheet.',
+        'Enable Force browser and RETRY from Product tab.',
+        'Batch: fix the row, then GO again — other URLs keep processing.',
+      ],
+    };
+  }
 
   if (qaIsPass(qaUpper)) {
     return {
