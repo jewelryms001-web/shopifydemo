@@ -719,6 +719,78 @@ function genderMatches(rowGender: string, urlGender: 'men' | 'women' | 'kids' | 
   return g === urlGender;
 }
 
+/** Companion pieces named in PDP copy (“wear with a tee”) — not the product itself. */
+const STYLING_COMPANION_KEYWORDS = new Set([
+  'tee',
+  't-shirt',
+  'shirt',
+  'shirts',
+  'blouse',
+  'blazer',
+  'jacket',
+  'coat',
+  'sweater',
+  'sweaters',
+  'swtr',
+  'hoodie',
+  'cardigan',
+  'sneaker',
+  'shoe',
+  'boot',
+  'trainer',
+  'heel',
+  'skirt',
+  'dress',
+  'jean',
+  'jeans',
+]);
+
+/** Remove wear-with / pair-with styling sentences before description keyword scans. */
+export function stripWearWithStylingCopy(text: string): string {
+  let t = String(text || '');
+  const patterns = [
+    /\bwears?\s+(?:it|them|this|these|those)\s+with\b[^.!?;\n]*/gi,
+    /\bwears?\s+with\b[^.!?;\n]*/gi,
+    /\bpair(?:s|ed|ing)?\s+(?:it|them|this|these|those)?\s*with\b[^.!?;\n]*/gi,
+    /\bstyle(?:s|d)?\s+(?:it|them|this|these|those)?\s*with\b[^.!?;\n]*/gi,
+    /\blayer(?:s|ed|ing)?\s+(?:over|under|beneath|on)\b[^.!?;\n]*/gi,
+    /\b(?:perfect|great|ideal)\s+with\b[^.!?;\n]*/gi,
+    /\b(?:works?|work)\s+with\b[^.!?;\n]*/gi,
+  ];
+  for (const re of patterns) t = t.replace(re, ' ');
+  return t.replace(/\s{2,}/g, ' ').trim();
+}
+
+function descriptionSliceFromSearch(searchText: string, url: string, titleOnly: string): string {
+  let d = searchText;
+  const u = url.trim();
+  const title = titleOnly.trim();
+  if (u && d.includes(u)) d = d.replace(u, ' ');
+  if (title && d.includes(title)) d = d.replace(title, ' ');
+  return d.trim();
+}
+
+function keywordSearchHay(
+  matchWhere: string,
+  searchText: string,
+  url: string,
+  titleOnly: string,
+  keyword: string,
+): string {
+  const where = (matchWhere || 'any').toLowerCase();
+  if (where === 'url') return url.toLowerCase();
+  if (where === 'title') return titleOnly.toLowerCase();
+  const kw = keyword.trim().toLowerCase();
+  const garmentHay = `${url} ${titleOnly}`.toLowerCase();
+  if (!STYLING_COMPANION_KEYWORDS.has(kw)) {
+    return `${searchText} ${url}`.toLowerCase();
+  }
+  const descHay = stripWearWithStylingCopy(
+    descriptionSliceFromSearch(searchText, url, titleOnly),
+  );
+  return `${garmentHay} ${descHay} ${url}`.toLowerCase().replace(/\s{2,}/g, ' ');
+}
+
 function keywordMatches(
   keyword: string,
   matchWhere: string,
@@ -729,12 +801,7 @@ function keywordMatches(
   const kw = keyword.trim().toLowerCase();
   if (!kw) return false;
   const where = (matchWhere || 'any').toLowerCase();
-  const hay =
-    where === 'url'
-      ? url.toLowerCase()
-      : where === 'title'
-        ? titleOnly.toLowerCase()
-        : `${searchText} ${url}`.toLowerCase();
+  const hay = keywordSearchHay(where, searchText, url, titleOnly, keyword);
 
   // "short" in lookup tables must not match short-sleeve shirts (Everlane linen-ss-shirt, titles).
   if (kw === 'short') {
@@ -774,16 +841,7 @@ function keywordMatches(
 
   if (kw === 'tee' || kw === 't-shirt') {
     const u = url.toLowerCase();
-    const garment = `${url} ${titleOnly}`.toLowerCase();
     if (/(?:^|-)liner(?:-|$)/.test(u) || u.includes('long-liner')) return false;
-    // Styling copy (“with a tee”) on chinos/pants — not a tee product (Everlane Performance Chino).
-    if (
-      /(?:^|\/|-)chino(?:-|$|\?)/.test(u) ||
-      /\b(chino|chinos|trouser|trousers|jogger|joggers)\b/.test(garment) ||
-      (/\bpants?\b/.test(garment) && !/\bt[- ]?shirts?\b/.test(garment))
-    ) {
-      return false;
-    }
   }
 
   // “shirt” must not match t-shirt / sweatshirt (Skims long-sleeve tee titles & slugs).

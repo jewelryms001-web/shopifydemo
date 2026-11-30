@@ -5,7 +5,7 @@ import { computeProductEnrichment } from '../apps/portal/lib/lookup-enrich';
 const chinoUrl = 'https://www.everlane.com/products/mens-performance-chino-2-slate-grey';
 const chinoTitle = 'The Performance Chino 2.0 | Slate Grey';
 const chinoDesc =
-  "Wear them with a blazer for work or a tee for everything else. They're chinos—reliable, uncomplicated. Bottoms";
+  "Because you always need a chino. New slim fit with more room in the leg, cut from bistretch cotton twill. Wear them with a blazer for work or a tee for everything else. They're chinos—reliable, uncomplicated, and exactly what you need when jeans feel too casual and trousers feel too dressy. Bottoms";
 
 (async () => {
   const withPeek = await computeProductEnrichment(chinoUrl, {
