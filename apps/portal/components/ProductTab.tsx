@@ -341,12 +341,19 @@ export function ProductTab() {
     }
   }
 
+  /** Quality “Run” link — fresh URL, same Run flow as paste (no auto-start). */
   useEffect(() => {
     const fromQuery = searchParams.get('url')?.trim();
-    if (fromQuery?.startsWith('http')) {
-      setUrl(fromQuery);
-      setProductPane('run');
-    }
+    if (!fromQuery?.startsWith('http')) return;
+    if (runningRef.current) return;
+    setUrl(fromQuery);
+    setProductPane('run');
+    setAudienceChoice('auto');
+    setPeekSuggestion(null);
+    peekUrlRef.current = '';
+    setLookupPreview(null);
+    setError(null);
+    setStatusHint(null);
   }, [searchParams]);
 
   useEffect(() => {

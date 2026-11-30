@@ -533,8 +533,8 @@ export function QualityTab() {
             <div className={styles.historyMain} style={{ marginTop: '1rem' }}>
               <div className={styles.historyToolbar} style={{ marginBottom: '0.65rem' }}>
                 <p className={styles.statusHintMuted} style={{ margin: 0, flex: 1 }}>
-                  One URL per row — failed timestamp is the latest open FAIL snapshot. After KMS fix, copy URL or
-                  open Product to Run.
+                  <strong>Run</strong> opens Product with this URL (does not start the engine). You Run there as usual.
+                  <strong> Cleared</strong> updates after deploy when you refresh — when the new snapshot is PASS.
                 </p>
                 <button
                   type="button"
