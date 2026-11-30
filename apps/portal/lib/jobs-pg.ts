@@ -232,9 +232,17 @@ export async function listRunSnapshots(
   productUrl?: string,
   fetchCap = 1000,
 ): Promise<SnapshotListRow[]> {
+  return listRunSnapshotsBulk(Math.min(Math.max(fetchCap, limit), 1000), productUrl);
+}
+
+/** Postgres History bulk read for Quality export (latest-per-URL aggregation). */
+export async function listRunSnapshotsBulk(
+  maxRows = 3000,
+  productUrl?: string,
+): Promise<SnapshotListRow[]> {
   const prisma = getPrisma();
   if (!prisma) return [];
-  const cap = Math.min(Math.max(fetchCap, limit), 1000);
+  const cap = Math.min(Math.max(maxRows, 1), 5000);
   const rows = await prisma.runSheetSnapshot.findMany({
     take: cap,
     orderBy: { created_at: 'desc' },
