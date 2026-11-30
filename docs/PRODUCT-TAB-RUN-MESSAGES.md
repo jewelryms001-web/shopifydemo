@@ -27,7 +27,7 @@
 | Engine started at {time} — syncing sheet every few seconds | Right after webhook |
 | Engine started — syncing sheet every few seconds (Refresh sheet if cells look stuck). | First poll tick |
 | Quality check failed — finishing run… | QA failed |
-| QA passed — Shopify step still running… (long ImgBB text) | `waitingForShopify` from API |
+| QA passed — finishing Shopify publish (draft product and images). | `waitingForShopify` from API |
 | Sheet still shows pre-RETRY values… | `staleCompleteHint` |
 | No sheet row found for this URL… | `sheetHint` |
 | Row has portal lookups but Scrape Status is not written yet… | `waitingHint` early |
