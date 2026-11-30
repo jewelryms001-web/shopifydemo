@@ -861,7 +861,7 @@ export function BatchTab() {
                                   <p className={styles.batchPeekMeta} style={{ margin: 0 }}>
                                     Up to <strong>{openBatch.batch.concurrencyLimit}</strong> n8n run
                                     {openBatch.batch.concurrencyLimit === 1 ? '' : 's'} in parallel; extra URLs wait
-                                    until a slot opens. Polls every 4s.
+                                    until a slot opens. Status updates while the batch runs.
                                   </p>
                                   {openBatch.batch.status === 'running' && (
                                     <button
