@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "PortalShopiProAddV5.10.7.json"
 OUTPUT = ROOT / "PortalShopiProAddV5.10.7.qa-first-images.json"
 STUB_JS = ROOT / "scripts" / "n8n-qa-first-image-stub.js"
+ROUTE_JS = ROOT / "scripts" / "n8n-qa-first-route-after-vision.js"
 
 
 def new_id() -> str:
@@ -61,6 +62,69 @@ def patch_update_sheet_qa_score(wf: dict) -> None:
     cols["Generated Back URL"] = ""
     cols["Generated Material URL"] = ""
     cols["Image views status"] = "PENDING_QA"
+
+
+def patch_build_shopify_listing_fallback(wf: dict) -> None:
+    """Pilot-only: Build Shopify can read listing from sheet if AI node missing (mis-route safety)."""
+    node = find_node(wf, "Build Shopify product")
+    code = node["parameters"]["jsCode"]
+    needle = """const row = $('Active product row').first().json;
+const aiRaw = $('AI write listing').first().json;
+let listingText = aiRaw.output?.[0]?.content?.[0]?.text || aiRaw.text || '';
+listingText = String(listingText).replace(/```json|```/g, '').trim();
+let listing;
+try {
+  listing = JSON.parse(listingText);
+} catch (e) {
+  throw new Error(`Cannot parse AI listing for Shopify build: ${listingText.slice(0, 200)}`);
+}"""
+    replacement = """const row = $('Active product row').first().json;
+
+function listingFromSheet() {
+  const title = String(row.Title || row['Product title'] || '').trim();
+  const body = String(row.Description || '').trim();
+  if (!title && !body) return null;
+  const html = body.includes('<') ? body : (body ? `<p>${body}</p>` : '');
+  return {
+    title,
+    description_html: html,
+    tags: String(row.Tags || row.tags || '').trim(),
+    seo_title: String(row['SEO title'] || title).slice(0, 60),
+    meta_description: String(row['SEO description'] || '').slice(0, 160),
+    image_alt_text: String(row['Image alt text'] || title).trim(),
+    collection: String(row.Collection || row['Product category'] || '').trim(),
+  };
+}
+
+let aiRaw = null;
+try {
+  aiRaw = $('AI write listing').first().json;
+} catch {
+  aiRaw = null;
+}
+let listingText = aiRaw?.output?.[0]?.content?.[0]?.text || aiRaw?.text || '';
+listingText = String(listingText).replace(/```json|```/g, '').trim();
+let listing;
+if (!listingText) {
+  listing = listingFromSheet();
+  if (!listing) {
+    throw new Error(
+      "Build Shopify product: AI write listing did not run and sheet has no Title/Description",
+    );
+  }
+} else {
+  try {
+    listing = JSON.parse(listingText);
+  } catch (e) {
+    listing = listingFromSheet();
+    if (!listing) {
+      throw new Error(`Cannot parse AI listing for Shopify build: ${listingText.slice(0, 200)}`);
+    }
+  }
+}"""
+    if needle not in code:
+        raise RuntimeError("Build Shopify product: expected default listing tail")
+    node["parameters"]["jsCode"] = code.replace(needle, replacement)
 
 
 def patch_merge_refreshed_lookup(wf: dict, reread_after_images: str) -> None:
@@ -115,6 +179,15 @@ def main() -> None:
         "Update sheet QA score", "Update sheet post-QA image URLs", wf
     )
 
+    route_code = {
+        "parameters": {"jsCode": ROUTE_JS.read_text(encoding="utf-8")},
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [-740, 0],
+        "id": new_id(),
+        "name": "QA-first route after vision",
+    }
+
     route_if = {
         "parameters": {
             "conditions": {
@@ -127,7 +200,7 @@ def main() -> None:
                 "conditions": [
                     {
                         "id": "qa-first-copy",
-                        "leftValue": "={{ $json.qa_first_copy_phase === true }}",
+                        "leftValue": "={{ $json.qa_first_route_listing === true }}",
                         "rightValue": "",
                         "operator": {"type": "boolean", "operation": "true", "singleValue": True},
                     }
@@ -139,7 +212,7 @@ def main() -> None:
         },
         "type": "n8n-nodes-base.if",
         "typeVersion": 2.3,
-        "position": [-680, 0],
+        "position": [-620, 0],
         "id": new_id(),
         "name": "QA-first copy phase?",
     }
@@ -160,17 +233,19 @@ def main() -> None:
         "name": "QA-first pilot note",
     }
 
-    wf["nodes"].extend([stub_node, reread_after, update_images, route_if, sticky])
+    wf["nodes"].extend([stub_node, reread_after, update_images, route_code, route_if, sticky])
 
     patch_update_sheet_qa_score(wf)
     patch_merge_refreshed_lookup(wf, "Re-read sheet row after QA images")
+    patch_build_shopify_listing_fallback(wf)
 
     conns = wf["connections"]
 
     # Pre-QA: vision for listing quality, skip Photoroom/mannequin until QA pass
     connect(conns, "Active product row", "QA-first scrape image stub")
     connect(conns, "QA-first scrape image stub", "Download image for vision")
-    connect(conns, "Analyze image", "QA-first copy phase?")
+    connect(conns, "Analyze image", "QA-first route after vision")
+    connect(conns, "QA-first route after vision", "QA-first copy phase?")
     connect(conns, "QA-first copy phase?", "AI write listing", output_index=0)
     connect(conns, "QA-first copy phase?", "Build mannequin view jobs", output_index=1)
 

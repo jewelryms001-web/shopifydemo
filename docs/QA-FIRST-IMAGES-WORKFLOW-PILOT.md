@@ -45,7 +45,9 @@ If not: deactivate/delete the n8n import; production file and portal UI stay unc
 
 The first pilot revision jumped straight from scrape to **AI write listing** without **Analyze image**. Listing then leaned on scraped Title/Description and echoed competitor phrases (e.g. Everlane henley: “three-quarter raglan sleeves”, “six-button placket”) → **FAIL_COPY** even when production passed.
 
-The rebuilt pilot runs **Download image for vision → Analyze image** before listing, then routes **copy phase** to listing and **post-QA pass** to Photoroom/mannequin.
+The rebuilt pilot runs **Download image for vision → Analyze image** before listing, then **QA-first route after vision** (stub ran + sheet not PASS yet → listing; otherwise mannequin).
+
+**n8n error “AI write listing hasn't been executed”:** the old IF checked `$json.qa_first_copy_phase` after Analyze, but vision output drops that flag — the run jumped to mannequin first. Re-import the latest pilot JSON after #257 (or rebuild with `build-qa-first-images-workflow.py`).
 
 ## Rebuild pilot JSON from `main`
 

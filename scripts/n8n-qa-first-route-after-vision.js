@@ -1,0 +1,24 @@
+// QA-first pilot — Analyze image drops stub flags; decide listing vs mannequin.
+const vision = $input.first()?.json ?? {};
+const row = $('Active product row').first().json;
+
+let stubCopy = false;
+try {
+  stubCopy = Boolean($('QA-first scrape image stub').first().json.qa_first_copy_phase);
+} catch {
+  /* post-QA image pass — stub did not run this branch */
+}
+
+const qa = String(row['QA Status'] || '').trim().toUpperCase();
+const shopifyUrl = String(row['Shopify Product URL'] || '').trim();
+const routeToListing =
+  stubCopy && qa !== 'PASS' && qa !== 'PASS_NO_IMAGE' && !shopifyUrl;
+
+return [
+  {
+    json: {
+      ...vision,
+      qa_first_route_listing: routeToListing,
+    },
+  },
+];
