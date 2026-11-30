@@ -1647,7 +1647,7 @@ export async function computeProductEnrichment(
     prompts['Prompt Description'] =
       `${base}\n\nUniversal Standard copy facts: ${usFacts.join(' ')}`.trim();
   }
-  let taxonomyTypeRow = typeRow;
+  let taxonomyTypeRow: Record<string, string> | null = typeRow;
   if (productTypeRowConflictsWithCategory(typeRow, productCategory)) {
     taxonomyTypeRow = typeRowUrlTitle;
     if (productTypeRowConflictsWithCategory(taxonomyTypeRow, productCategory)) {
