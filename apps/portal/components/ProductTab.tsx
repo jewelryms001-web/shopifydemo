@@ -953,7 +953,9 @@ export function ProductTab() {
 
         {productPane === 'run' && (
         <section className={styles.urlPanel}>
-          <p className={styles.runExpectation}>{TYPICAL_RUN_HINT}</p>
+          {TYPICAL_RUN_HINT ? (
+            <p className={styles.runExpectation}>{TYPICAL_RUN_HINT}</p>
+          ) : null}
           <label className={styles.urlLabel} htmlFor="product-url">
             Competitor product URL
           </label>
