@@ -1209,8 +1209,10 @@ export function ProductTab() {
                 onClick={() => void stopRunWaiting()}
                 title="Stop waiting in this tab — engine may still run in the background"
               >
-                <X size={15} aria-hidden />
-                Stop waiting
+                <span className={styles.runBtnInner}>
+                  <X size={15} aria-hidden />
+                  Stop waiting
+                </span>
               </button>
             )}
             <button
