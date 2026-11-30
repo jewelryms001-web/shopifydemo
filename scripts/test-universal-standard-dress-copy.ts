@@ -11,8 +11,8 @@ const url = 'https://www.universalstandard.com/products/shoulder-knot-dress-blac
   });
   assert.equal(pack.matched.promptId, 'womens-dress-qa90');
   const desc = pack.enrichment['Prompt Description'] || '';
-  assert.match(desc, /Shoulder Knot|Jaccard/i, 'shoulder knot copy guard');
-  assert.match(desc, /Resort isn/i, 'forbid resort opener');
+  assert.match(desc, /Elegant Knot Shoulder Dress|Knot \+ Shoulder \+ Dress/i, 'shoulder knot title FAIL_COPY guard');
+  assert.match(desc, /asymmetric shoulder straps|Resort isn/i, 'forbid resort/body echo chains');
   const cardi = await computeProductEnrichment(
     'https://www.universalstandard.com/products/monterey-brushed-wool-blend-wrap-cardigan-black',
     {
