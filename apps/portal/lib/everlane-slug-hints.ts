@@ -102,6 +102,7 @@ function everlaneHenleyCopyFacts(slug: string, sourceTitle = ''): string[] {
     facts.push(
       'Raglan henley: mention raglan sleeves and placket length (e.g. six-button) when factual — paraphrase; never copy six consecutive words from the raglan/placket clause.',
       'FORBIDDEN verbatim clause from source: "three-quarter raglan sleeves and a six-button placket" (and any run of 7+ words matching that clause). Write sleeves and placket in separate sentences — e.g. "raglan-set sleeves to the elbow" in one sentence and "a six-button front placket" in another, with different adjectives/verbs between them.',
+      'FORBIDDEN one-sentence stack: mock neckline + slim fit + three-quarter raglan + six-button placket — spread across at least three sentences; avoid "features a stylish mock neckline" after "gives this henley".',
     );
   }
   if (hay.includes('rib') || slug.includes('prb') || slug.includes('crb')) {
@@ -111,6 +112,7 @@ function everlaneHenleyCopyFacts(slug: string, sourceTitle = ''): string[] {
   }
   if (hay.includes('luxe rib') || slug.includes('prb-hnly')) {
     facts.push(
+      'HARD FAIL title: never use the contiguous phrase "Luxe Rib Henley" — drop "Luxe" from title; restructure (e.g. "Supima Rib Knit Henley — Cashmere Blue").',
       'FORBIDDEN title clones: "Luxe Rib Henley in {colour}" or any title keeping Luxe + Rib + Henley + colour in source order — restructure (e.g. "Supima Rib Henley Top — Cashmere Blue").',
     );
   }
@@ -232,6 +234,7 @@ function everlaneSweaterCopyFacts(slug: string, sourceTitle = ''): string[] {
   ) {
     facts.push(
       'Everlane sustainability block: FORBIDDEN certification strings and trademark chains from source — no "GRS-certified", "Good Cashmere Standard", or "recycled cashmere and … certified cashmere" in title/tags/body. One plain sentence on lower-impact or recycled fibres only.',
+      'FAIL_COPY if body contains GRS, Good Cashmere Standard®, or "certified recycled cashmere" — omit all certification names; say recycled cashmere blend once without trademarks.',
       'FORBIDDEN 6+ consecutive words from the "Did You Know?" paragraph; do not echo "unique blend" or "lower environmental footprint" as a copied phrase chain.',
     );
   }
@@ -294,6 +297,7 @@ function everlaneBottomsCopyFacts(slug: string, sourceTitle = ''): string[] {
   ) {
     facts.push(
       'Garment-dyed / Everywhere pant: title must reflect trousers or pants with leg shape (straight, wide, ankle) and colour — not a renamed style line "Everywhere" or "Anywhere" from source.',
+      'Colour from scrape (e.g. Graphite) — do not invent Black when source colour is Graphite or Iron.',
       'Mention ankle-length silhouette, darts, and garment-dyed or washed finish when factual — new verbs; FORBIDDEN 5+ word runs "soft, washed feel" or "soft, washed texture" (paraphrase as broken-in hand-feel or eased fabric).',
       'QA ≥90 accuracy: match product type (trousers/pants) and fabric story to Source Description — do not swap in unrelated fit marketing.',
     );
@@ -301,6 +305,8 @@ function everlaneBottomsCopyFacts(slug: string, sourceTitle = ''): string[] {
   if (hay.includes('barrel') || slug.includes('barrel-pant')) {
     facts.push(
       'Barrel-leg pant: paraphrase curved leg and rise — forbidden near-copy titles like "Barrel-Leg Trousers in Black Organic Cotton".',
+      'FORBIDDEN waistband sentence from source: pull-on waistband with elastic at the back plus button-and-zip — split into two facts with new verbs.',
+      'FORBIDDEN pocket list order: front angled pockets and back welt pockets — mention pockets in different order or merge into one phrase without 6+ consecutive words.',
     );
   }
   if (
