@@ -1,5 +1,16 @@
 # Product tab — run timer & messages (for demos)
 
+## Leaving the page while running
+
+| Action | Behaviour |
+|--------|-----------|
+| **Close tab / refresh** | Browser “Leave site?” prompt while `running` |
+| **Switch to another browser tab** | No prompt — `RunWatchBanner` keeps polling; toast when finished |
+| **Open Quality / Batch in portal** | Background watch continues; strip links back to Product |
+| **New browser tab** | `localStorage` watch + resume on Product for ~15 min |
+
+---
+
 ## Sticky bar (while `running`)
 
 | UI part | Meaning |
