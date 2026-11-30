@@ -13,6 +13,7 @@ import {
   shortenRunStatusHint,
   slowRunNudge,
   stageMessageFromSheet,
+  runStagePhaseKey,
   stageSublineFromSheet,
   TYPICAL_RUN_HINT,
   type RunTimingSummary,
@@ -291,6 +292,8 @@ export function ProductTab() {
   const [elapsedMs, setElapsedMs] = useState(0);
   const [lastRunTiming, setLastRunTiming] = useState<RunTimingSummary | null>(null);
   const [runSheetHint, setRunSheetHint] = useState<SheetProgressHint | null>(null);
+  const [timeInPhaseMs, setTimeInPhaseMs] = useState(0);
+  const runPhaseRef = useRef({ key: '', startedAt: 0 });
   const runStartedAtRef = useRef<number | null>(null);
   const [previewRefreshKey, setPreviewRefreshKey] = useState(0);
   const [hasSavedRun, setHasSavedRun] = useState(false);
@@ -425,11 +428,18 @@ export function ProductTab() {
 
   useEffect(() => {
     if (!running || runStartedAt == null) return;
-    const tick = () => setElapsedMs(Date.now() - runStartedAt);
+    const tick = () => {
+      const phaseKey = runStagePhaseKey(runSheetHint);
+      if (phaseKey !== runPhaseRef.current.key) {
+        runPhaseRef.current = { key: phaseKey, startedAt: Date.now() };
+      }
+      setElapsedMs(Date.now() - runStartedAt);
+      setTimeInPhaseMs(Math.max(0, Date.now() - runPhaseRef.current.startedAt));
+    };
     tick();
     const id = window.setInterval(tick, 1000);
     return () => window.clearInterval(id);
-  }, [running, runStartedAt]);
+  }, [running, runStartedAt, runSheetHint]);
 
   useEffect(() => {
     if (product && !running) setProductPane('result');
@@ -533,7 +543,6 @@ export function ProductTab() {
     setDoneSteps(progress.done);
     setActiveStep(progress.active);
 
-    const stage = stageMessageFromSheet(hint);
     setRunSheetHint(hint ?? null);
     if (data.qaFailedForJob || data.sheetOutcome === 'qa_failed') {
       setStatusHint('Quality check failed — finishing run…');
@@ -548,7 +557,7 @@ export function ProductTab() {
     } else if (attempt === 0) {
       setStatusHint('Engine started — syncing with the sheet.');
     } else {
-      setStatusHint(stage);
+      setStatusHint(null);
     }
   }, []);
 
@@ -572,6 +581,8 @@ export function ProductTab() {
     setElapsedMs(0);
     setActiveStep(-1);
     setRunSheetHint(null);
+    setTimeInPhaseMs(0);
+    runPhaseRef.current = { key: '', startedAt: 0 };
     setStatusHint(
       'Stopped waiting in this tab — the engine may still be running. Check History when the run finishes.',
     );
@@ -1004,8 +1015,9 @@ export function ProductTab() {
   }
 
   const progressPct = progressPercentFromDoneSteps(doneSteps, running);
+  const runStageMain = stageMessageFromSheet(runSheetHint, timeInPhaseMs);
   const runSubline = running
-    ? stageSublineFromSheet(runSheetHint, elapsedMs) || slowRunNudge(elapsedMs)
+    ? stageSublineFromSheet(runSheetHint, elapsedMs, timeInPhaseMs) || slowRunNudge(elapsedMs)
     : null;
 
   return (
@@ -1035,7 +1047,7 @@ export function ProductTab() {
           <div className={styles.runStickyBar} aria-live="polite">
             <div className={styles.runStickyTop}>
               <span className={styles.runElapsed}>{formatElapsedMs(elapsedMs)}</span>
-              <p className={styles.runStageLine}>{statusHint || stageMessageFromSheet(null)}</p>
+              <p className={styles.runStageLine}>{statusHint ?? runStageMain}</p>
             </div>
             <div className={styles.progressBarTrack} aria-hidden>
               <div className={styles.progressBarFill} style={{ width: `${progressPct}%` }} />

@@ -3,6 +3,9 @@ import { PIPELINE_STEPS } from './demo-payload';
 /** Shown under URL field on Product tab (empty = hidden). */
 export const TYPICAL_RUN_HINT = '';
 
+/** How long each demo stage line stays on screen before rotating (readable for narrators). */
+export const RUN_STAGE_READ_MS = 10_000;
+
 const STEP_WEIGHT: Record<string, number> = {
   queue: 5,
   scrape: 15,
@@ -140,102 +143,169 @@ export function shortenRunStatusHint(message: string): string {
   return s.length > 120 ? `${s.slice(0, 117)}…` : s;
 }
 
-/** Plain-language stage line for the sticky run bar (driven by sheet columns). */
-export function stageMessageFromSheet(hint: SheetProgressHint | null | undefined): string {
-  if (!hint) return 'Starting your run…';
+export type RunStagePhase =
+  | 'sync'
+  | 'kms'
+  | 'scrape'
+  | 'vision'
+  | 'vision_sides'
+  | 'cloud'
+  | 'copy'
+  | 'qa_shopify'
+  | 'qa_fail'
+  | 'shopify';
+
+/** Stable phase key from current sheet preview (used to reset the 10s rotation clock). */
+export function runStagePhaseKey(hint: SheetProgressHint | null | undefined): RunStagePhase {
+  if (!hint) return 'sync';
 
   const shopify = String(hint.shopifyProductUrl || '').trim();
-  if (shopify.startsWith('http')) {
-    return 'Attaching images and metadata on Shopify…';
-  }
+  if (shopify.startsWith('http')) return 'shopify';
 
-  const qa = String(hint.qaStatus || '').trim();
-  const qaUpper = qa.toUpperCase();
-  if (qa && qaIsPass(qaUpper)) {
-    return 'Building Shopify draft and variants…';
-  }
-  if (qa && qaIsFail(qaUpper)) {
-    return 'Quality check did not pass — no Shopify draft';
-  }
+  const qa = String(hint.qaStatus || '').trim().toUpperCase();
+  if (qa && qaIsFail(qa)) return 'qa_fail';
+  if (qa && qaIsPass(qa)) return 'qa_shopify';
 
-  const title = String(hint.title || '').trim();
-  if (title) {
-    return 'Writing listing and running quality check…';
-  }
+  if (String(hint.title || '').trim()) return 'copy';
 
   const front = hasUrl(hint.generatedFrontUrl) || hasUrl(hint.generatedImageUrl);
   const back = hasUrl(hint.generatedBackUrl);
   const material = hasUrl(hint.generatedMaterialUrl);
+  if (front && back && material) return 'cloud';
+  if (front && back) return 'cloud';
+  if (front) return 'vision_sides';
 
-  if (front && back && material) {
-    return 'Uploading images to cloud storage…';
-  }
-  if (front && back) {
-    return 'Finishing detail view and cloud upload…';
-  }
-  if (front) {
-    return 'Creating side view and detail images…';
-  }
+  if (hasUrl(hint.productImageUrl)) return 'vision';
+  if (String(hint.scrapeStatus || '').trim()) return 'scrape';
+  if (hint.vendor) return 'kms';
 
-  const refImage = hasUrl(hint.productImageUrl);
-  if (refImage) {
-    return 'Analysing photo and creating front view…';
-  }
-
-  const scrape = String(hint.scrapeStatus || '').trim();
-  if (scrape) return 'Reading competitor product page…';
-
-  if (hint.vendor) return 'Preparing row from KMS lookups…';
-
-  return 'Syncing with the sheet…';
+  return 'sync';
 }
 
-/** Second line under the stage message — extra detail for demos (rotates during copy/QA). */
+function rotatingLine(lines: string[], timeInPhaseMs: number): string {
+  if (lines.length === 0) return '';
+  if (lines.length === 1) return lines[0];
+  const i = Math.floor(Math.max(0, timeInPhaseMs) / RUN_STAGE_READ_MS) % lines.length;
+  return lines[i];
+}
+
+const STAGE_MAIN_LINES: Record<RunStagePhase, string[]> = {
+  sync: ['Starting your run…', 'Syncing with the sheet…', 'Connecting to the automation engine…'],
+  kms: [
+    'Preparing row from KMS lookups…',
+    'Locking category, collection, and prompt…',
+    'Portal presets written to the sheet…',
+  ],
+  scrape: [
+    'Reading competitor product page…',
+    'Pulling title, description, and images…',
+    'Saving variant matrix to the sheet…',
+  ],
+  vision: [
+    'Analysing photo and creating front view…',
+    'Vision checks fabric, pattern, and colour…',
+    'Building merchandising front image…',
+  ],
+  vision_sides: [
+    'Creating side view and detail images…',
+    'Front view done — generating side angle…',
+    'Material / detail shot in progress…',
+  ],
+  cloud: [
+    'Uploading images to cloud storage…',
+    'Saving front, side, and material URLs…',
+    'Sheet image columns updating…',
+  ],
+  copy: [
+    'Writing listing and running quality check…',
+    'Title and description from your preset…',
+    'Paraphrase and accuracy gates running…',
+  ],
+  qa_shopify: [
+    'Building Shopify draft and variants…',
+    'QA passed — publishing draft…',
+    'Variants and SEO fields next…',
+  ],
+  qa_fail: ['Quality check did not pass — no Shopify draft'],
+  shopify: [
+    'Attaching images and metadata on Shopify…',
+    'Linking CDN images to the draft…',
+    'Finishing product shell on Shopify…',
+  ],
+};
+
+const STAGE_SUB_LINES: Record<RunStagePhase, string[]> = {
+  sync: [
+    'Category, collection, and prompt lock on before automation.',
+    'Queue accepted — first sheet row sync is next.',
+    'Typical full runs are about two to two-and-a-half minutes.',
+  ],
+  kms: [
+    'KMS sets category, collection, and prompt ID on the sheet.',
+    'Lookup tables match vendor and product type.',
+    'Prompt ID is fixed before scrape starts.',
+  ],
+  scrape: [
+    'Title, description, image link, and variant matrix from the source page.',
+    'Scrape status column confirms the page read.',
+    'Men / Women / Kids audience may be inferred from the page.',
+  ],
+  vision: [
+    'Vision checks fabric and pattern, then builds front, side, and detail views.',
+    'Reference image comes from the competitor listing.',
+    'This phase is often the longest part of the run.',
+  ],
+  vision_sides: [
+    'Front view done — generating side view for merchandising.',
+    'Side and detail URLs land on separate sheet columns.',
+    'Images upload to cloud storage when all views are ready.',
+  ],
+  cloud: [
+    'Saving front, side, and material URLs to the sheet.',
+    'Cloud links feed copy, QA, and Shopify image steps.',
+    'Listing copy starts once URLs are stable.',
+  ],
+  copy: [
+    'New title and description from your preset prompt.',
+    'Checking paraphrase against the source (copyright gate).',
+    'Scoring accuracy — needs 90+ to publish.',
+  ],
+  qa_shopify: [
+    'QA passed — product shell, variants, and images are publishing next.',
+    'Shopify draft appears even if this tab is in the background.',
+    'Refresh the admin preview when the run completes.',
+  ],
+  qa_fail: [
+    'Images may already be on the sheet. We stop before Shopify when QA fails.',
+    'Use Check URLs, then RETRY — about two more minutes.',
+    'FAIL_COPY is the paraphrase gate; low score is the accuracy gate.',
+  ],
+  shopify: [
+    'Variants, SEO fields, and image links are applied to the draft.',
+    'Taxonomy and tags sync from the sheet row.',
+    'Run timer stops when the product shell is linked.',
+  ],
+};
+
+/** Plain-language stage line for the sticky run bar (sheet phase + ~10s rotation). */
+export function stageMessageFromSheet(
+  hint: SheetProgressHint | null | undefined,
+  timeInPhaseMs = 0,
+): string {
+  const phase = runStagePhaseKey(hint);
+  return rotatingLine(STAGE_MAIN_LINES[phase], timeInPhaseMs);
+}
+
+/** Second line under the stage message — rotates on the same ~10s cadence per phase. */
 export function stageSublineFromSheet(
   hint: SheetProgressHint | null | undefined,
-  elapsedMs = 0,
+  _elapsedMs = 0,
+  timeInPhaseMs = 0,
 ): string | null {
-  if (!hint) return 'Category, collection, and prompt lock on before automation.';
-
-  const shopify = String(hint.shopifyProductUrl || '').trim();
-  if (shopify.startsWith('http')) {
-    return 'Variants, SEO fields, and image links are applied to the draft.';
-  }
-
-  const qa = String(hint.qaStatus || '').trim().toUpperCase();
-  if (qa && qaIsPass(qa)) {
-    return 'QA passed — product shell, variants, and images are publishing next.';
-  }
-  if (qa && qaIsFail(qa)) {
-    return 'Images may already be on the sheet. We stop before Shopify when QA fails.';
-  }
-
-  const title = String(hint.title || '').trim();
-  if (title) {
-    const bucket = Math.floor(elapsedMs / 18_000) % 3;
-    if (bucket === 0) return 'New title and description from your preset prompt.';
-    if (bucket === 1) return 'Checking paraphrase against the source (copyright gate).';
-    return 'Scoring accuracy — needs 90+ to publish.';
-  }
-
-  const front = hasUrl(hint.generatedFrontUrl) || hasUrl(hint.generatedImageUrl);
-  const back = hasUrl(hint.generatedBackUrl);
-  if (front && !back) {
-    return 'Front view done — generating side view for merchandising.';
-  }
-  if (front && back) {
-    return 'Saving front, side, and material URLs to the sheet.';
-  }
-  if (hasUrl(hint.productImageUrl)) {
-    return 'Vision checks fabric and pattern, then builds front, side, and detail views.';
-  }
-
-  const scrape = String(hint.scrapeStatus || '').trim();
-  if (scrape) return 'Title, description, image link, and variant matrix from the source page.';
-
-  if (hint.vendor) return 'KMS sets category, collection, and prompt ID on the sheet.';
-
-  return null;
+  const phase = runStagePhaseKey(hint);
+  const lines = STAGE_SUB_LINES[phase];
+  if (!lines.length) return null;
+  return rotatingLine(lines, timeInPhaseMs);
 }
 
 /** Post-run summary shown under the duration badge (Product tab). */
