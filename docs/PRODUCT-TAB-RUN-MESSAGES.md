@@ -16,23 +16,24 @@
 | UI part | Meaning |
 |---------|---------|
 | **Timer** (`0:00` → `M:SS`) | Elapsed since Run started (`runStartedAt`) |
-| **Stage line** (main text) | `statusHint` when the API sends an override; otherwise `stageMessageFromSheet` (**~10s rotation** per sheet phase) |
+| **Stage line** (main text) | `statusHint` when the API sends an override; otherwise **one line per sheet phase** (no carousel) |
 | **Progress bar** | Weighted steps: Queue → Scrape → Vision → AI copy → QA → Shopify |
-| **Subline** (second line) | `stageSublineFromSheet` on the same **~10s** cadence per phase; falls back to `slowRunNudge` on long runs |
+| **Subline** (second line) | Static detail for the same phase; falls back to `slowRunNudge` on long runs |
 
 ### Stage phases (from sheet cells)
 
-Each phase shows **up to three** main + sub lines that **rotate every 10 seconds** (`RUN_STAGE_READ_MS`) while the sheet stays in that phase. When the sheet advances (e.g. Title appears), the rotation clock resets.
+Copy/QA messaging waits until **image pipeline complete** (view URLs or `Image views status` READY) — even if Title appears early on the row. One main + one sub line per phase (no rotating carousel).
 
 | Phase | When |
 |-------|------|
 | sync | No row data yet |
 | kms | Vendor on row |
 | scrape | Scrape Status set |
-| vision | Scraped image URL, no generated front yet |
-| vision_sides | Front URL, side/detail not all set |
-| cloud | Front + side (+ material) URLs |
-| copy | Title on row (paraphrase + accuracy gates) |
+| vision_gen_front | Reference image, generating front |
+| vision_gen_side | Front URL, no side yet |
+| vision_gen_detail | Front + side, no detail yet |
+| cdn_host | Views on row, hosting/finalizing CDN URLs |
+| copy | Images done **and** listing Title on row |
 | qa_shopify | QA PASS |
 | qa_fail | QA FAIL |
 | shopify | Shopify product URL |
