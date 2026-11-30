@@ -115,13 +115,42 @@ def main() -> None:
         "Update sheet QA score", "Update sheet post-QA image URLs", wf
     )
 
+    route_if = {
+        "parameters": {
+            "conditions": {
+                "options": {
+                    "caseSensitive": True,
+                    "leftValue": "",
+                    "typeValidation": "loose",
+                    "version": 3,
+                },
+                "conditions": [
+                    {
+                        "id": "qa-first-copy",
+                        "leftValue": "={{ $json.qa_first_copy_phase === true }}",
+                        "rightValue": "",
+                        "operator": {"type": "boolean", "operation": "true", "singleValue": True},
+                    }
+                ],
+                "combinator": "and",
+            },
+            "looseTypeValidation": True,
+            "options": {},
+        },
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [-680, 0],
+        "id": new_id(),
+        "name": "QA-first copy phase?",
+    }
+
     sticky = {
         "parameters": {
             "content": "## QA-first images (pilot)\n\n"
             "**Import this workflow in n8n** — do not replace production `PortalShopiProAddV5.10.7` until validated.\n\n"
-            "1. **Copy/QA first** — scrape → AI listing → QA (no Photoroom, no mannequin, no vision).\n"
-            "2. **On QA FAIL** — sheet updated; **no image API spend**.\n"
-            "3. **On QA PASS** — re-read row → normal image pipeline → sheet image columns → Shopify build.\n\n"
+            "1. **Copy/QA first** — scrape → download + **vision only** → AI listing → QA (no Photoroom, no mannequin).\n"
+            "2. **On QA FAIL** — sheet updated; **no Photoroom/mannequin** spend.\n"
+            "3. **On QA PASS** — re-read row → full image pipeline → sheet image columns → Shopify build.\n\n"
             "Portal UI messages stay unchanged until this pilot succeeds."
         },
         "type": "n8n-nodes-base.stickyNote",
@@ -131,16 +160,19 @@ def main() -> None:
         "name": "QA-first pilot note",
     }
 
-    wf["nodes"].extend([stub_node, reread_after, update_images, sticky])
+    wf["nodes"].extend([stub_node, reread_after, update_images, route_if, sticky])
 
     patch_update_sheet_qa_score(wf)
     patch_merge_refreshed_lookup(wf, "Re-read sheet row after QA images")
 
     conns = wf["connections"]
 
-    # Pre-QA: skip image branch → listing
+    # Pre-QA: vision for listing quality, skip Photoroom/mannequin until QA pass
     connect(conns, "Active product row", "QA-first scrape image stub")
-    connect(conns, "QA-first scrape image stub", "AI write listing")
+    connect(conns, "QA-first scrape image stub", "Download image for vision")
+    connect(conns, "Analyze image", "QA-first copy phase?")
+    connect(conns, "QA-first copy phase?", "AI write listing", output_index=0)
+    connect(conns, "QA-first copy phase?", "Build mannequin view jobs", output_index=1)
 
     # Post-QA pass: images then Shopify
     connect(conns, "Re-read sheet row", "Active product row")
