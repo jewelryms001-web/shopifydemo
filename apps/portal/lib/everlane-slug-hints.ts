@@ -89,9 +89,52 @@ function withOuterwearCopyFacts<T extends EverlaneSlugHint>(
   return copyFacts.length ? { ...hint, copyFacts } : hint;
 }
 
+function everlaneHenleyCopyFacts(slug: string, sourceTitle = ''): string[] {
+  const hay = `${slug} ${sourceTitle}`.toLowerCase();
+  const facts: string[] = [
+    'Henley knit top (hnly / rag-hen slug or “henley” in title): title and body must say henley — button placket, rib or Supima/organic rib when factual.',
+    'FORBIDDEN: “crew neck tee”, “long sleeve t-shirt”, or plain tee copy when the scrape is a henley with placket.',
+    'Match sleeve length (long sleeve, three-quarter raglan) and neckline (mock neck, curved trim) from source — do not collapse to generic jersey tee.',
+    'No 6+ consecutive words from Source Title or Source Description (FAIL_COPY threshold).',
+  ];
+  if (hay.includes('raglan')) {
+    facts.push('Raglan henley: mention raglan sleeves and placket length (e.g. six-button) when factual.');
+  }
+  if (hay.includes('rib') || slug.includes('prb') || slug.includes('crb')) {
+    facts.push('Rib henley / Effortless Rib: mention rib knit fabric; not interchangeable with smooth jersey tee only.');
+  }
+  return facts;
+}
+
+function withHenleyCopyFacts<T extends EverlaneSlugHint>(hint: T, slug: string, sourceTitle?: string): T {
+  const copyFacts = everlaneHenleyCopyFacts(slug, sourceTitle);
+  return { ...hint, copyFacts };
+}
+
+function isEverlaneHenleySlug(slug: string, sourceTitle = ''): boolean {
+  const hay = `${slug} ${sourceTitle}`.toLowerCase();
+  return (
+    /(?:^|-)hnly(?:-|$)/.test(slug) ||
+    /(?:^|-)rag-hen(?:-|$)/.test(slug) ||
+    /\bhenley\b/.test(hay)
+  );
+}
+
 function everlaneSweaterCopyFacts(slug: string, sourceTitle = ''): string[] {
   const hay = `${slug} ${sourceTitle}`.toLowerCase();
   const facts: string[] = [];
+  const isCardigan =
+    /(?:^|-)cdgn(?:-|$)/.test(slug) ||
+    (/\bcardigan\b/.test(hay) && !/\bcrew\s*neck\b.*\bcardigan\b/.test(hay));
+  if (isCardigan) {
+    facts.push(
+      'Button cardigan (cdgn slug or cardigan in title): title must say cardigan — cropped/boxy/raglan/crew-neckline as scraped; NOT “crew sweater” or pullover.',
+      'Material from source only (alpaca, wool, cashmere) — never swap alpaca for cashmere.',
+    );
+  }
+  if (/(?:^|-)apc(?:-|$)/.test(slug) || (hay.includes('alpaca') && !hay.includes('cashmere'))) {
+    facts.push('Alpaca from slug/title: name alpaca in title and body — do not replace with cashmere.');
+  }
   if (/(?:^|-)ecm(?:-|$)/.test(slug) || hay.includes('cashmere')) {
     facts.push(
       'Everlane slug/token ecm or title cashmere: keep cashmere in title, body, and tags — do not shrink to generic knit only.',
@@ -107,8 +150,11 @@ function everlaneSweaterCopyFacts(slug: string, sourceTitle = ''): string[] {
     hay.includes('full-zip') ||
     hay.includes('fullzip');
   const crew =
-    /(?:^|-)cr(?:-|$)/.test(slug) ||
-    (hay.includes('crew') && !hay.includes('cardigan') && !halfZip && !fullZip);
+    !isCardigan &&
+    ((/(?:^|-)cr(?:-|$)/.test(slug) &&
+      !/(?:^|-)cdgn(?:-|$)/.test(slug) &&
+      !/(?:^|-)apc(?:-|$)/.test(slug)) ||
+      (hay.includes('crew') && !hay.includes('cardigan') && !halfZip && !fullZip));
   const merinoOnly =
     (hay.includes('merino') || hay.includes('luxe merino')) &&
     !/(?:^|-)ecm(?:-|$)/.test(slug) &&
@@ -367,6 +413,24 @@ export function resolveEverlaneSlugHints(
           reason: slug.includes('puff')
             ? 'Everlane f-otwr puff → puffer jacket'
             : 'Everlane f-otwr → womens-outerwear',
+        },
+        slug,
+        sourceTitle,
+      );
+    }
+    if (isEverlaneHenleySlug(slug, sourceTitle)) {
+      const token = /(?:^|-)hnly(?:-|$)/.test(slug)
+        ? 'hnly'
+        : /(?:^|-)rag-hen(?:-|$)/.test(slug)
+          ? 'rag-hen'
+          : 'henley';
+      return withHenleyCopyFacts(
+        {
+          ...tok(token),
+          product_type: 'Women > Tops > Shirt',
+          variant_profile: 'clothing_alpha',
+          collection_handle: 'womens-tops',
+          reason: 'Everlane henley slug/title → womens-tops (not plain tee)',
         },
         slug,
         sourceTitle,
