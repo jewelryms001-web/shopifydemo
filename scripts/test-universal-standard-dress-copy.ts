@@ -22,7 +22,7 @@ const url = 'https://www.universalstandard.com/products/shoulder-knot-dress-blac
   );
   assert.equal(cardi.matched.promptId, 'womens-sweater-qa90');
   const cardiDesc = cardi.enrichment['Prompt Description'] || '';
-  assert.match(cardiDesc, /FORBIDDEN title clone|in Black/i, 'monterey title guard');
+  assert.match(cardiDesc, /Brushed Wool Blend Wrap Cardigan|4\+ consecutive/i, 'monterey title FAIL_COPY guard');
   assert.match(cardiDesc, /Plus Size|Elevated essentials/i, 'forbid US boilerplate');
 
   console.log('universal standard dress copy tests passed');
