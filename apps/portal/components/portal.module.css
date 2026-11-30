@@ -535,7 +535,9 @@
 .shopifyImg {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  object-position: center top;
+  background: rgba(255, 255, 255, 0.03);
   animation: imgReveal 0.6s ease-out;
 }
 
@@ -1481,7 +1483,7 @@
 .viewThumbEmpty {
   width: 100%;
   aspect-ratio: 1;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
   background: rgba(255, 255, 255, 0.04);
 }
@@ -1516,13 +1518,29 @@
 
 .shopifyImgOpenBtn {
   display: block;
+  position: relative;
   width: 100%;
   margin: 0;
   padding: 0;
   border: none;
-  background: transparent;
+  background: rgba(0, 0, 0, 0.35);
   cursor: zoom-in;
   line-height: 0;
+}
+
+.shopifyImgZoomHint {
+  position: absolute;
+  right: 0.45rem;
+  bottom: 0.45rem;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.2rem 0.45rem;
+  border-radius: 4px;
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(8, 10, 16, 0.72);
+  pointer-events: none;
 }
 
 .shopifyImgOpenBtn:focus-visible {
@@ -1594,13 +1612,14 @@
 
 .imageLightboxImg {
   display: block;
-  max-width: 100%;
+  max-width: min(96vw, 880px);
   max-height: calc(92vh - 2.5rem);
   width: auto;
   height: auto;
   object-fit: contain;
   border-radius: 8px;
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+  image-rendering: auto;
 }
 
 .shopifyAdminMeta {

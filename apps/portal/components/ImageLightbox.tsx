@@ -63,7 +63,13 @@ export function ImageLightbox({ open, src, alt = '', caption, onClose }: Props) 
             {caption}
           </p>
         )}
-        <img src={src} alt={alt} className={styles.imageLightboxImg} />
+        <img
+          src={src}
+          alt={alt}
+          className={styles.imageLightboxImg}
+          decoding="async"
+          fetchPriority="high"
+        />
       </div>
     </div>
   );
