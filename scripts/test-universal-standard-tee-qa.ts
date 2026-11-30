@@ -8,6 +8,7 @@ const title = 'Cloud Rib Long Sleeve V-Neck Tee - Nordic Blue Stripe';
 
 (async () => {
   const pack = await computeProductEnrichment(url, {
+    audienceGender: 'women',
     title,
     description:
       "A slim fit staple with the perfect down-to-there V-neck. Made from our newly sustainable fine ribbed jersey.",
