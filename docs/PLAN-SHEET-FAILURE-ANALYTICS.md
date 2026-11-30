@@ -4,6 +4,8 @@
 
 **Not in scope v1:** Changing n8n QA math; auto-editing lookup data without human review.
 
+**Source of truth for failure review:** **Postgres** (`run_sheet_snapshots` + `product_jobs`), not Google Sheet. The sheet is the live pipeline bus; History snapshots are the **timestamped record** of what actually ran. Quality / export reads **snapshots only** — no “re-export whole sheet” each time.
+
 ---
 
 ## 0. Product UX principles (what users see)
@@ -12,7 +14,7 @@
 |-----------|----------------|
 | **Neutral language** | UI says *QA result*, *preload*, *source vs generated*, *issue type* — not agent names or “fix with AI”. |
 | **Copy first, export second** | Primary actions: **Copy selected rows**, **Copy cluster summary**, **Download CSV/JSON**. No extra steps to analyse a batch of failures. |
-| **Same data you already trust** | Sheet / History columns (Tier A–B in §3); nothing new required on Master_Sheetv1 for v1. |
+| **Same data you already trust** | Fields already stored in **History payload** (Tier A–B in §3). Optional sheet export only for ad-hoc offline work — not the default path. |
 | **Faster than scrolling the sheet** | Group repeats (same vendor + prompt + QA pattern); open one drawer with side-by-side titles and QA notes. |
 | **Optional depth** | Summary cards for leadership; full table + export for ops — one tab, two densities (collapse cards). |
 
@@ -210,13 +212,37 @@ Confidence: **high / medium / low**; low → operator picks issue type in drawer
 
 ---
 
-## 10. Open questions for team
+## 10. Postgres-first rules (do not re-learn old failures)
 
-1. Is **NEEDS_REVIEW** blocking publish or acceptable for demo?  
-2. Should Insights be **QA-only** or include **batch Check** rows that never ran?  
-3. Single export owner: **sheet** vs **Postgres History** as source of truth?  
-4. Exec view: redacted URLs OK?
+You already fixed many issues; old FAIL rows on the sheet or old snapshots must **not** flood the review queue.
+
+| Rule | Behaviour |
+|------|-----------|
+| **Latest wins** | For each **normalized product URL**, use only the **newest** `RunSheetSnapshot` for QA / preload / export. |
+| **Resolved = gone from queue** | If latest snapshot is **PASS** (and optional Shopify URL), do **not** show in Quality “failed” list — even if an older snapshot failed. |
+| **No sheet pull for analytics** | Quality tab calls `/api/runs/history` (and detail by id). Sheet sync stays for **Run in progress**, not for weekly failure review. |
+| **Golden set from PASS snapshots** | “Known good” URLs = Postgres rows with `qaStatus` PASS (+ Shopify URL). Export once; reuse for regression after lookup edits — not re-pasted sheet blocks. |
+| **Regression only after KMS change** | When `LookupDataset.updated_at` (or deploy) moves, highlight URLs that **failed again** on a run **after** that time, or re-run checklist hits FAIL. Old FAIL stamps before the fix stay in History for audit, not in “action required”. |
+| **Clusters dedupe by key** | Group latest-per-URL rows by `clusterKey` (vendor + prompt + issue type). Count = **current** failures, not lifetime FAIL count. |
+
+**What you are doing now (operational):**
+
+1. New failures appear when a **new run** finishes → snapshot written → latest URL state updates.  
+2. Quality shows **only URLs whose latest snapshot is non-PASS** (plus optional NEEDS_REVIEW toggle).  
+3. Copy/export is from **those snapshot payloads** (same shape Product tab / History already use).  
+4. After lookup/prompt fix + re-run → new PASS snapshot → URL drops off the fail queue automatically.
+
+No re-training on ancient sheet rows; Postgres timeline is the memory, **current head** is the worklist.
 
 ---
 
-*Next step when you approve plan: Phase 1 export script + schema for `failure-export.json`.*
+## 11. Open questions for team
+
+1. Is **NEEDS_REVIEW** blocking publish or acceptable for demo?  
+2. Include **batch peek-only** rows (never ran) in Quality, or **snapshots only**? (Recommend: snapshots only.)  
+3. Exec view: redacted URLs OK?  
+4. Persist **“reviewed”** on snapshot/job vs derive purely from latest QA?
+
+---
+
+*Next step when you approve plan: Phase 1 export from History API + `failed-runs.json` (latest-per-URL).*
