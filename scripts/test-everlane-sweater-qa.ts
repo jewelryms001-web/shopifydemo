@@ -75,5 +75,18 @@ const sourceTitle = 'The Cashmere Crew | Soft Stripe';
   assert.match(fzipDesc, /FORBIDDEN.*Full-Zip Sweater/i);
   assert.match(fzipDesc, /best-selling Half Zip/i);
 
+  const ragCardigan = await computeProductEnrichment(
+    'https://www.everlane.com/products/f-swtr-apc-cdgn-rag-amb',
+    {
+      title: 'Ribbed Cropped Cardigan in Alpaca | Heathered Amber',
+      description:
+        'This alpaca crew neckline cardigan pairs a boxy fit with a cropped length that hits at the high hip.',
+    },
+  );
+  assert.equal(ragCardigan.matched.promptId, 'womens-sweater-qa90');
+  const ragDesc = ragCardigan.enrichment['Prompt Description'] || '';
+  assert.match(ragDesc, /Raglan alpaca|rag token/i);
+  assert.match(ragDesc, /high hip|mid-rise/i);
+
   console.log('everlane sweater QA tests passed');
 })();

@@ -149,6 +149,13 @@ function everlaneSweaterCopyFacts(slug: string, sourceTitle = ''): string[] {
       'FAIL_COPY guard: title must not reorder source nouns only (e.g. avoid "Cropped Alpaca Cardigan with Ribbed Texture in …" when source is "Ribbed Cropped Cardigan in Alpaca"). Lead with colour or fit in a new structure; title Jaccard under 45%.',
       'No 6+ consecutive words from Source Title or Description. Body: reorganize fit, length, raglan, and rib facts — do not mirror the competitor sentence order.',
     );
+    if (/(?:^|-)rag(?:-|$)/.test(slug) || hay.includes('raglan')) {
+      facts.push(
+        'Raglan alpaca/boxy cardigan (rag token): title must keep ribbed when source says Ribbed — do NOT invent stripe; FORBIDDEN "Heathered Amber … Cardigan in … Alpaca" noun-reorder of "Ribbed Cropped Cardigan in Alpaca".',
+        'FORBIDDEN body chains: pairs a boxy fit with a cropped length, hits at the high hip, grazes the top of mid-rise, mid-rise pants, Raglan sleeves give the shoulders — spread fit, length, and sleeve construction across new sentences.',
+        'Avoid filler SEO words (stylish, perfect for layering) when they stack with copied fit phrases.',
+      );
+    }
   }
   if (/(?:^|-)apc(?:-|$)/.test(slug) || (hay.includes('alpaca') && !hay.includes('cashmere'))) {
     facts.push('Alpaca from slug/title: name alpaca in title and body — do not replace with cashmere.');
