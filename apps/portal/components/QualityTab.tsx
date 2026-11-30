@@ -5,19 +5,41 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   failedRunsAnalysisJson,
+  ISSUE_TYPE_LABEL,
   type FailedRunCluster,
   type FailedRunExportItem,
   type FailedRunsExport,
+  type IssueTypeCode,
 } from '@/lib/failed-runs-export';
 import { portalTabHref } from '@/lib/portal-nav';
 import { formatRunFinishedLocal } from '@/lib/run-progress-ui';
 import styles from './portal.module.css';
 
+type ExportMeta = {
+  totalSnapshotsInDb: number;
+  snapshotsFetched: number;
+  fetchLimit: number;
+  historyWindowCapped: boolean;
+};
+
 type ExportResponse = {
   configured: boolean;
   message?: string;
   export: FailedRunsExport | null;
+  meta?: ExportMeta;
 };
+
+const ISSUE_FILTER_OPTIONS: IssueTypeCode[] = [
+  'KMS_ROUTE',
+  'KMS_CONFLICT',
+  'COPY_FAIL',
+  'ACCURACY_FAIL',
+  'SCRAPE_VARIANT',
+  'NEEDS_REVIEW',
+  'OTHER',
+];
+
+const LIVE_REFRESH_MS = 45_000;
 
 type ViewMode = 'newest' | 'groups';
 
@@ -41,28 +63,48 @@ export function QualityTab() {
   const [expandedCluster, setExpandedCluster] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>('newest');
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [meta, setMeta] = useState<ExportMeta | null>(null);
+  const [lastRefreshedAt, setLastRefreshedAt] = useState<string | null>(null);
+  const [liveRefresh, setLiveRefresh] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (opts?: { quiet?: boolean }) => {
+    if (!opts?.quiet) setLoading(true);
+    else setRefreshing(true);
     setMessage(null);
-    const res = await fetch('/api/runs/failed-export?format=json');
-    const body = (await res.json()) as ExportResponse & { error?: string };
-    if (!res.ok) {
-      setMessage(body.error || 'Failed to load quality export');
-      setData(null);
+    try {
+      const res = await fetch('/api/runs/failed-export?format=json');
+      const body = (await res.json()) as ExportResponse & { error?: string };
+      if (!res.ok) {
+        setMessage(body.error || 'Failed to load quality export');
+        if (!opts?.quiet) setData(null);
+        return;
+      }
+      setConfigured(body.configured !== false);
+      setMessage(body.message || null);
+      if (body.export) {
+        setData(body.export);
+        setMeta(body.meta ?? null);
+        setLastRefreshedAt(new Date().toISOString());
+        if (!opts?.quiet) setSelected(new Set());
+      }
+    } finally {
       setLoading(false);
-      return;
+      setRefreshing(false);
     }
-    setConfigured(body.configured !== false);
-    setMessage(body.message || null);
-    setData(body.export);
-    setSelected(new Set());
-    setLoading(false);
   }, []);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (!liveRefresh || !configured) return;
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') load({ quiet: true });
+    }, LIVE_REFRESH_MS);
+    return () => window.clearInterval(id);
+  }, [liveRefresh, configured, load]);
 
   const vendorOptions = useMemo(() => {
     if (!data?.items?.length) return [];
@@ -94,6 +136,21 @@ export function QualityTab() {
       return true;
     });
   }, [data, vendorFilter, issueFilter]);
+
+  const issueCounts = useMemo(() => {
+    const counts = new Map<IssueTypeCode, number>();
+    for (const row of data?.items ?? []) {
+      counts.set(row.issueType, (counts.get(row.issueType) ?? 0) + 1);
+    }
+    return counts;
+  }, [data]);
+
+  const otherLatestCount = useMemo(() => {
+    if (!data) return 0;
+    return Math.max(0, data.uniqueUrls - data.currentFailureCount - data.resolvedPassCount);
+  }, [data]);
+
+  const filtersActive = vendorFilter !== 'all' || issueFilter !== 'all';
 
   async function copyText(text: string, label: string) {
     await navigator.clipboard.writeText(text);
@@ -149,12 +206,26 @@ export function QualityTab() {
     <div className={styles.historyLayout}>
       <div className={styles.historyToolbar}>
         <p className={styles.analysisIntro}>
-          <strong>Quality</strong> — latest failure per URL from Postgres (newest first). Use{' '}
-          <strong>Copy JSON</strong> to paste rows into your analysis workflow.
+          <strong>Quality</strong> — one row per product URL (latest snapshot wins). Counts refresh{' '}
+          {liveRefresh ? `every ${LIVE_REFRESH_MS / 1000}s` : 'when you click Refresh'}.
         </p>
         <div className={styles.historyToolbarActions}>
-          <button type="button" className={styles.textToolBtn} onClick={() => load()} disabled={loading}>
-            <RefreshCw size={16} aria-hidden /> Refresh
+          <label className={styles.textToolBtn} style={{ cursor: 'pointer', gap: '0.35rem' }}>
+            <input
+              type="checkbox"
+              checked={liveRefresh}
+              onChange={(e) => setLiveRefresh(e.target.checked)}
+              aria-label="Live refresh every 45 seconds"
+            />
+            Live
+          </label>
+          <button
+            type="button"
+            className={styles.textToolBtn}
+            onClick={() => load()}
+            disabled={loading || refreshing}
+          >
+            <RefreshCw size={16} aria-hidden className={refreshing ? styles.spinIcon : undefined} /> Refresh
           </button>
           <button
             type="button"
@@ -212,10 +283,97 @@ export function QualityTab() {
 
       {data && (
         <>
-          <div className={styles.modeBannerMuted}>
-            Open failures: <strong>{items.length}</strong>
-            {items.length !== data.currentFailureCount ? ` (of ${data.currentFailureCount} total)` : ''} · Resolved
-            (latest PASS): {data.resolvedPassCount}
+          <div className={styles.statGrid} style={{ marginTop: '0.75rem' }}>
+            <div className={styles.statCard}>
+              <span className={styles.statValue}>{data.currentFailureCount}</span>
+              <span className={styles.statLabel}>Open (latest FAIL)</span>
+            </div>
+            <div className={styles.statCard}>
+              <span className={styles.statValue}>{data.resolvedPassCount}</span>
+              <span className={styles.statLabel}>Cleared (latest PASS)</span>
+            </div>
+            <div className={styles.statCard}>
+              <span className={styles.statValue}>{data.uniqueUrls}</span>
+              <span className={styles.statLabel}>URLs in window</span>
+            </div>
+            <div className={styles.statCard}>
+              <span className={styles.statValue}>
+                {meta?.totalSnapshotsInDb ?? data.snapshotRowsScanned}
+              </span>
+              <span className={styles.statLabel}>Snapshots in DB</span>
+            </div>
+            <div className={styles.statCard}>
+              <span className={styles.statValue}>{data.snapshotRowsScanned}</span>
+              <span className={styles.statLabel}>Snapshots loaded</span>
+            </div>
+            <div className={styles.statCard}>
+              <span className={styles.statValue}>{items.length}</span>
+              <span className={styles.statLabel}>Rows showing</span>
+            </div>
+            <div className={styles.statCard}>
+              <span className={styles.statValue}>{clusters.length}</span>
+              <span className={styles.statLabel}>Issue groups</span>
+            </div>
+            {otherLatestCount > 0 && (
+              <div className={styles.statCard}>
+                <span className={styles.statValue}>{otherLatestCount}</span>
+                <span className={styles.statLabel}>Other latest QA</span>
+              </div>
+            )}
+          </div>
+
+          <p className={styles.modeBannerMuted} style={{ marginTop: '0.5rem' }}>
+            {filtersActive ? (
+              <>
+                Showing <strong>{items.length}</strong> of <strong>{data.currentFailureCount}</strong> open failures
+                {selected.size > 0 ? ` · ${selected.size} selected` : ''}
+              </>
+            ) : (
+              <>
+                Table lists <strong>{items.length}</strong> open failures ·{' '}
+                <strong>{data.resolvedPassCount}</strong> URLs cleared by a recent PASS
+              </>
+            )}
+            {lastRefreshedAt && (
+              <> · Updated {formatRunFinishedLocal(lastRefreshedAt)}</>
+            )}
+            {refreshing && <> · Refreshing…</>}
+            {meta?.historyWindowCapped && (
+              <>
+                {' '}
+                · Only the newest <strong>{meta.fetchLimit}</strong> snapshots are loaded — raise cap in API if counts
+                look off.
+              </>
+            )}
+          </p>
+
+          <div className={styles.historyToolbar} style={{ marginTop: '0.5rem', flexWrap: 'wrap' }}>
+            <span className={styles.statusHintMuted} style={{ alignSelf: 'center', marginRight: '0.35rem' }}>
+              Issue chips:
+            </span>
+            <div className={styles.historyToolbarActions} style={{ flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className={issueFilter === 'all' ? styles.tabActive : styles.textToolBtn}
+                onClick={() => setIssueFilter('all')}
+              >
+                All ({data.currentFailureCount})
+              </button>
+              {ISSUE_FILTER_OPTIONS.map((code) => {
+                const n = issueCounts.get(code) ?? 0;
+                if (!n) return null;
+                return (
+                  <button
+                    key={code}
+                    type="button"
+                    className={issueFilter === code ? styles.tabActive : styles.textToolBtn}
+                    onClick={() => setIssueFilter(code)}
+                  >
+                    {ISSUE_TYPE_LABEL[code]} ({n})
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className={styles.analyticsFilters} style={{ marginTop: '0.75rem' }}>
@@ -243,14 +401,16 @@ export function QualityTab() {
                 onChange={(e) => setIssueFilter(e.target.value)}
                 aria-label="Filter by issue type"
               >
-                <option value="all">All issues</option>
-                <option value="KMS_ROUTE">Preload mismatch</option>
-                <option value="KMS_CONFLICT">Conflicting setup</option>
-                <option value="COPY_FAIL">Copy too similar</option>
-                <option value="ACCURACY_FAIL">Content accuracy</option>
-                <option value="SCRAPE_VARIANT">Variants / scrape</option>
-                <option value="NEEDS_REVIEW">Needs review</option>
-                <option value="OTHER">Other</option>
+                <option value="all">All issues ({data.currentFailureCount})</option>
+                {ISSUE_FILTER_OPTIONS.map((code) => {
+                  const n = issueCounts.get(code) ?? 0;
+                  if (!n) return null;
+                  return (
+                    <option key={code} value={code}>
+                      {ISSUE_TYPE_LABEL[code]} ({n})
+                    </option>
+                  );
+                })}
               </select>
             </label>
           </div>
@@ -275,7 +435,10 @@ export function QualityTab() {
 
           {viewMode === 'newest' && (
             <div className={styles.historyMain} style={{ marginTop: '1rem' }}>
-              <h3 className={styles.historyNavTitle}>Newest failures</h3>
+              <h3 className={styles.historyNavTitle}>
+                Newest failures ({items.length}
+                {filtersActive ? ` filtered · ${data.currentFailureCount} total open` : ''})
+              </h3>
               {items.length === 0 ? (
                 <p className={styles.statusHintMuted}>No failures match filters.</p>
               ) : (
