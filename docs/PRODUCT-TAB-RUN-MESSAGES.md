@@ -30,9 +30,8 @@ Copy/QA messaging waits until **image pipeline complete** (view URLs or `Image v
 | kms | Vendor on row |
 | scrape | Scrape Status set |
 | vision_gen_front | Reference image, generating front |
-| vision_gen_side | Front URL, no side yet |
-| vision_gen_detail | Front + side, no detail yet |
-| cdn_host | Views on row, hosting/finalizing CDN URLs |
+| vision_gen_side | Front URL, cropping / generating side |
+| cdn_host | Front + side on row, hosting CDN URLs |
 | copy | Images done **and** listing Title on row |
 | qa_shopify | QA PASS |
 | qa_fail | QA FAIL |

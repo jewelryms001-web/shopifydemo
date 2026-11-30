@@ -149,7 +149,6 @@ export type RunStagePhase =
   | 'scrape'
   | 'vision_gen_front'
   | 'vision_gen_side'
-  | 'vision_gen_detail'
   | 'cdn_host'
   | 'copy'
   | 'qa_shopify'
@@ -176,13 +175,13 @@ export function imagePipelineComplete(hint: SheetProgressHint): boolean {
 
   const front = hasGeneratedFront(hint);
   const back = hasUrl(hint.generatedBackUrl);
-  const material = hasUrl(hint.generatedMaterialUrl);
   if (!front) return false;
 
-  if (front && back && material) return true;
+  // Crop pipeline: front + side only (no separate detail / material shot).
+  if (front && back) return true;
 
   if (status === 'PENDING' || status === 'PARTIAL') return false;
-  if (!back || !material) return false;
+  if (!back) return false;
 
   return false;
 }
@@ -200,13 +199,11 @@ export function runStagePhaseKey(hint: SheetProgressHint | null | undefined): Ru
 
   const front = hasGeneratedFront(hint);
   const back = hasUrl(hint.generatedBackUrl);
-  const material = hasUrl(hint.generatedMaterialUrl);
   const imagesDone = imagePipelineComplete(hint);
   const listingTitle = String(hint.title || '').trim();
 
   if (!imagesDone) {
-    if (front && back && material) return 'cdn_host';
-    if (front && back) return 'vision_gen_detail';
+    if (front && back) return 'cdn_host';
     if (front) return 'vision_gen_side';
     if (hasUrl(hint.productImageUrl)) return 'vision_gen_front';
     if (String(hint.scrapeStatus || '').trim()) return 'scrape';
@@ -231,12 +228,11 @@ const STAGE_MAIN: Record<RunStagePhase, string> = {
   scrape: 'Reading competitor product page…',
   vision_gen_front: 'Generating front product image…',
   vision_gen_side: 'Generating side view image…',
-  vision_gen_detail: 'Generating detail / material image…',
   cdn_host: 'Hosting images on CDN and saving URLs…',
   copy: 'Writing listing copy and running quality check…',
   qa_shopify: 'Building Shopify draft and variants…',
   qa_fail: 'Quality check did not pass — no Shopify draft',
-  shopify: 'Attaching CDN images and metadata on Shopify…',
+  shopify: 'Publishing CDN images and metadata on Shopify…',
 };
 
 const STAGE_SUB: Record<RunStagePhase, string> = {
@@ -244,9 +240,8 @@ const STAGE_SUB: Record<RunStagePhase, string> = {
   kms: 'KMS sets category, collection, and prompt on the sheet.',
   scrape: 'Source title, description, image link, and variant matrix.',
   vision_gen_front: 'Vision model uses the scraped reference photo — often the longest step.',
-  vision_gen_side: 'Side view for merchandising; front URL is already on the sheet.',
-  vision_gen_detail: 'Detail / material shot before cloud URLs are final.',
-  cdn_host: 'Front, side, and detail links land on the row for copy and Shopify.',
+  vision_gen_side: 'Cropping and building side view from the front — front URL is on the sheet.',
+  cdn_host: 'Front and side CDN links land on the row for copy and Shopify.',
   copy: 'Preset writes Title on the row; paraphrase and 90+ accuracy gate run after images.',
   qa_shopify: 'QA passed — product shell, variants, and images publish next.',
   qa_fail: 'Images may exist; we stop before Shopify. Check URLs → RETRY.',
@@ -290,8 +285,7 @@ export function buildRunOutcomeSummary(input: {
     return {
       variant: 'pass',
       lead: `Quality check passed${scoreLabel}.`,
-      detail:
-        'Scrape, cloud image URLs, copy/QA, and Shopify draft steps completed. Typical full runs are about two to two-and-a-half minutes.',
+      detail: 'Scrape, CDN images, listing copy, QA, and Shopify draft completed.',
       nextSteps: ['Refresh the Shopify preview to see the draft.'],
     };
   }
