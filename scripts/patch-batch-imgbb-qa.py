@@ -76,14 +76,35 @@ def patch_qa_user(messages: list) -> None:
 
 
 def patch_update_sheet_scraped_columns(cols: dict) -> None:
-    cols.setdefault(
-        "Source Title",
-        "={{ $json['Source Title'] || $json.Title }}",
+    cols["Source Title"] = (
+        "={{ $json.scraped_competitor_title || $json['Source Title'] || '' }}"
     )
-    cols.setdefault(
-        "Source Description",
-        "={{ $json['Source Description'] || $json.Description }}",
+    cols["Source Description"] = (
+        "={{ $json.scraped_raw_description || $json['Source Description'] || '' }}"
     )
+
+
+def patch_ai_write_listing_competitor_facts(params: dict) -> None:
+    vals = params.get("responses", {}).get("values", [])
+    for item in vals:
+        content = item.get("content", "")
+        if "Scraped / sheet facts" not in content or "Source Title (competitor" in content:
+            continue
+        content = content.replace(
+            "Title: {{ $('Active product row').item.json.Title }}",
+            "Source Title (competitor facts only — do not copy): "
+            "{{ $('Active product row').item.json['Source Title'] || "
+            "$('Active product row').item.json.scraped_competitor_title || "
+            "$('Active product row').item.json.Title }}",
+        )
+        content = content.replace(
+            "Description: {{ $('Active product row').item.json.Description }}",
+            "Source Description (competitor facts only — do not copy): "
+            "{{ $('Active product row').item.json['Source Description'] || "
+            "$('Active product row').item.json.scraped_raw_description || "
+            "$('Active product row').item.json.Description }}",
+        )
+        item["content"] = content
 
 
 def patch_workflow(workflow: Path) -> None:
@@ -126,6 +147,10 @@ def patch_workflow(workflow: Path) -> None:
     if qa:
         vals = qa["parameters"].get("responses", {}).get("values", [])
         patch_qa_user(vals)
+
+    listing = node_by_name(nodes, "AI write listing")
+    if listing:
+        patch_ai_write_listing_competitor_facts(listing.get("parameters", {}))
 
     workflow.write_text(json.dumps(data, indent=2, ensure_ascii=ensure_ascii) + "\n")
     print("Patched batch/imgbb/qa into", workflow)

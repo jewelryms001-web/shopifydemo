@@ -86,21 +86,36 @@ function phraseOverlapPercent(origWords, genWords, n) {
   return total === 0 ? 0 : Math.round((matched / total) * 100);
 }
 
-/** Competitor text only — sheet Title/Description may be a previous AI listing after QA write-back. */
+/** Competitor text only — never Title/Description columns (those hold our AI listing after QA). */
 function competitorSource(row) {
   let title = String(row['Source Title'] || row.scraped_competitor_title || '').trim();
   let desc = String(row['Source Description'] || row.scraped_raw_description || '').trim();
 
   try {
     const scraped = $('Apply scraped data').first().json;
-    if (!title) title = String(scraped.scraped_competitor_title || scraped.Title || '').trim();
-    if (!desc) desc = String(scraped.scraped_raw_description || scraped.Description || '').trim();
+    if (!title) {
+      title = String(scraped.scraped_competitor_title || scraped['Source Title'] || '').trim();
+    }
+    if (!desc) {
+      desc = String(scraped.scraped_raw_description || scraped['Source Description'] || '').trim();
+    }
   } catch {
     /* scrape branch did not run */
   }
 
-  if (!title) title = String(row.Title || '').trim();
-  if (!desc) desc = String(row.Description || '').trim();
+  try {
+    const fresh = $('Re-read sheet after scrape').first().json;
+    if (!title) title = String(fresh['Source Title'] || '').trim();
+    if (!desc) desc = String(fresh['Source Description'] || '').trim();
+  } catch {
+    /* no scrape re-read this run */
+  }
+
+  if (!title && !desc) {
+    throw new Error(
+      'Check text overlap: missing Source Title/Description — re-scrape this URL or paste competitor text in Source columns. Do not compare against generated Title/Description.',
+    );
+  }
 
   return { title, desc };
 }

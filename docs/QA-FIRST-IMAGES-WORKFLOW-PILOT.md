@@ -68,6 +68,12 @@ The pilot uses the **same** overlap thresholds and QA ≥90 gate as `PortalShopi
 
 To compare fairly: run the **same URL** on production vs pilot after re-import; or treat pilot failures as real copy/QA issues to fix (prompts), not a broken workflow.
 
+**Overlap always vs competitor:** `Check text overlap` compares the new listing to **Source Title / Source Description** (scrape), never generated **Title / Description** columns. Scrape writes Source columns from competitor text only. Re-runs with **RETRY** need Source columns filled — if missing, re-scrape once.
+
+**Glued Product URL** (two `https://` in one cell): portal and validate now keep the **first** URL only; fix the sheet cell to a single URL.
+
+**Sheet trigger loop:** trigger watches **Product URL** column. Avoid editing that column after PASS; use portal re-run (webhook) instead of duplicating URLs in the sheet.
+
 ## Rebuild pilot JSON from `main`
 
 ```bash

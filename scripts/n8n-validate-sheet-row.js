@@ -72,8 +72,19 @@ function isDirectImageUrl(url) {
   return false;
 }
 
+function coalesceFirstProductUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const re = /https?:\/\//gi;
+  const hits = [...s.matchAll(re)];
+  if (hits.length > 1 && hits[1].index != null) {
+    return s.slice(0, hits[1].index).trim();
+  }
+  return s;
+}
+
 function getProductUrl(row) {
-  const url = String(row['Product URL'] || row['Source URL'] || '').trim();
+  let url = coalesceFirstProductUrl(row['Product URL'] || row['Source URL'] || '');
   if (!url || url === 'Product URL') return '';
   if (!/^https?:\/\//i.test(url)) return '';
   return url;
