@@ -13,6 +13,7 @@ SOURCE = ROOT / "PortalShopiProAddV5.10.7.json"
 OUTPUT = ROOT / "PortalShopiProAddV5.10.7.qa-first-images.json"
 STUB_JS = ROOT / "scripts" / "n8n-qa-first-image-stub.js"
 ROUTE_JS = ROOT / "scripts" / "n8n-qa-first-route-after-vision.js"
+COLLAPSE_JS = ROOT / "scripts" / "n8n-single-listing-collapse.js"
 
 
 def new_id() -> str:
@@ -62,6 +63,13 @@ def patch_update_sheet_qa_score(wf: dict) -> None:
     cols["Generated Back URL"] = ""
     cols["Generated Material URL"] = ""
     cols["Image views status"] = "PENDING_QA"
+    cols["Batch run"] = (
+        "={{ (() => { const o = $('Check text overlap').item.json; "
+        "if (o.overlap_fail) return $('Active product row').item.json['Batch run'] || ''; "
+        "const q = JSON.parse($('AI QA score listing').item.json.output[0].content[0].text"
+        ".replace(/```json|```/g, '').trim()); "
+        "return q.quality_score >= 90 ? '' : ($('Active product row').item.json['Batch run'] || ''); })() }}"
+    )
 
 
 def patch_build_shopify_listing_fallback(wf: dict) -> None:
@@ -206,6 +214,18 @@ def main() -> None:
         "name": "Single listing item",
     }
 
+    collapse_listing = {
+        "parameters": {
+            "jsCode": COLLAPSE_JS.read_text(encoding="utf-8"),
+            "mode": "runOnceForAllItems",
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [-460, -80],
+        "id": new_id(),
+        "name": "Collapse listing items",
+    }
+
     route_if = {
         "parameters": {
             "conditions": {
@@ -251,7 +271,9 @@ def main() -> None:
         "name": "QA-first pilot note",
     }
 
-    wf["nodes"].extend([stub_node, reread_after, update_images, route_code, route_if, limit_listing, sticky])
+    wf["nodes"].extend(
+        [stub_node, reread_after, update_images, route_code, route_if, limit_listing, collapse_listing, sticky]
+    )
 
     patch_update_sheet_qa_score(wf)
     patch_merge_refreshed_lookup(wf, "Re-read sheet row after QA images")
@@ -266,7 +288,8 @@ def main() -> None:
     connect(conns, "Analyze image", "QA-first route after vision")
     connect(conns, "QA-first route after vision", "QA-first copy phase?")
     connect(conns, "QA-first copy phase?", "Single listing item", output_index=0)
-    connect(conns, "Single listing item", "AI write listing")
+    connect(conns, "Single listing item", "Collapse listing items")
+    connect(conns, "Collapse listing items", "AI write listing")
     connect(conns, "QA-first copy phase?", "Build mannequin view jobs", output_index=1)
 
     # Post-QA pass: images then Shopify
@@ -274,9 +297,6 @@ def main() -> None:
     connect(conns, "Resolve product image", "Update sheet post-QA image URLs")
     connect(conns, "Update sheet post-QA image URLs", "Re-read sheet row after QA images")
     connect(conns, "Re-read sheet row after QA images", "Merge refreshed lookup")
-
-    # Retry path with existing ImgBB: still skip re-listing when images reused
-    connect(conns, "Reuse ImgBB image", "AI write listing")
 
     OUTPUT.write_text(json.dumps(wf, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"Wrote {OUTPUT.relative_to(ROOT)} ({OUTPUT.stat().st_size} bytes)")

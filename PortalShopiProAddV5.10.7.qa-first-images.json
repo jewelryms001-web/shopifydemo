@@ -377,7 +377,8 @@
             "Generated Front URL": "",
             "Image views status": "PENDING_QA",
             "Generated Back URL": "",
-            "Generated Material URL": ""
+            "Generated Material URL": "",
+            "Batch run": "={{ (() => { const o = $('Check text overlap').item.json; if (o.overlap_fail) return $('Active product row').item.json['Batch run'] || ''; const q = JSON.parse($('AI QA score listing').item.json.output[0].content[0].text.replace(/```json|```/g, '').trim()); return q.quality_score >= 90 ? '' : ($('Active product row').item.json['Batch run'] || ''); })() }}"
           },
           "matchingColumns": [
             "Product URL"
@@ -2609,7 +2610,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// QA-first images pilot — copy/listing phase before Photoroom/mannequin.\nconst row = $('Active product row').first().json;\nconst url = String(row['Product image URL'] || row.validated_image_url || '').trim();\nif (!url) {\n  throw new Error(\n    'QA-first pilot: missing Product image URL from scrape — cannot run copy-only phase',\n  );\n}\n\nreturn [\n  {\n    json: {\n      ...row,\n      qa_first_pilot: true,\n      qa_first_copy_phase: true,\n      skip_photoroom: true,\n      image_views_status: 'PENDING_QA',\n      data: {\n        image: { url },\n        url,\n        display_url: url,\n      },\n      frontUrl: url,\n      reused_photoroom: false,\n      gateway_mannequin_views: false,\n    },\n  },\n];"
+        "jsCode": "// QA-first images pilot — copy/listing phase before Photoroom/mannequin.\nconst row = $('Active product row').first().json;\nconst url = String(row['Product image URL'] || row.validated_image_url || '').trim();\nif (!url) {\n  throw new Error(\n    'QA-first pilot: missing Product image URL from scrape — cannot run copy-only phase',\n  );\n}\n\nconst qa = String(row['QA Status'] || '').trim().toUpperCase();\nconst score = Number(row['AI Score'] || 0);\nconst shopifyUrl = String(row['Shopify Product URL'] || '').trim();\n\n/** Listing + QA only while copy is missing or failed — not after PASS (post-QA image path). */\nconst needsCopyPhase =\n  !shopifyUrl &&\n  !['PASS', 'PASS_NO_IMAGE'].includes(qa) &&\n  (qa === '' || qa === 'FAIL' || qa === 'FAIL_COPY' || qa === 'RETRY' || score < 90);\n\nif (needsCopyPhase) {\n  return [\n    {\n      json: {\n        ...row,\n        qa_first_pilot: true,\n        qa_first_copy_phase: true,\n        skip_photoroom: true,\n        image_views_status: 'PENDING_QA',\n        data: {\n          image: { url },\n          url,\n          display_url: url,\n        },\n        frontUrl: url,\n        reused_photoroom: false,\n        gateway_mannequin_views: false,\n      },\n    },\n  ];\n}\n\nreturn [\n  {\n    json: {\n      ...row,\n      qa_first_pilot: true,\n      qa_first_copy_phase: false,\n      skip_photoroom: false,\n      image_views_status: String(row['Image views status'] || 'PENDING_QA').trim() || 'PENDING_QA',\n      data: {\n        image: { url },\n        url,\n        display_url: url,\n      },\n      frontUrl: url,\n      reused_photoroom: false,\n      gateway_mannequin_views: false,\n    },\n  },\n];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -2617,7 +2618,7 @@
         -1080,
         0
       ],
-      "id": "4bd94788-b343-43b9-8c09-2d780b6e3bdc",
+      "id": "7f326d77-4e18-4b87-ace9-ffccf5999f89",
       "name": "QA-first scrape image stub"
     },
     {
@@ -2657,7 +2658,7 @@
         -20,
         -120
       ],
-      "id": "4775f1c8-a02f-477c-b7e4-9772074af137",
+      "id": "731b2402-71c9-4013-ae5a-81ad8ce4be0b",
       "name": "Re-read sheet row after QA images",
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -2711,7 +2712,7 @@
         -140,
         80
       ],
-      "id": "27545a83-cc3e-447b-8199-9ef57deb392f",
+      "id": "985d3119-ec7e-48ad-8cf3-33b864829138",
       "name": "Update sheet post-QA image URLs",
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -2721,7 +2722,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// QA-first pilot — Analyze image drops stub flags; decide listing vs mannequin.\n// Run once for all items — vision may emit multiple items; downstream listing must be single.\nconst vision = $input.first()?.json ?? {};\nconst row = $('Active product row').first().json;\n\nlet stubCopy = false;\ntry {\n  stubCopy = Boolean($('QA-first scrape image stub').first().json.qa_first_copy_phase);\n} catch {\n  /* post-QA image pass — stub did not run this branch */\n}\n\nconst qa = String(row['QA Status'] || '').trim().toUpperCase();\nconst shopifyUrl = String(row['Shopify Product URL'] || '').trim();\nconst routeToListing =\n  stubCopy && qa !== 'PASS' && qa !== 'PASS_NO_IMAGE' && !shopifyUrl;\n\nreturn [\n  {\n    json: {\n      ...vision,\n      qa_first_route_listing: routeToListing,\n    },\n  },\n];",
+        "jsCode": "// QA-first pilot — Analyze image drops stub flags; decide listing vs mannequin.\n// Run once for all items — vision may emit multiple items; downstream listing must be single.\nconst vision = $input.first()?.json ?? {};\nconst row = $('Active product row').first().json;\n\nlet stubCopy = false;\ntry {\n  stubCopy = Boolean($('QA-first scrape image stub').first().json.qa_first_copy_phase);\n} catch {\n  /* post-QA image pass — stub did not run this branch */\n}\n\nconst qa = String(row['QA Status'] || '').trim().toUpperCase();\nconst score = Number(row['AI Score'] || 0);\nconst shopifyUrl = String(row['Shopify Product URL'] || '').trim();\nconst listingAlreadyPassed =\n  (qa === 'PASS' || qa === 'PASS_NO_IMAGE') && score >= 90 && !shopifyUrl;\n\nconst routeToListing =\n  stubCopy && !listingAlreadyPassed && qa !== 'PASS' && qa !== 'PASS_NO_IMAGE' && !shopifyUrl;\n\nreturn [\n  {\n    json: {\n      ...vision,\n      qa_first_route_listing: routeToListing,\n    },\n  },\n];",
         "mode": "runOnceForAllItems"
       },
       "type": "n8n-nodes-base.code",
@@ -2730,7 +2731,7 @@
         -740,
         0
       ],
-      "id": "80b6063b-60a6-4f12-8a2c-9c52f34f463b",
+      "id": "2185c3a0-8951-42f3-99a4-c9cad7287139",
       "name": "QA-first route after vision"
     },
     {
@@ -2765,7 +2766,7 @@
         -620,
         0
       ],
-      "id": "093b3969-32dc-4599-a463-6e33a639b482",
+      "id": "f696967d-18c1-4117-8bc6-80d6bb7a8d60",
       "name": "QA-first copy phase?"
     },
     {
@@ -2779,8 +2780,22 @@
         -520,
         -80
       ],
-      "id": "4a5a0b57-7544-4ed1-bb64-0af9d1f23ca7",
+      "id": "cb15a98a-1859-4714-933d-d483c6329afb",
       "name": "Single listing item"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Collapse parallel items to one listing run (n8n vision / IF fan-out).\nconst items = $input.all();\nconst primary = items[0]?.json ?? {};\nconst row = $('Active product row').first().json;\nreturn [{ json: { ...row, ...primary } }];",
+        "mode": "runOnceForAllItems"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -460,
+        -80
+      ],
+      "id": "c0910417-db81-46c4-a7a3-c5cf03dc9447",
+      "name": "Collapse listing items"
     },
     {
       "parameters": {
@@ -2792,7 +2807,7 @@
         -1800,
         -400
       ],
-      "id": "434fd96a-e316-442b-8b35-af0ae2d39126",
+      "id": "9ba6d762-703d-464f-9857-422863ea1037",
       "name": "QA-first pilot note"
     }
   ],
@@ -3395,7 +3410,7 @@
       "main": [
         [
           {
-            "node": "AI write listing",
+            "node": "Resolve product image",
             "type": "main",
             "index": 0
           }
@@ -3928,6 +3943,17 @@
       "main": [
         [
           {
+            "node": "Collapse listing items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collapse listing items": {
+      "main": [
+        [
+          {
             "node": "AI write listing",
             "type": "main",
             "index": 0
@@ -3968,5 +3994,5 @@
     "instanceId": "portal-shopify-product-add-v5-10-7"
   },
   "tags": [],
-  "id": "8ffe44fd-e769-4580-975c-0b303e082f68"
+  "id": "6bd4b88f-3221-4c53-9083-315781f8442b"
 }

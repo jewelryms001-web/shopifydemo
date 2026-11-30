@@ -74,6 +74,8 @@ To compare fairly: run the **same URL** on production vs pilot after re-import; 
 
 **Sheet trigger loop:** trigger watches **Product URL** column. Avoid editing that column after PASS; use portal re-run (webhook) instead of duplicating URLs in the sheet.
 
+**PASS 90 then FAIL 80 in the same run (Everlane pant / `RETRY`):** after QA pass, **Re-read sheet row → Active product row** re-entered the pilot stub, which always set `qa_first_copy_phase: true`, so the workflow ran **listing + QA again** in one execution and the last write (often score 80) overwrote PASS. Re-import after fix: stub skips copy when sheet is **PASS ≥90** and routes to **mannequin/Photoroom**; **Collapse listing items** + cleared **Batch run** on pass reduce duplicate QA runs.
+
 ## Rebuild pilot JSON from `main`
 
 ```bash

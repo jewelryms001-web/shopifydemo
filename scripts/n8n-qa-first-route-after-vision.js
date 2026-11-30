@@ -11,9 +11,13 @@ try {
 }
 
 const qa = String(row['QA Status'] || '').trim().toUpperCase();
+const score = Number(row['AI Score'] || 0);
 const shopifyUrl = String(row['Shopify Product URL'] || '').trim();
+const listingAlreadyPassed =
+  (qa === 'PASS' || qa === 'PASS_NO_IMAGE') && score >= 90 && !shopifyUrl;
+
 const routeToListing =
-  stubCopy && qa !== 'PASS' && qa !== 'PASS_NO_IMAGE' && !shopifyUrl;
+  stubCopy && !listingAlreadyPassed && qa !== 'PASS' && qa !== 'PASS_NO_IMAGE' && !shopifyUrl;
 
 return [
   {
