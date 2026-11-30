@@ -1,0 +1,50 @@
+# QA-first images workflow (n8n pilot)
+
+Production workflow `PortalShopiProAddV5.10.7.json` runs **Photoroom / vision / mannequin before QA**, so **QA FAIL** still burns image and listing credits.
+
+This pilot file changes order only:
+
+| Phase | When | What runs |
+| --- | --- | --- |
+| Copy | Always after scrape | Scrape → **AI listing + QA** (uses scrape text; vision optional skip) |
+| Images | **Only if QA ≥ 90 and not FAIL_COPY** | Photoroom → mannequin → sheet image URLs → Shopify build |
+| Fail | QA fail | Sheet `QA Status` updated; **no image nodes** |
+
+## Files
+
+| File | Role |
+| --- | --- |
+| `PortalShopiProAddV5.10.7.json` | Production — **do not change** for this test |
+| `PortalShopiProAddV5.10.7.qa-first-images.json` | Pilot — import in n8n |
+| `scripts/build-qa-first-images-workflow.py` | Regenerate pilot from production + `scripts/n8n-qa-first-image-stub.js` |
+
+## Import in n8n
+
+1. **Workflows** → **Import from file** → choose `PortalShopiProAddV5.10.7.qa-first-images.json`.
+2. Open the imported workflow (name ends with **`qa-first-images (pilot)`**). Read the sticky note at the top of the canvas.
+3. Confirm **Google Sheets** and **credentials** match your production workflow (same sheet IDs are embedded).
+4. **Activate** only if you want sheet-trigger runs; for portal tests, a **manual execute** or **portal webhook** pointing at this workflow is enough.
+
+## Test through the portal (before any UI copy changes)
+
+1. In n8n, copy the **production** webhook URL pattern but use this workflow’s **Execute workflow / Webhook** node URL (or temporarily swap the URL the portal calls — env-specific).
+2. Run one product from the Product tab with a URL you know can **PASS** and one you expect **FAIL**.
+3. On **FAIL**: confirm sheet shows QA fail and **Generated Image URL** / mannequin columns stay empty or `PENDING_QA`; portal should behave like today (no new user messages yet).
+4. On **PASS**: confirm image columns fill **after** QA, then Shopify draft URL appears.
+
+## After the meeting
+
+If the pilot behaves well:
+
+- Promote wiring into production JSON (or merge builder into release process).
+- Then update portal run-stage copy / alerts (`docs/PRODUCT-TAB-RUN-MESSAGES.md`).
+
+If not: deactivate/delete the n8n import; production file and portal UI stay unchanged.
+
+## Rebuild pilot JSON from `main`
+
+```bash
+python3 scripts/build-qa-first-images-workflow.py
+```
+
+Commit the updated `PortalShopiProAddV5.10.7.qa-first-images.json` when production workflow changes materially.
