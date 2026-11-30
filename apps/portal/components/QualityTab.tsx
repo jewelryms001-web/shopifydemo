@@ -533,8 +533,8 @@ export function QualityTab() {
             <div className={styles.historyMain} style={{ marginTop: '1rem' }}>
               <div className={styles.historyToolbar} style={{ marginBottom: '0.65rem' }}>
                 <p className={styles.statusHintMuted} style={{ margin: 0, flex: 1 }}>
-                  <strong>Run</strong> opens Product with this URL (does not start the engine). You Run there as usual.
-                  <strong> Cleared</strong> updates after deploy when you refresh — when the new snapshot is PASS.
+                  <strong>Run</strong> opens Product with a clean tab when no run is active (skips if engine busy).
+                  <strong> Cleared</strong> updates on Refresh after the new snapshot is PASS.
                 </p>
                 <button
                   type="button"
@@ -584,7 +584,7 @@ export function QualityTab() {
                               <ClipboardCopy size={14} aria-hidden /> Copy URL
                             </button>
                             <Link
-                              href={portalTabHref('product', { url: row.productUrl })}
+                              href={portalTabHref('product', { url: row.productUrl, rerun: '1' })}
                               className={styles.textToolBtn}
                               style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
                             >

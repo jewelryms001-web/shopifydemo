@@ -1,7 +1,7 @@
 'use client';
 
 import { Copy, Link2, Play, RefreshCw, RotateCcw, Search, Trash2, X } from 'lucide-react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ProductRecord } from '@/lib/product-types';
 import { readJsonResponse } from '@/lib/fetch-json';
@@ -20,6 +20,7 @@ import {
   clearActiveJob,
   clearAllRunWatchState,
   clearRunSnapshot,
+  engineTabIsBusy,
   markWatchedJobOutcome,
   readActiveJob,
   readResumeJob,
@@ -29,6 +30,7 @@ import {
   writeWatchedJob,
 } from '@/lib/portal-session';
 import type { AudienceChoice } from '@/lib/audience-gender';
+import { portalTabHref } from '@/lib/portal-nav';
 import { AudiencePicker, audienceGenderForApi, type PeekSuggestion } from './AudiencePicker';
 import { LookupPreviewResult } from './LookupPreviewResult';
 import { RunResultTiming } from './RunResultTiming';
@@ -272,6 +274,7 @@ function confirmClearUrl(hasProduct: boolean, running: boolean, hasUrl: boolean)
 }
 
 export function ProductTab() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const [url, setUrl] = useState('');
   const [copyToast, setCopyToast] = useState<string | null>(null);
@@ -341,11 +344,39 @@ export function ProductTab() {
     }
   }
 
-  /** Quality “Run” link — fresh URL, same Run flow as paste (no auto-start). */
+  /** Quality Re-run queue — prefill URL; clear stale tab when engine slot is free (no confirm). */
   useEffect(() => {
     const fromQuery = searchParams.get('url')?.trim();
     if (!fromQuery?.startsWith('http')) return;
-    if (runningRef.current) return;
+
+    const fromQuality = searchParams.get('rerun') === '1';
+    const busy = runningRef.current || engineTabIsBusy();
+    const active = readResumeJob();
+
+    if (fromQuality) {
+      if (busy && active?.url && active.url.trim().toLowerCase() !== fromQuery.toLowerCase()) {
+        setStatusHint(
+          'A run is still active for another URL. Stop waiting or let it finish — then use Re-run again.',
+        );
+        return;
+      }
+      if (busy) {
+        setUrl(fromQuery);
+        setProductPane('run');
+        setStatusHint('Run in progress for this URL — tab left as-is until it finishes.');
+        router.replace(portalTabHref('product', { url: fromQuery }), { scroll: false });
+        return;
+      }
+      clearBrowserTabRunCache(fromQuery);
+      setProductPane('run');
+      setStatusHint(
+        'Tab cleared for Quality re-run (browser only). Postgres History unchanged — Run when ready.',
+      );
+      router.replace(portalTabHref('product', { url: fromQuery }), { scroll: false });
+      return;
+    }
+
+    if (runningRef.current || busy) return;
     setUrl(fromQuery);
     setProductPane('run');
     setAudienceChoice('auto');
@@ -354,7 +385,7 @@ export function ProductTab() {
     setLookupPreview(null);
     setError(null);
     setStatusHint(null);
-  }, [searchParams]);
+  }, [searchParams, router]);
 
   useEffect(() => {
     runningRef.current = running;
@@ -528,13 +559,15 @@ export function ProductTab() {
     clearActiveJob();
   }, []);
 
-  function clearBrowserTabRunCache() {
+  function clearBrowserTabRunCache(keepUrl?: string) {
     clearRunSnapshot();
-    clearAllRunWatchState();
+    if (!engineTabIsBusy() && !runningRef.current) {
+      clearAllRunWatchState();
+    }
     pollCancelledRef.current = false;
     currentPollingJobIdRef.current = null;
     setHasSavedRun(false);
-    setUrl('');
+    setUrl(keepUrl ?? '');
     setCompetitorTitle('');
     setCompetitorDescription('');
     setLookupPreview(null);
@@ -546,6 +579,7 @@ export function ProductTab() {
     setError(null);
     setLastRunTiming(null);
     setPreviewRefreshKey((k) => k + 1);
+    setAudienceChoice('auto');
   }
 
   const pollJob = useCallback(
@@ -1095,6 +1129,12 @@ export function ProductTab() {
                       '• Does not change the Google Sheet row.',
                   )
                 ) {
+                  return;
+                }
+                if (engineTabIsBusy() || running) {
+                  window.alert(
+                    'Cannot clear tab while a run is active. Use Stop waiting or wait until the engine finishes.',
+                  );
                   return;
                 }
                 clearBrowserTabRunCache();
