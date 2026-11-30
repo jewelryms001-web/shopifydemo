@@ -127,6 +127,12 @@ if (!listingText) {
     node["parameters"]["jsCode"] = code.replace(needle, replacement)
 
 
+def patch_overlap_single_item(wf: dict) -> None:
+    """One listing QA per run — avoid parallel sheet writes (pass then fail race)."""
+    node = find_node(wf, "Check text overlap")
+    node["parameters"]["mode"] = "runOnceForAllItems"
+
+
 def patch_merge_refreshed_lookup(wf: dict, reread_after_images: str) -> None:
     node = find_node(wf, "Merge refreshed lookup")
     code = node["parameters"]["jsCode"]
@@ -180,12 +186,24 @@ def main() -> None:
     )
 
     route_code = {
-        "parameters": {"jsCode": ROUTE_JS.read_text(encoding="utf-8")},
+        "parameters": {
+            "jsCode": ROUTE_JS.read_text(encoding="utf-8"),
+            "mode": "runOnceForAllItems",
+        },
         "type": "n8n-nodes-base.code",
         "typeVersion": 2,
         "position": [-740, 0],
         "id": new_id(),
         "name": "QA-first route after vision",
+    }
+
+    limit_listing = {
+        "parameters": {"maxItems": 1, "keep": "firstItems"},
+        "type": "n8n-nodes-base.limit",
+        "typeVersion": 1,
+        "position": [-520, -80],
+        "id": new_id(),
+        "name": "Single listing item",
     }
 
     route_if = {
@@ -233,11 +251,12 @@ def main() -> None:
         "name": "QA-first pilot note",
     }
 
-    wf["nodes"].extend([stub_node, reread_after, update_images, route_code, route_if, sticky])
+    wf["nodes"].extend([stub_node, reread_after, update_images, route_code, route_if, limit_listing, sticky])
 
     patch_update_sheet_qa_score(wf)
     patch_merge_refreshed_lookup(wf, "Re-read sheet row after QA images")
     patch_build_shopify_listing_fallback(wf)
+    patch_overlap_single_item(wf)
 
     conns = wf["connections"]
 
@@ -246,7 +265,8 @@ def main() -> None:
     connect(conns, "QA-first scrape image stub", "Download image for vision")
     connect(conns, "Analyze image", "QA-first route after vision")
     connect(conns, "QA-first route after vision", "QA-first copy phase?")
-    connect(conns, "QA-first copy phase?", "AI write listing", output_index=0)
+    connect(conns, "QA-first copy phase?", "Single listing item", output_index=0)
+    connect(conns, "Single listing item", "AI write listing")
     connect(conns, "QA-first copy phase?", "Build mannequin view jobs", output_index=1)
 
     # Post-QA pass: images then Shopify

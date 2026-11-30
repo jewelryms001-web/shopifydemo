@@ -101,6 +101,7 @@ function everlaneHenleyCopyFacts(slug: string, sourceTitle = ''): string[] {
   if (hay.includes('raglan')) {
     facts.push(
       'Raglan henley: mention raglan sleeves and placket length (e.g. six-button) when factual — paraphrase; never copy six consecutive words from the raglan/placket clause.',
+      'FORBIDDEN verbatim clause from source: "three-quarter raglan sleeves and a six-button placket" (and any run of 7+ words matching that clause). Write sleeves and placket in separate sentences — e.g. "raglan-set sleeves to the elbow" in one sentence and "a six-button front placket" in another, with different adjectives/verbs between them.',
     );
   }
   if (hay.includes('rib') || slug.includes('prb') || slug.includes('crb')) {

@@ -61,6 +61,7 @@ const cases: { url: string; title: string; promptId: string; collection: string 
     if (c.url.includes('crb-rag-hen')) {
       assert.match(desc, /FAIL_COPY|6\+ consecutive/i, `${c.url} henley copy guard`);
       assert.match(desc, /sentence order|mirror/i, `${c.url} henley paraphrase`);
+      assert.match(desc, /three-quarter raglan sleeves and a six-button placket/i, `${c.url} forbidden raglan clause`);
     }
   }
   console.log('everlane henley / liner / cardigan lookup tests passed');
