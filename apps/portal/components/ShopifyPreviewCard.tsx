@@ -5,6 +5,11 @@ import { Copy, ExternalLink, Tag } from 'lucide-react';
 import type { ProductRecord } from '@/lib/product-types';
 import { resolveVariantBuildPlan, variantBuildSourceLabel } from '@/lib/variant-source';
 import { pipelineIcon } from '@/lib/pipeline-icons';
+import {
+  previewCardImageUrl,
+  previewLightboxImageUrl,
+  previewThumbImageUrl,
+} from '@/lib/preview-image-url';
 import { ImageLightbox } from './ImageLightbox';
 import styles from './portal.module.css';
 
@@ -53,6 +58,8 @@ export function ShopifyPreviewCard({ product, live, refreshKey = 0, onCopy }: Pr
     ? selectedGenerated
     : product.shopifyImageUrl || product.generatedImageUrl || product.productImageUrl;
   const previewImage = withRefresh(rawImage);
+  const cardImageSrc = previewCardImageUrl(previewImage);
+  const lightboxSrc = previewLightboxImageUrl(previewImage);
   const previewCaption = multiView ? viewSlots[activeView]?.label || 'Generated view' : 'Product image';
   const imageAlt = product.imageAlt || product.title || 'Product preview';
   const sameGenerated =
@@ -97,7 +104,19 @@ export function ShopifyPreviewCard({ product, live, refreshKey = 0, onCopy }: Pr
               aria-label={`View full-size ${previewCaption.toLowerCase()}`}
               title="Click to enlarge"
             >
-              <img src={previewImage} alt={imageAlt} className={styles.shopifyImg} />
+              <img
+                src={cardImageSrc}
+                srcSet={
+                  cardImageSrc !== previewImage ? `${cardImageSrc} 1x, ${lightboxSrc} 2x` : undefined
+                }
+                sizes="(max-width: 900px) 42vw, 280px"
+                alt={imageAlt}
+                className={styles.shopifyImg}
+                decoding="async"
+              />
+              <span className={styles.shopifyImgZoomHint} aria-hidden>
+                Enlarge
+              </span>
             </button>
           ) : (
             <div className={styles.shopifyMediaPlaceholder}>No image</div>
@@ -121,7 +140,12 @@ export function ShopifyPreviewCard({ product, live, refreshKey = 0, onCopy }: Pr
                     disabled={!slot.url}
                   >
                     {slot.url ? (
-                      <img src={withRefresh(slot.url)} alt="" />
+                      <img
+                        src={previewThumbImageUrl(withRefresh(slot.url))}
+                        alt=""
+                        decoding="async"
+                        loading="lazy"
+                      />
                     ) : (
                       <span className={styles.viewThumbEmpty}>—</span>
                     )}
@@ -140,7 +164,7 @@ export function ShopifyPreviewCard({ product, live, refreshKey = 0, onCopy }: Pr
 
         <ImageLightbox
           open={lightboxOpen && !!previewImage}
-          src={previewImage}
+          src={lightboxSrc}
           alt={imageAlt}
           caption={previewCaption}
           onClose={() => setLightboxOpen(false)}
