@@ -121,3 +121,11 @@ export function clearAllRunWatchState() {
   clearActiveJob();
   clearWatchedJob();
 }
+
+/** True when this browser still holds an in-flight job (same or other tab). */
+export function engineTabIsBusy(): boolean {
+  const active = readActiveJob();
+  if (active?.jobId) return true;
+  const watched = readWatchedJob();
+  return Boolean(watched?.watching && !watchedJobIsStale(watched));
+}
