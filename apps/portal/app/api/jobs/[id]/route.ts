@@ -56,13 +56,16 @@ function staleCompleteHint(
     ageMs > 90_000 && batch === 'RETRY' && !scrape && !String(row['Title'] || '').trim();
 
   if (batch === 'RETRY') {
-    const base = 'Sheet not updated yet — still working.';
+    const waitingScrape = !scrape && !String(row['Title'] || '').trim();
+    const base = waitingScrape
+      ? 'Scrape data not on the sheet yet — still running.'
+      : 'Next sheet steps not written yet — still running.';
     if (n8nLikelyExitedEarly) {
       return `${base} Run ended fast — row may be stuck.`;
     }
     return base;
   }
-  return 'Waiting for new sheet cells…';
+  return 'Waiting for sheet updates…';
 }
 
 export async function GET(_req: Request, { params }: Params) {

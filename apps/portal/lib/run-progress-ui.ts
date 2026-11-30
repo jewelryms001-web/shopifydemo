@@ -83,11 +83,17 @@ export function shortenRunStatusHint(message: string): string {
   let s = String(message || '').trim();
   if (!s) return s;
   s = s.replace(/\bn8n\b/gi, 'engine');
-  if (/pre-RETRY|Scrape\/QA\/Shopify columns/i.test(s)) {
-    return 'Sheet not updated yet — still working.';
+  if (/Scrape data not on the sheet yet/i.test(s)) {
+    return 'Scrape data not on the sheet yet — still running.';
   }
-  if (/matches values from when this Run started/i.test(s)) {
-    return 'Waiting for new sheet cells…';
+  if (/Next sheet steps not written yet/i.test(s)) {
+    return 'Next sheet steps not written yet — still running.';
+  }
+  if (/pre-RETRY|Sheet not updated yet/i.test(s)) {
+    return 'Scrape data not on the sheet yet — still running.';
+  }
+  if (/matches values from when this Run started|Waiting for new sheet cells/i.test(s)) {
+    return 'Waiting for sheet updates…';
   }
   if (/Row has portal lookups but Scrape Status is not written yet/i.test(s)) {
     return 'Lookups written — waiting for scrape…';
