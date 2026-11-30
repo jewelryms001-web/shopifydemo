@@ -32,6 +32,9 @@ long-liner,url,6,women,Women > Outerwear > Jacket,clothing_alpha,womens-outerwea
 liner,url,5,women,Women > Outerwear > Jacket,clothing_alpha,womens-outerwear,jacket,Slug *-liner-*
 blazer,any,8,women,Women > Outerwear > Blazer,clothing_alpha,womens-outerwear,blazer,Blazers taxonomy — not Sport Jackets
 blazer,title,7,women,Women > Outerwear > Blazer,clothing_alpha,womens-outerwear,blazer,Title/slug oversized blazer
+vest,any,13,women,Women > Outerwear > Jacket,clothing_alpha,womens-outerwear,vest,Slug/title vest — beats denim→jeans
+vest,title,12,women,Women > Outerwear > Jacket,clothing_alpha,womens-outerwear,vest,
+vest,any,13,men,Men > Outerwear > Jacket,clothing_alpha,mens-outerwear,vest,
 hoodie,any,10,women,Women > Outerwear > Hoodie,clothing_alpha,womens-outerwear,jacket,
 fleece,any,10,women,Women > Outerwear > Fleece,clothing_alpha,womens-outerwear,jacket,Patagonia
 parka,any,10,women,Women > Outerwear > Parka,clothing_alpha,womens-outerwear,coat,
