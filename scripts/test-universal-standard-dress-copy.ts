@@ -38,5 +38,18 @@ const url = 'https://www.universalstandard.com/products/shoulder-knot-dress-blac
   assert.match(pantDesc, /cooling cupro|cupro/i, 'cupro fabric guard');
   assert.match(pantDesc, /tropical vacation|cool breeze/i, 'forbid source marketing chains');
 
+  const dakota = await computeProductEnrichment(
+    'https://www.universalstandard.com/products/dakota-denim-dress-dark-indigo',
+    {
+      title: 'Dakota Denim Dress - Dark Indigo',
+      audienceGender: 'women',
+    },
+  );
+  assert.equal(dakota.matched.promptId, 'womens-dress-qa90');
+  const dakotaDesc = dakota.enrichment['Prompt Description'] || '';
+  assert.match(dakotaDesc, /dakota|shirt-dress|denim shirt dress/i, 'dakota dress type guard');
+  assert.match(dakotaDesc, /You liked that band|struggle is real/i, 'forbid dakota marketing openers');
+  assert.match(dakotaDesc, /QA\s*≥?\s*90|≥90/i, 'dakota QA fact checklist');
+
   console.log('universal standard dress copy tests passed');
 })();

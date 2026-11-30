@@ -47,6 +47,20 @@ export function universalStandardCopyFacts(
     );
   }
 
+  if (
+    slug.includes('dakota-denim') ||
+    (slug.includes('denim-dress') && /\bdakota\b/.test(hay))
+  ) {
+    facts.push(
+      'Dakota denim shirt-dress: drop style name Dakota from title — use denim shirt dress / stretch-denim shirtdress with colour once (not "Dakota Denim Dress - {colour}").',
+      'Mention hybrid construction when factual: jean-jacket-style bodice with skirt (not vague "stylish shirt dress" only).',
+      'Mention high-stretch comfort denim / cotton-blend denim with movement when factual — paraphrase fabric; no marketing monologue from source.',
+      'FORBIDDEN description openers: "You liked that band", "The struggle is real", "beloved denim skirt", "clean-finished and super cute" in source order.',
+      'QA ≥90: include shirt collar/placket or bodice detail, skirt silhouette/length, dark indigo wash, casual occasion, and stretch denim hand-feel — from image + scrape facts.',
+      'No 6+ consecutive words from Source Title or Description; title Jaccard under 45%.',
+    );
+  }
+
   if (!facts.length && promptId === 'womens-dress-qa90' && slug.includes('-dress')) {
     facts.push(
       'Universal Standard dress slug: title must not mirror "{Style Name} Dress - {Colour}" with adjective reorder only — new headline structure.',
