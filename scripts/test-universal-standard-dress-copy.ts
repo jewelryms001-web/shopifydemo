@@ -25,5 +25,18 @@ const url = 'https://www.universalstandard.com/products/shoulder-knot-dress-blac
   assert.match(cardiDesc, /Brushed Wool Blend Wrap Cardigan|4\+ consecutive/i, 'monterey title FAIL_COPY guard');
   assert.match(cardiDesc, /Plus Size|Elevated essentials/i, 'forbid US boilerplate');
 
+  const pant = await computeProductEnrichment(
+    'https://www.universalstandard.com/products/perfect-palais-cooling-cupro-wide-leg-pant-black',
+    {
+      title: 'Perfect Palais Cooling Cupro Wide Leg Pant - Black',
+      audienceGender: 'women',
+    },
+  );
+  assert.equal(pant.matched.promptId, 'womens-trouser-qa90');
+  assert.equal(pant.enrichment['Variant preset ID'], 'uk-pants');
+  const pantDesc = pant.enrichment['Prompt Description'] || '';
+  assert.match(pantDesc, /cooling cupro|cupro/i, 'cupro fabric guard');
+  assert.match(pantDesc, /tropical vacation|cool breeze/i, 'forbid source marketing chains');
+
   console.log('universal standard dress copy tests passed');
 })();
