@@ -53,6 +53,8 @@ export function universalStandardCopyFacts(
   ) {
     facts.push(
       'Dakota denim shirt-dress: drop style name Dakota from title — use denim shirt dress / stretch-denim shirtdress with colour once (not "Dakota Denim Dress - {colour}").',
+      'FORBIDDEN title clones: "Stretch-Denim Shirt Dress in {Colour}" or repeating Shirt + Dress + denim + colour in source noun order — restructure (e.g. "Indigo Comfort Denim Shirtdress with Jean-Jacket Bodice").',
+      'Title must stay under 45% Jaccard vs source: change head noun order (do not lead with Stretch-Denim Shirt Dress).',
       'Mention hybrid construction when factual: jean-jacket-style bodice with skirt (not vague "stylish shirt dress" only).',
       'Mention high-stretch comfort denim / cotton-blend denim with movement when factual — paraphrase fabric; no marketing monologue from source.',
       'FORBIDDEN description openers: "You liked that band", "The struggle is real", "beloved denim skirt", "clean-finished and super cute" in source order.',

@@ -21,12 +21,27 @@ import { resolveEverlaneSlugHints } from '../apps/portal/lib/everlane-slug-hints
     'https://www.everlane.com/products/f-btm-ttb-evry-pnt-iron',
     {
       audienceGender: 'women',
-      title: 'The Anywhere Pant | Iron',
+      title: 'Everywhere Garment-Dyed Pant | Graphite',
     },
   );
   assert.equal(fBtm.matched.promptId, 'womens-trouser-qa90');
-  assert.equal(fBtm.enrichment['Variant preset ID'], 'uk-pants');
-  const fHint = resolveEverlaneSlugHints(fBtm.enrichment['Product URL'], 'women', 'The Anywhere Pant | Iron');
+  assert.match(fBtm.enrichment['Prompt Description'] || '', /Garment-dyed|garment-dyed/i);
+  assert.match(fBtm.enrichment['Prompt Description'] || '', /soft, washed feel/i);
+
+  const fBtmLegacy = await computeProductEnrichment(
+    'https://www.everlane.com/products/f-btm-ttb-evry-pnt-iron',
+    {
+      audienceGender: 'women',
+      title: 'The Anywhere Pant | Iron',
+    },
+  );
+  assert.equal(fBtmLegacy.matched.promptId, 'womens-trouser-qa90');
+  assert.equal(fBtmLegacy.enrichment['Variant preset ID'], 'uk-pants');
+  const fHint = resolveEverlaneSlugHints(
+    fBtmLegacy.enrichment['Product URL'],
+    'women',
+    'The Anywhere Pant | Iron',
+  );
   assert.ok(fHint?.slugTokens?.includes('pnt'), JSON.stringify(fHint?.slugTokens));
   assert.match(fHint?.reason || '', /pnt/i);
 

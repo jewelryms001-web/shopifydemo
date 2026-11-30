@@ -55,7 +55,11 @@ const sourceTitle = 'The Cashmere Crew | Soft Stripe';
   assert.ok(boxyCrew.matched.everlaneSlugTokens.length > 0, 'readable sweater slug should set Everlane tokens');
   const boxyDesc = boxyCrew.enrichment['Prompt Description'] || '';
   assert.match(boxyDesc, /boxy|Boxy Crew/i, 'boxy crew copy guard');
-  assert.match(boxyDesc, /Did You Know|GRS|7\+ consecutive/i, 'sustainability paraphrase guard');
+  assert.match(
+    boxyDesc,
+    /do NOT name GRS|FORBIDDEN certification|Good Cashmere Standard/i,
+    'sustainability — no cert chains in listing',
+  );
 
   console.log('everlane sweater QA tests passed');
 })();
