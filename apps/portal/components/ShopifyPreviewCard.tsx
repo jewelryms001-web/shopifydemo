@@ -18,16 +18,30 @@ type Props = {
   live?: boolean;
   /** Bumps image cache when user clicks Refresh preview. */
   refreshKey?: number;
+  /** During a run, sync active tab (0 Front, 1 Side, 2 Material) with sticky stage copy. */
+  preferredViewIndex?: number;
   onCopy?: (label: string, text: string) => void;
 };
 
-export function ShopifyPreviewCard({ product, live, refreshKey = 0, onCopy }: Props) {
+export function ShopifyPreviewCard({
+  product,
+  live,
+  refreshKey = 0,
+  preferredViewIndex,
+  onCopy,
+}: Props) {
   const [activeView, setActiveView] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   useEffect(() => {
     setActiveView(0);
     setLightboxOpen(false);
   }, [product?.sku, product?.generatedFrontUrl, product?.generatedBackUrl, product?.generatedMaterialUrl]);
+
+  useEffect(() => {
+    if (preferredViewIndex == null) return;
+    const idx = Math.min(2, Math.max(0, preferredViewIndex));
+    setActiveView(idx);
+  }, [preferredViewIndex]);
 
   if (!product) {
     const Bag = pipelineIcon('bag');

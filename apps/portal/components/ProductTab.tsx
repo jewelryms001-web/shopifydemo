@@ -9,6 +9,8 @@ import { PIPELINE_STEPS } from '@/lib/demo-payload';
 import {
   buildRunTimingSummary,
   formatElapsedMs,
+  imagePipelineComplete,
+  previewViewIndexFromSheet,
   progressPercentFromDoneSteps,
   shortenRunStatusHint,
   slowRunNudge,
@@ -294,7 +296,9 @@ export function ProductTab() {
   const [lastRunTiming, setLastRunTiming] = useState<RunTimingSummary | null>(null);
   const [runSheetHint, setRunSheetHint] = useState<SheetProgressHint | null>(null);
   const [timeInPhaseMs, setTimeInPhaseMs] = useState(0);
+  const [timeInImagePipelineMs, setTimeInImagePipelineMs] = useState(0);
   const runPhaseRef = useRef({ key: '', startedAt: 0 });
+  const imagePipelineStartedAtRef = useRef(0);
   const runStartedAtRef = useRef<number | null>(null);
   const [previewRefreshKey, setPreviewRefreshKey] = useState(0);
   const [hasSavedRun, setHasSavedRun] = useState(false);
@@ -433,6 +437,24 @@ export function ProductTab() {
       const phaseKey = runStagePhaseKey(runSheetHint);
       if (phaseKey !== runPhaseRef.current.key) {
         runPhaseRef.current = { key: phaseKey, startedAt: Date.now() };
+      }
+      const inImagePipeline =
+        runSheetHint &&
+        !imagePipelineComplete(runSheetHint) &&
+        !isSheetPreviewScrapeBlocked(runSheetHint) &&
+        Boolean(
+          String(runSheetHint.productImageUrl || '').trim() ||
+            String(runSheetHint.generatedFrontUrl || '').trim() ||
+            String(runSheetHint.generatedImageUrl || '').trim(),
+        );
+      if (inImagePipeline) {
+        if (!imagePipelineStartedAtRef.current) {
+          imagePipelineStartedAtRef.current = Date.now();
+        }
+        setTimeInImagePipelineMs(Math.max(0, Date.now() - imagePipelineStartedAtRef.current));
+      } else {
+        imagePipelineStartedAtRef.current = 0;
+        setTimeInImagePipelineMs(0);
       }
       setElapsedMs(Date.now() - runStartedAt);
       setTimeInPhaseMs(Math.max(0, Date.now() - runPhaseRef.current.startedAt));
@@ -1029,10 +1051,16 @@ export function ProductTab() {
   }
 
   const progressPct = progressPercentFromDoneSteps(doneSteps, running);
-  const runStageMain = stageMessageFromSheet(runSheetHint, timeInPhaseMs);
+  const runStageMain = stageMessageFromSheet(runSheetHint, timeInImagePipelineMs);
+  const inImagePipeline =
+    running && Boolean(runSheetHint && !imagePipelineComplete(runSheetHint));
   const runSubline = running
-    ? stageSublineFromSheet(runSheetHint, elapsedMs, timeInPhaseMs) || slowRunNudge(elapsedMs)
+    ? stageSublineFromSheet(runSheetHint, elapsedMs, timeInImagePipelineMs) ||
+      (inImagePipeline ? null : slowRunNudge(elapsedMs))
     : null;
+  const previewViewIndex = running
+    ? previewViewIndexFromSheet(runSheetHint, timeInImagePipelineMs)
+    : undefined;
 
   return (
     <div className={styles.productLayout}>
@@ -1407,6 +1435,7 @@ export function ProductTab() {
           product={product}
           live={!running && product != null}
           refreshKey={previewRefreshKey}
+          preferredViewIndex={previewViewIndex}
           onCopy={copyToClipboard}
         />
       </aside>

@@ -22,7 +22,9 @@
 
 ### Stage phases (from sheet cells)
 
-Copy/QA messaging waits until **image pipeline complete** (view URLs or `Image views status` READY) — even if Title appears early on the row. One main + one sub line per phase (no rotating carousel).
+Copy/QA messaging waits until **image pipeline complete** (front + side + material URLs, or `Image views status` READY) — even if Title appears early.
+
+While **front URL is not on the sheet yet**, the sticky bar advances every **12s** through front → side → material crop → CDN (demo pacing). Shopify preview **Front / Side / Material** tabs follow the same step. Once sheet URLs land, messaging follows the sheet.
 
 | Phase | When |
 |-------|------|
