@@ -471,7 +471,7 @@ export function ProductTab() {
     } else if (data.waitingForShopify && data.waitingHint) {
       setStatusHint(String(data.waitingHint).replace(/\bn8n\b/gi, 'engine'));
     } else if (attempt === 0) {
-      setStatusHint('Engine started — syncing sheet every few seconds (Refresh sheet if cells look stuck).');
+      setStatusHint('Engine started — syncing with the sheet (use Refresh sheet if cells look stuck).');
     } else {
       setStatusHint(stage);
     }
@@ -594,7 +594,7 @@ export function ProductTab() {
       }
       clearActiveJob();
       throw new Error(
-        'Timed out waiting for Shopify URL (12 min). Use Refresh sheet — if QA is PASS but no Shopify URL yet, wait a few minutes and RETRY; keep Generated Image URL on the row.',
+        'Still waiting for the Shopify link. Use Refresh sheet or History — if QA is PASS, you can RETRY and keep Generated Image URL on the row.',
       );
     },
     [applyPollPayload, url],
@@ -895,7 +895,7 @@ export function ProductTab() {
           data.audienceSource === 'page' && data.audienceGender
             ? ` · audience ${String(data.audienceGender)} guessed from page title`
             : '';
-        setStatusHint(`Engine started at ${when} — syncing sheet every few seconds${audienceNote}`);
+        setStatusHint(`Engine started at ${when} — syncing with the sheet${audienceNote}`);
         const finished = await pollJob(String(data.jobId));
         if (finished) setProduct(finished);
       }
@@ -1091,7 +1091,7 @@ export function ProductTab() {
           )}
           {mode === 'n8n' && qaUser && (
             <p className={styles.modeBannerMuted}>
-              Live: sheet prep → processing engine → portal sync every few seconds.
+              Live: sheet prep → processing engine → portal sync as the sheet updates.
             </p>
           )}
           {mode === 'demo' && (

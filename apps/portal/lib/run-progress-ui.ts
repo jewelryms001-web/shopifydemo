@@ -94,10 +94,10 @@ export function stageMessageFromSheet(hint: SheetProgressHint | null | undefined
   const scrape = String(hint.scrapeStatus || '').trim();
   if (scrape) return 'Reading competitor product page…';
   if (hint.vendor) return 'Preparing sheet row and lookups…';
-  return 'Syncing with sheet — updates every few seconds';
+  return 'Syncing with sheet — checking for updates';
 }
 
-/** Extra reassurance after ~2:30 and ~4:00 (sticky bar, second line). */
+/** Extra reassurance during long runs (sticky bar, second line). */
 export function slowRunNudge(elapsedMs: number): string | null {
   if (elapsedMs >= 4 * 60 * 1000) {
     return 'Still running — you can leave this tab. Use Refresh sheet or History when the row updates.';

@@ -183,26 +183,11 @@ async function getJobPollResponse(params: Promise<{ id: string }>) {
     waitingForShopify: Boolean(row && isSheetRowWaitingForShopify(row)),
     waitingHint:
       row && isSheetRowWaitingForShopify(row)
-        ? (() => {
-            const hasImgbb = Boolean(resolveGeneratedFrontUrl(row).trim());
-            const batch = String(row['Batch run'] || '').trim().toUpperCase();
-            return [
-              'QA passed — Shopify step still running (Create product → Download ImgBB for Shopify → image upload).',
-              'This often takes 2–8 minutes; ImgBB may retry up to 4 times with backoff.',
-              hasImgbb
-                ? 'Generated Image URL is on the sheet — attaching images to Shopify.'
-                : 'If it fails, wait a few minutes and use Refresh sheet before retrying.',
-              batch === 'RETRY' || batch === 'GO'
-                ? 'After an ImgBB rate limit, wait 5+ minutes before Run again (keep Generated Image URL on the row).'
-                : '',
-            ]
-              .filter(Boolean)
-              .join(' ');
-          })()
+        ? 'QA passed — finishing Shopify publish (draft product and images).'
         : row &&
             !completeForJob &&
             !(sheetPreview?.scrapeStatus || sheetPreview?.title)
-          ? 'Row has portal lookups (e.g. Vendor) but Scrape Status is not written yet — the engine may still be starting, or the row was skipped. Try Refresh sheet in a minute.'
+          ? 'Row has portal lookups (e.g. Vendor) but Scrape Status is not written yet — the engine may still be starting, or the row was skipped. Try Refresh sheet.'
           : undefined,
   });
 }
