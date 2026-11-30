@@ -5,7 +5,7 @@ import {
   failedRunsExportToCsv,
   failedRunsExportToTsv,
 } from '@/lib/failed-runs-export';
-import { listRunSnapshotsBulk, postgresConfigured } from '@/lib/jobs-pg';
+import { countRunSnapshots, listRunSnapshotsBulk, postgresConfigured } from '@/lib/jobs-pg';
 import { isQaAuthFailure, requireQaSession } from '@/lib/require-qa-session';
 
 export const runtime = 'nodejs';
@@ -27,7 +27,10 @@ export async function GET(req: Request) {
   const maxRows = Math.min(Math.max(Number(searchParams.get('maxRows') || 3000), 100), 5000);
 
   try {
-    const rows = await listRunSnapshotsBulk(maxRows);
+    const [rows, totalSnapshotsInDb] = await Promise.all([
+      listRunSnapshotsBulk(maxRows),
+      countRunSnapshots(),
+    ]);
     const exportData = buildFailedRunsExport(rows);
 
     if (format === 'tsv') {
@@ -54,7 +57,16 @@ export async function GET(req: Request) {
       });
     }
 
-    return NextResponse.json({ configured: true, export: exportData });
+    return NextResponse.json({
+      configured: true,
+      export: exportData,
+      meta: {
+        totalSnapshotsInDb,
+        snapshotsFetched: rows.length,
+        fetchLimit: maxRows,
+        historyWindowCapped: rows.length >= maxRows,
+      },
+    });
   } catch (e) {
     const message = e instanceof Error ? e.message : 'Failed to build export';
     return NextResponse.json({ error: message }, { status: 500 });
