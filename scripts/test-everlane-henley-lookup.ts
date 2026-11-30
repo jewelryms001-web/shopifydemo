@@ -65,6 +65,8 @@ const cases: { url: string; title: string; promptId: string; collection: string 
       assert.match(desc, /FAIL_COPY|6\+ consecutive/i, `${c.url} henley copy guard`);
       assert.match(desc, /sentence order|mirror/i, `${c.url} henley paraphrase`);
       assert.match(desc, /three-quarter raglan sleeves and a six-button placket/i, `${c.url} forbidden raglan clause`);
+      assert.match(desc, /FORBIDDEN title word .blouse/i, `${c.url} henley blouse ban`);
+      assert.match(desc, /QA accuracy checklist/i, `${c.url} henley accuracy checklist`);
     }
   }
   console.log('everlane henley / liner / cardigan lookup tests passed');

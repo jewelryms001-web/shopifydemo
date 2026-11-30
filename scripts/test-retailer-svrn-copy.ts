@@ -19,6 +19,8 @@ import { computeProductEnrichment } from '../apps/portal/lib/lookup-enrich';
   assert.match(desc, /SVRN pleated|Retailer copy facts/i);
   assert.match(desc, /slant patch pockets/i);
   assert.match(desc, /Homme Plissé|Issey Miyake/i);
+  assert.match(desc, /NOT stripes|FORBIDDEN "stripe"/i);
+  assert.match(desc, /Shadow Navy|deep navy/i);
 
   console.log('retailer SVRN copy tests passed');
 })();
