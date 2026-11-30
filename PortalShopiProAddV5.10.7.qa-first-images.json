@@ -1057,7 +1057,8 @@
     },
     {
       "parameters": {
-        "jsCode": "// Injected into n8n Check text overlap node\nconst THRESHOLDS = {\n  maxConsecutiveWords: 7,\n  phraseOverlapPercent: 25,\n  jaccardTitle: 0.45,\n  jaccardDescription: 0.50,\n};\n\n/** Product-type words that must repeat in an accurate title — ignore for title Jaccard only. */\nconst TITLE_JACCARD_STOP = new Set([\n  'shirt', 'shirts', 'oxford', 'lightweight', 'oversized', 'mens', 'men', 'womens', 'women',\n  'the', 'and', 'for', 'with', 'in', 'a', 'an', 'of', 'to', 'your', 'our',\n  'tee', 'top', 'dress', 'jean', 'jeans', 'pant', 'pants', 'short', 'shorts',\n  'sleeve', 'sleeves', 'long', 'chambray',\n  // Outerwear — factual type/fabric words repeat in any accurate paraphrase title\n  'jacket', 'jackets', 'coat', 'coats', 'outerwear', 'field', 'utility', 'chore',\n  'cotton', 'organic', 'twill', 'denim', 'wool', 'linen', 'nylon', 'polyester',\n  'hoodie', 'hoodies', 'parka', 'bomber', 'blazer', 'blazers', 'windbreaker', 'trench', 'puffer',\n  'stretch', 'beige', 'birch', 'single', 'breasted', 'lined',\n  // Sweaters — factual type/yarn/neckline words repeat in accurate paraphrase titles\n  'sweater', 'sweaters', 'cashmere', 'merino', 'crew', 'knit', 'knitwear', 'pullover',\n  'cardigan', 'slim', 'stripe', 'striped', 'wool', 'fleece', 'rollneck', 'turtleneck',\n  'neck',\n  // Puffer / insulated outerwear — factual in any accurate paraphrase\n  'puffers', 'padded', 'insulated', 'insulation', 'down', 'fill', 'hood', 'hooded',\n  'detachable', 'removable', 'recycled', 'repellent', 'resistant', 'water',\n  'welt', 'snaps', 'snap', 'zipper', 'zip', 'drawcord', 'drawcords', 'cuffs',\n  'funnel', 'internal', 'adjustable', 'pfc', 'free', 'materials', 'pockets', 'pocket',\n  'warm', 'warmth', 'heat', 'lofty', 'black', 'cloud', 'short',\n]);\n\nfunction stripTitleColorSuffix(title) {\n  return String(title || '')\n    .split('|')[0]\n    .split('–')[0]\n    .split('—')[0]\n    .trim();\n}\n\nfunction titleWordsForJaccard(words) {\n  return words.filter((w) => !TITLE_JACCARD_STOP.has(w));\n}\n\nfunction normalizeText(t) {\n  return String(t || '')\n    .replace(/<[^>]+>/g, ' ')\n    .replace(/&[a-z]+;/gi, ' ')\n    .replace(/[^\\w\\s]/g, ' ')\n    .toLowerCase()\n    .split(/\\s+/)\n    .filter((w) => w.length > 1);\n}\n\nfunction jaccardSimilarity(wordsA, wordsB) {\n  const setA = new Set(wordsA);\n  const setB = new Set(wordsB);\n  if (setA.size === 0 && setB.size === 0) return 0;\n  let inter = 0;\n  for (const w of setA) if (setB.has(w)) inter++;\n  const union = new Set([...setA, ...setB]).size;\n  return union === 0 ? 0 : inter / union;\n}\n\nfunction maxConsecutiveWordMatch(orig, gen) {\n  let max = 0;\n  for (let i = 0; i < orig.length; i++) {\n    for (let j = 0; j < gen.length; j++) {\n      let k = 0;\n      while (i + k < orig.length && j + k < gen.length && orig[i + k] === gen[j + k]) k++;\n      if (k > max) max = k;\n    }\n  }\n  return max;\n}\n\nfunction phraseOverlapPercent(origWords, genWords, n) {\n  if (genWords.length < n || origWords.length < n) return 0;\n  const origText = origWords.join(' ');\n  let matched = 0;\n  let total = 0;\n  for (let i = 0; i <= genWords.length - n; i++) {\n    total++;\n    const phrase = genWords.slice(i, i + n).join(' ');\n    if (origText.includes(phrase)) matched++;\n  }\n  return total === 0 ? 0 : Math.round((matched / total) * 100);\n}\n\n/** Competitor text only — sheet Title/Description may be a previous AI listing after QA write-back. */\nfunction competitorSource(row) {\n  let title = String(row['Source Title'] || row.scraped_competitor_title || '').trim();\n  let desc = String(row['Source Description'] || row.scraped_raw_description || '').trim();\n\n  try {\n    const scraped = $('Apply scraped data').first().json;\n    if (!title) title = String(scraped.scraped_competitor_title || scraped.Title || '').trim();\n    if (!desc) desc = String(scraped.scraped_raw_description || scraped.Description || '').trim();\n  } catch {\n    /* scrape branch did not run */\n  }\n\n  if (!title) title = String(row.Title || '').trim();\n  if (!desc) desc = String(row.Description || '').trim();\n\n  return { title, desc };\n}\n\nconst row = $('Active product row').first().json;\nconst aiRaw = $('AI write listing').first().json;\nlet text = aiRaw.output?.[0]?.content?.[0]?.text || aiRaw.text || '';\ntext = String(text).replace(/```json|```/g, '').trim();\nlet listing;\ntry {\n  listing = JSON.parse(text);\n} catch (e) {\n  throw new Error(`Cannot parse AI write listing for overlap check: ${text.slice(0, 200)}`);\n}\n\nconst source = competitorSource(row);\nconst originalTitle = stripTitleColorSuffix(source.title);\nconst originalDesc = source.desc;\nconst generatedTitle = listing.title || '';\nconst generatedDesc = listing.description_html || listing.description || '';\n\nconst origTitleW = normalizeText(originalTitle);\nconst origDescW = normalizeText(originalDesc);\nconst genTitleW = normalizeText(generatedTitle);\nconst genDescW = normalizeText(generatedDesc);\n\nconst titleJaccard = Math.round(\n  jaccardSimilarity(titleWordsForJaccard(origTitleW), titleWordsForJaccard(genTitleW)) * 100,\n);\nconst descJaccard = Math.round(jaccardSimilarity(origDescW, genDescW) * 100);\nconst titlePhrase = phraseOverlapPercent(origTitleW, genTitleW, 4);\nconst descPhrase = phraseOverlapPercent(origDescW, genDescW, 5);\nconst maxConsecutive = Math.max(\n  maxConsecutiveWordMatch(origTitleW, genTitleW),\n  maxConsecutiveWordMatch(origDescW, genDescW),\n);\n\nconst reasons = [];\nif (maxConsecutive >= THRESHOLDS.maxConsecutiveWords) {\n  reasons.push(`${maxConsecutive} consecutive words match source (limit ${THRESHOLDS.maxConsecutiveWords - 1})`);\n}\nif (descPhrase >= THRESHOLDS.phraseOverlapPercent) {\n  reasons.push(`Description 5-word phrase overlap ${descPhrase}% (limit ${THRESHOLDS.phraseOverlapPercent - 1}%)`);\n}\nif (titlePhrase >= THRESHOLDS.phraseOverlapPercent) {\n  reasons.push(`Title 4-word phrase overlap ${titlePhrase}%`);\n}\nif (titleJaccard / 100 >= THRESHOLDS.jaccardTitle) {\n  reasons.push(`Title Jaccard word overlap ${titleJaccard}%`);\n}\nif (descJaccard / 100 >= THRESHOLDS.jaccardDescription) {\n  reasons.push(`Description Jaccard word overlap ${descJaccard}%`);\n}\n\nconst overlap_fail = reasons.length > 0;\nconst overlap_percent = Math.max(descPhrase, titlePhrase, descJaccard, titleJaccard);\n\nreturn [{\n  json: {\n    listing,\n    overlap_source_title: originalTitle.slice(0, 200),\n    overlap_source_description: originalDesc.slice(0, 6000),\n    overlap_source_desc_len: originalDesc.length,\n    overlap_title_jaccard_pct: titleJaccard,\n    overlap_desc_jaccard_pct: descJaccard,\n    overlap_title_phrase_pct: titlePhrase,\n    overlap_desc_phrase_pct: descPhrase,\n    overlap_max_consecutive_words: maxConsecutive,\n    overlap_percent,\n    overlap_fail,\n    overlap_reasons: reasons,\n    overlap_summary: overlap_fail ? reasons.join('; ') : 'OK — sufficient paraphrase',\n  },\n}];\n"
+        "jsCode": "// Injected into n8n Check text overlap node\nconst THRESHOLDS = {\n  maxConsecutiveWords: 7,\n  phraseOverlapPercent: 25,\n  jaccardTitle: 0.45,\n  jaccardDescription: 0.50,\n};\n\n/** Product-type words that must repeat in an accurate title — ignore for title Jaccard only. */\nconst TITLE_JACCARD_STOP = new Set([\n  'shirt', 'shirts', 'oxford', 'lightweight', 'oversized', 'mens', 'men', 'womens', 'women',\n  'the', 'and', 'for', 'with', 'in', 'a', 'an', 'of', 'to', 'your', 'our',\n  'tee', 'top', 'dress', 'jean', 'jeans', 'pant', 'pants', 'short', 'shorts',\n  'sleeve', 'sleeves', 'long', 'chambray',\n  // Outerwear — factual type/fabric words repeat in any accurate paraphrase title\n  'jacket', 'jackets', 'coat', 'coats', 'outerwear', 'field', 'utility', 'chore',\n  'cotton', 'organic', 'twill', 'denim', 'wool', 'linen', 'nylon', 'polyester',\n  'hoodie', 'hoodies', 'parka', 'bomber', 'blazer', 'blazers', 'windbreaker', 'trench', 'puffer',\n  'stretch', 'beige', 'birch', 'single', 'breasted', 'lined',\n  // Sweaters — factual type/yarn/neckline words repeat in accurate paraphrase titles\n  'sweater', 'sweaters', 'cashmere', 'merino', 'crew', 'knit', 'knitwear', 'pullover',\n  'cardigan', 'slim', 'stripe', 'striped', 'wool', 'fleece', 'rollneck', 'turtleneck',\n  'neck',\n  // Puffer / insulated outerwear — factual in any accurate paraphrase\n  'puffers', 'padded', 'insulated', 'insulation', 'down', 'fill', 'hood', 'hooded',\n  'detachable', 'removable', 'recycled', 'repellent', 'resistant', 'water',\n  'welt', 'snaps', 'snap', 'zipper', 'zip', 'drawcord', 'drawcords', 'cuffs',\n  'funnel', 'internal', 'adjustable', 'pfc', 'free', 'materials', 'pockets', 'pocket',\n  'warm', 'warmth', 'heat', 'lofty', 'black', 'cloud', 'short',\n]);\n\nfunction stripTitleColorSuffix(title) {\n  return String(title || '')\n    .split('|')[0]\n    .split('–')[0]\n    .split('—')[0]\n    .trim();\n}\n\nfunction titleWordsForJaccard(words) {\n  return words.filter((w) => !TITLE_JACCARD_STOP.has(w));\n}\n\nfunction normalizeText(t) {\n  return String(t || '')\n    .replace(/<[^>]+>/g, ' ')\n    .replace(/&[a-z]+;/gi, ' ')\n    .replace(/[^\\w\\s]/g, ' ')\n    .toLowerCase()\n    .split(/\\s+/)\n    .filter((w) => w.length > 1);\n}\n\nfunction jaccardSimilarity(wordsA, wordsB) {\n  const setA = new Set(wordsA);\n  const setB = new Set(wordsB);\n  if (setA.size === 0 && setB.size === 0) return 0;\n  let inter = 0;\n  for (const w of setA) if (setB.has(w)) inter++;\n  const union = new Set([...setA, ...setB]).size;\n  return union === 0 ? 0 : inter / union;\n}\n\nfunction maxConsecutiveWordMatch(orig, gen) {\n  let max = 0;\n  for (let i = 0; i < orig.length; i++) {\n    for (let j = 0; j < gen.length; j++) {\n      let k = 0;\n      while (i + k < orig.length && j + k < gen.length && orig[i + k] === gen[j + k]) k++;\n      if (k > max) max = k;\n    }\n  }\n  return max;\n}\n\nfunction phraseOverlapPercent(origWords, genWords, n) {\n  if (genWords.length < n || origWords.length < n) return 0;\n  const origText = origWords.join(' ');\n  let matched = 0;\n  let total = 0;\n  for (let i = 0; i <= genWords.length - n; i++) {\n    total++;\n    const phrase = genWords.slice(i, i + n).join(' ');\n    if (origText.includes(phrase)) matched++;\n  }\n  return total === 0 ? 0 : Math.round((matched / total) * 100);\n}\n\n/** Competitor text only — sheet Title/Description may be a previous AI listing after QA write-back. */\nfunction competitorSource(row) {\n  let title = String(row['Source Title'] || row.scraped_competitor_title || '').trim();\n  let desc = String(row['Source Description'] || row.scraped_raw_description || '').trim();\n\n  try {\n    const scraped = $('Apply scraped data').first().json;\n    if (!title) title = String(scraped.scraped_competitor_title || scraped.Title || '').trim();\n    if (!desc) desc = String(scraped.scraped_raw_description || scraped.Description || '').trim();\n  } catch {\n    /* scrape branch did not run */\n  }\n\n  if (!title) title = String(row.Title || '').trim();\n  if (!desc) desc = String(row.Description || '').trim();\n\n  return { title, desc };\n}\n\nconst row = $('Active product row').first().json;\nconst aiRaw = $('AI write listing').first().json;\nlet text = aiRaw.output?.[0]?.content?.[0]?.text || aiRaw.text || '';\ntext = String(text).replace(/```json|```/g, '').trim();\nlet listing;\ntry {\n  listing = JSON.parse(text);\n} catch (e) {\n  throw new Error(`Cannot parse AI write listing for overlap check: ${text.slice(0, 200)}`);\n}\n\nconst source = competitorSource(row);\nconst originalTitle = stripTitleColorSuffix(source.title);\nconst originalDesc = source.desc;\nconst generatedTitle = listing.title || '';\nconst generatedDesc = listing.description_html || listing.description || '';\n\nconst origTitleW = normalizeText(originalTitle);\nconst origDescW = normalizeText(originalDesc);\nconst genTitleW = normalizeText(generatedTitle);\nconst genDescW = normalizeText(generatedDesc);\n\nconst titleJaccard = Math.round(\n  jaccardSimilarity(titleWordsForJaccard(origTitleW), titleWordsForJaccard(genTitleW)) * 100,\n);\nconst descJaccard = Math.round(jaccardSimilarity(origDescW, genDescW) * 100);\nconst titlePhrase = phraseOverlapPercent(origTitleW, genTitleW, 4);\nconst descPhrase = phraseOverlapPercent(origDescW, genDescW, 5);\nconst maxConsecutive = Math.max(\n  maxConsecutiveWordMatch(origTitleW, genTitleW),\n  maxConsecutiveWordMatch(origDescW, genDescW),\n);\n\nconst reasons = [];\nif (maxConsecutive >= THRESHOLDS.maxConsecutiveWords) {\n  reasons.push(`${maxConsecutive} consecutive words match source (limit ${THRESHOLDS.maxConsecutiveWords - 1})`);\n}\nif (descPhrase >= THRESHOLDS.phraseOverlapPercent) {\n  reasons.push(`Description 5-word phrase overlap ${descPhrase}% (limit ${THRESHOLDS.phraseOverlapPercent - 1}%)`);\n}\nif (titlePhrase >= THRESHOLDS.phraseOverlapPercent) {\n  reasons.push(`Title 4-word phrase overlap ${titlePhrase}%`);\n}\nif (titleJaccard / 100 >= THRESHOLDS.jaccardTitle) {\n  reasons.push(`Title Jaccard word overlap ${titleJaccard}%`);\n}\nif (descJaccard / 100 >= THRESHOLDS.jaccardDescription) {\n  reasons.push(`Description Jaccard word overlap ${descJaccard}%`);\n}\n\nconst overlap_fail = reasons.length > 0;\nconst overlap_percent = Math.max(descPhrase, titlePhrase, descJaccard, titleJaccard);\n\nreturn [{\n  json: {\n    listing,\n    overlap_source_title: originalTitle.slice(0, 200),\n    overlap_source_description: originalDesc.slice(0, 6000),\n    overlap_source_desc_len: originalDesc.length,\n    overlap_title_jaccard_pct: titleJaccard,\n    overlap_desc_jaccard_pct: descJaccard,\n    overlap_title_phrase_pct: titlePhrase,\n    overlap_desc_phrase_pct: descPhrase,\n    overlap_max_consecutive_words: maxConsecutive,\n    overlap_percent,\n    overlap_fail,\n    overlap_reasons: reasons,\n    overlap_summary: overlap_fail ? reasons.join('; ') : 'OK — sufficient paraphrase',\n  },\n}];\n",
+        "mode": "runOnceForAllItems"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -2616,7 +2617,7 @@
         -1080,
         0
       ],
-      "id": "e70ba98b-767f-42f8-8ea1-302b52e9a6ac",
+      "id": "caf1963b-38ec-4b03-8dd7-6772bb03d3f6",
       "name": "QA-first scrape image stub"
     },
     {
@@ -2656,7 +2657,7 @@
         -20,
         -120
       ],
-      "id": "9b8c01dd-283a-46a6-8445-19d2f446f616",
+      "id": "6bdda227-52d8-4d52-b71a-39faeafff7a5",
       "name": "Re-read sheet row after QA images",
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -2710,7 +2711,7 @@
         -140,
         80
       ],
-      "id": "1d3fd68c-eefe-428a-aa95-2eba213e4543",
+      "id": "72e6238b-d57f-4c45-8e70-3ef5cd15273f",
       "name": "Update sheet post-QA image URLs",
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -2720,7 +2721,8 @@
     },
     {
       "parameters": {
-        "jsCode": "// QA-first pilot — Analyze image drops stub flags; decide listing vs mannequin.\nconst vision = $input.first()?.json ?? {};\nconst row = $('Active product row').first().json;\n\nlet stubCopy = false;\ntry {\n  stubCopy = Boolean($('QA-first scrape image stub').first().json.qa_first_copy_phase);\n} catch {\n  /* post-QA image pass — stub did not run this branch */\n}\n\nconst qa = String(row['QA Status'] || '').trim().toUpperCase();\nconst shopifyUrl = String(row['Shopify Product URL'] || '').trim();\nconst routeToListing =\n  stubCopy && qa !== 'PASS' && qa !== 'PASS_NO_IMAGE' && !shopifyUrl;\n\nreturn [\n  {\n    json: {\n      ...vision,\n      qa_first_route_listing: routeToListing,\n    },\n  },\n];"
+        "jsCode": "// QA-first pilot — Analyze image drops stub flags; decide listing vs mannequin.\n// Run once for all items — vision may emit multiple items; downstream listing must be single.\nconst vision = $input.first()?.json ?? {};\nconst row = $('Active product row').first().json;\n\nlet stubCopy = false;\ntry {\n  stubCopy = Boolean($('QA-first scrape image stub').first().json.qa_first_copy_phase);\n} catch {\n  /* post-QA image pass — stub did not run this branch */\n}\n\nconst qa = String(row['QA Status'] || '').trim().toUpperCase();\nconst shopifyUrl = String(row['Shopify Product URL'] || '').trim();\nconst routeToListing =\n  stubCopy && qa !== 'PASS' && qa !== 'PASS_NO_IMAGE' && !shopifyUrl;\n\nreturn [\n  {\n    json: {\n      ...vision,\n      qa_first_route_listing: routeToListing,\n    },\n  },\n];",
+        "mode": "runOnceForAllItems"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -2728,7 +2730,7 @@
         -740,
         0
       ],
-      "id": "e3c820c6-4f72-4ec4-bfde-1a730322574a",
+      "id": "16be7a32-bf3c-498e-83b2-039868428347",
       "name": "QA-first route after vision"
     },
     {
@@ -2763,8 +2765,22 @@
         -620,
         0
       ],
-      "id": "63731878-675e-441d-af24-6942dcf7927e",
+      "id": "570a7b20-31c0-4c61-bfe1-dd60853bf1c7",
       "name": "QA-first copy phase?"
+    },
+    {
+      "parameters": {
+        "maxItems": 1,
+        "keep": "firstItems"
+      },
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        -520,
+        -80
+      ],
+      "id": "d9db1f03-4bb7-4a73-8335-983e8d705c5e",
+      "name": "Single listing item"
     },
     {
       "parameters": {
@@ -2776,7 +2792,7 @@
         -1800,
         -400
       ],
-      "id": "49d8d364-dae2-46f9-903c-860b90ab60d2",
+      "id": "a14f417a-7cf1-4187-9a2b-a9effe743322",
       "name": "QA-first pilot note"
     }
   ],
@@ -3894,7 +3910,7 @@
       "main": [
         [
           {
-            "node": "AI write listing",
+            "node": "Single listing item",
             "type": "main",
             "index": 0
           }
@@ -3902,6 +3918,17 @@
         [
           {
             "node": "Build mannequin view jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Single listing item": {
+      "main": [
+        [
+          {
+            "node": "AI write listing",
             "type": "main",
             "index": 0
           }
@@ -3941,5 +3968,5 @@
     "instanceId": "portal-shopify-product-add-v5-10-7"
   },
   "tags": [],
-  "id": "aac8f108-6b2e-4503-b803-118aee69d082"
+  "id": "75d8dab1-b13f-4eb5-ae0e-94e1933736ff"
 }

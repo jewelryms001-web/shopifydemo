@@ -49,6 +49,10 @@ The rebuilt pilot runs **Download image for vision → Analyze image** before li
 
 **n8n error “AI write listing hasn't been executed”:** the old IF checked `$json.qa_first_copy_phase` after Analyze, but vision output drops that flag — the run jumped to mannequin first. Re-import the latest pilot JSON after #257 (or rebuild with `build-qa-first-images-workflow.py`).
 
+**Sheet flips pass → fail with “6 items” on listing nodes:** listing was fanning out to multiple items; **Single listing item** (Limit 1) + `runOnceForAllItems` on overlap now write QA once per run.
+
+**Everlane raglan henley FAIL_COPY:** model copied “three-quarter raglan sleeves and a six-button placket” (8 words). Portal lookup adds extra henley copyFacts; re-check URLs from the Product tab after deploy so Prompt Description refreshes.
+
 ## Rebuild pilot JSON from `main`
 
 ```bash

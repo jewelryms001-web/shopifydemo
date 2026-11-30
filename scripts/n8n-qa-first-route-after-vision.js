@@ -1,4 +1,5 @@
 // QA-first pilot — Analyze image drops stub flags; decide listing vs mannequin.
+// Run once for all items — vision may emit multiple items; downstream listing must be single.
 const vision = $input.first()?.json ?? {};
 const row = $('Active product row').first().json;
 
