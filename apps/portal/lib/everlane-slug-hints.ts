@@ -188,6 +188,15 @@ function everlaneSweaterCopyFacts(slug: string, sourceTitle = ''): string[] {
     }
   } else if (fullZip) {
     facts.push('Full-zip knit: cardigan or zip-front wording is allowed when factual.');
+    const everydayCotton =
+      /(?:^|-)cty(?:-|$)/.test(slug) || hay.includes('everyday cotton');
+    if (everydayCotton) {
+      facts.push(
+        'Everyday Cotton line (cty slug): factual certified organic cotton in body — do not copy the phrase "Everyday Cotton" as marketing text.',
+        'FORBIDDEN title spines like "The Full-Zip Sweater in … | …" or noun-reorder titles such as "Cropped Cotton Full-Zip Sweater in {colour}". Lead with colour, rib knit, or zip-front (e.g. "Cabernet Rib Knit with Full Zip and Cropped Hem").',
+        'FORBIDDEN story sentences from source: best-selling Half Zip, full zip version, iconic rib stitch texture, two-way separating zipper — write separate short facts for zip, rib texture, cropped length, and high collar.',
+      );
+    }
   } else if (crew) {
     facts.push(
       'Crew-neck pullover (cr slug or crew in title): forbidden — cardigan in title, tags, or description unless source explicitly says cardigan.',
