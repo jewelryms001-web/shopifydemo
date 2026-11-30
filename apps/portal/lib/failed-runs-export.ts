@@ -1,6 +1,6 @@
 import type { SnapshotListRow } from './jobs-pg';
 import { productFromPayload } from './run-history';
-import { normalizeProductUrl } from './sheet-to-product';
+import { normalizeProductUrl } from './normalize-product-url';
 
 export type IssueTypeCode =
   | 'KMS_ROUTE'
