@@ -13,6 +13,7 @@ import {
 } from './taxonomy-suggest';
 import { normalizeProductUrl } from './sheet-to-product';
 import { resolveEverlaneSlugHints } from './everlane-slug-hints';
+import { universalStandardCopyFacts } from './universal-standard-copy-facts';
 import {
   normalizeDisclosureRows,
   normalizePromptRows,
@@ -1369,6 +1370,12 @@ export async function computeProductEnrichment(
       prompts['Prompt Description'] =
         `${base}\n\nEverlane bottoms facts: ${everlaneHint.copyFacts.join(' ')}`.trim();
     }
+  }
+  const usFacts = universalStandardCopyFacts(url, titleOnly, promptId);
+  if (usFacts?.length) {
+    const base = prompts['Prompt Description'] || '';
+    prompts['Prompt Description'] =
+      `${base}\n\nUniversal Standard copy facts: ${usFacts.join(' ')}`.trim();
   }
   const taxonomy = resolveShopifyCategoryWithSuggest(
     typeRow,
