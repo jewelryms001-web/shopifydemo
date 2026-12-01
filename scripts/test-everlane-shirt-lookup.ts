@@ -98,7 +98,20 @@ const urls = {
   );
   assert.equal(caftan.enrichment.Collection, 'womens-tops', caftan.enrichment.Collection);
   assert.equal(caftan.matched.promptId, 'womens-top-qa90', caftan.matched.promptId);
+  assert.notEqual(caftan.matched.promptId, 'womens-shirt-qa90', 'caftan must not use woven shirt QA');
   assert.ok(!/Sweater/i.test(caftan.enrichment.Type), caftan.enrichment.Type);
+
+  const relaxedLinen = await computeProductEnrichment(
+    'https://www.everlane.com/products/womens-relaxed-linen-shirt-agave-green',
+    {
+      audienceGender: 'women',
+      title: 'The Relaxed Linen Shirt | Agave Green',
+    },
+  );
+  assert.equal(relaxedLinen.enrichment.Collection, 'womens-shirts', relaxedLinen.enrichment.Collection);
+  assert.equal(relaxedLinen.matched.promptId, 'womens-shirt-qa90', relaxedLinen.matched.promptId);
+  assert.notEqual(relaxedLinen.matched.promptId, 'mens-shirt-qa90');
+  assert.match(relaxedLinen.enrichment['Product category'] || '', /Linen|Shirts/i);
 
   console.log('everlane shirt lookup tests passed');
 })();

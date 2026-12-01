@@ -1393,13 +1393,39 @@ function resolvePromptId(
   if (cat.includes('skirt')) return 'womens-skirt-qa90';
   if (isWomen && (cat.includes('trouser') || cat.includes('pant')))
     return 'womens-trouser-qa90';
-  if (isWomen && (cat.includes('blouse') || (cat.includes('shirt') && !cat.includes('t-shirt')) || (cat.includes('top') && !cat.includes('sweater'))))
+  if (
+    isWomen &&
+    (coll === 'womens-shirts' ||
+      (cat.includes('> shirts >') && !cat.includes('sweatshirt')) ||
+      (cat.includes('shirt') &&
+        !cat.includes('t-shirt') &&
+        !cat.includes('sweatshirt') &&
+        coll !== 'womens-tops' &&
+        !(cat.includes('top') && coll === 'womens-tops')))
+  ) {
+    return 'womens-shirt-qa90';
+  }
+  if (
+    isWomen &&
+    (cat.includes('blouse') ||
+      (cat.includes('top') && !cat.includes('sweater') && !cat.includes('t-shirt')) ||
+      (cat.includes('shirt') && coll === 'womens-tops'))
+  ) {
     return 'womens-top-qa90';
-  const menShorts =
+  }
+  const womenShorts =
     u.includes('/shorts/') ||
     /\bshorts\b/i.test(cat) ||
-    (cat.includes('Shorts') && !/\bshirt\b/i.test(cat));
-  if (isMen && menShorts && !/\bshirt\b/i.test(u)) return 'mens-shorts-qa90';
+    (coll === 'womens-bottoms' && /\bshort\b/i.test(cat) && !/\bshirt\b/i.test(cat));
+  if (isWomen && womenShorts && !/\bshirt\b/i.test(u) && !u.includes('short-sleeve')) {
+    return 'womens-shorts-qa90';
+  }
+  const menShorts =
+    u.includes('/shorts/') ||
+    /\bshorts\b/i.test(cat);
+  if (isMen && menShorts && !/\bshirt\b/i.test(u) && !u.includes('short-sleeve')) {
+    return 'mens-shorts-qa90';
+  }
   if (isMen && (cat.includes('pant') || u.includes('/pants/'))) return 'mens-pants-qa90';
   if (
     isMen &&
@@ -1630,7 +1656,11 @@ export async function computeProductEnrichment(
     } else if (promptId === 'womens-outerwear-qa90' || promptId === 'mens-outerwear-qa90') {
       prompts['Prompt Description'] =
         `${base}\n\nEverlane outerwear facts: ${everlaneHint.copyFacts.join(' ')}`.trim();
-    } else if (promptId === 'mens-shirt-qa90' || promptId === 'womens-top-qa90') {
+    } else if (
+      promptId === 'mens-shirt-qa90' ||
+      promptId === 'womens-shirt-qa90' ||
+      promptId === 'womens-top-qa90'
+    ) {
       prompts['Prompt Description'] =
         `${base}\n\nEverlane shirt facts: ${everlaneHint.copyFacts.join(' ')}`.trim();
     } else if (
