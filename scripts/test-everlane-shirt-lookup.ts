@@ -113,5 +113,21 @@ const urls = {
   assert.notEqual(relaxedLinen.matched.promptId, 'mens-shirt-qa90');
   assert.match(relaxedLinen.enrichment['Product category'] || '', /Linen|Shirts/i);
 
+  const womensFlannel = await computeProductEnrichment(
+    'https://www.everlane.com/products/f-btdn-fla-clr-ls-bchbk',
+    {
+      audienceGender: 'women',
+      title: 'Flannel Shirt | Birch/Black',
+      description:
+        'The seasonal staple gets an upgrade with a stand collar for a more elevated take. Made from 100% certified organic cotton—double-brushed.',
+    },
+  );
+  assert.equal(womensFlannel.matched.promptId, 'womens-shirt-qa90', womensFlannel.matched.promptId);
+  assert.equal(womensFlannel.enrichment.Collection, 'womens-shirts');
+  const wFlannelDesc = womensFlannel.enrichment['Prompt Description'] || '';
+  assert.match(wFlannelDesc, /stand-collar flannel/i);
+  assert.match(wFlannelDesc, /Chic Organic Cotton Flannel Shirt/i);
+  assert.match(wFlannelDesc, /double-brushed/i);
+
   console.log('everlane shirt lookup tests passed');
 })();
