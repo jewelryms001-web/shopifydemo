@@ -363,13 +363,47 @@ function everlanePoplinShirtCopyFacts(sourceTitle = ''): string[] {
   return facts;
 }
 
-function everlaneFlannelShirtCopyFacts(): string[] {
-  return [
-    'Everlane brushed flannel (m-btdn fla-btn): mens-shirt QA. Source title is often only "Brushed Flannel Shirt" — do NOT reuse both "brushed" and "flannel" as the title spine.',
-    'FORBIDDEN titles like "Comfortable Brown Brushed Flannel Shirt" or any title that keeps both distinctive source words "brushed" and "flannel". Prefer e.g. "Soft-Touch Organic Cotton Work Shirt — Long Sleeves"; colour only from Colors/image.',
+function isEverlaneFlannelSlug(slug: string, sourceTitle = ''): boolean {
+  const t = (sourceTitle || '').toLowerCase();
+  return (
+    /\bflannel\b/.test(slug) ||
+    slug.includes('fla-btn') ||
+    /-fla-/.test(slug) ||
+    /\bflannel\b/.test(t)
+  );
+}
+
+function everlaneFlannelShirtCopyFacts(sourceTitle = '', slug = ''): string[] {
+  const hay = `${sourceTitle}`.toLowerCase();
+  const facts = [
+    'Everlane flannel woven shirt (f-btdn-fla-* women, m-btdn fla-btn men): use womens-shirt-qa90 or mens-shirt-qa90. Source title is often "Flannel Shirt | colours" — do NOT stack "flannel" + "organic cotton" + hue as the title spine (FAIL_COPY).',
+    'FORBIDDEN titles like "Chic Organic Cotton Flannel Shirt in Birch and Black", "Comfortable Brown Brushed Flannel Shirt", or any title that keeps both distinctive source words "brushed" and "flannel" together.',
+    'Prefer e.g. "Soft-Touch Two-Tone Cotton Shirt with Stand Neck" or "Long-Sleeve Brushed Weave Shirt — Birch and Black"; colour only from Colors/image.',
     'Paraphrase body: no 5-word runs from "soft on both sides", "brushed on both sides", "super-soft comfortable feel", "wear it over a tee with jeans and boots".',
     'No 6+ consecutive words from Source Title or Source Description (FAIL_COPY threshold).',
   ];
+  if (
+    /^f-btdn-fla/.test(slug) ||
+    hay.includes('stand collar') ||
+    hay.includes('stand-collar') ||
+    hay.includes('double-brush') ||
+    hay.includes('certified organic')
+  ) {
+    facts.push(
+      'Women\'s stand-collar flannel: FORBIDDEN verbatim marketing chain — "seasonal staple gets an upgrade", "stand collar for a more elevated take", "100% certified organic cotton", "double-brushed, so it\'s even softer against your skin", "Complete with button cuffs and closure".',
+      'Paraphrase once each: funnel or band neck, two-sided brushing, GOTS-style organic cotton, barrel cuffs, button-through front — new sentence order only. Do not use filler adjectives "chic" or "elegant" unless source says them.',
+    );
+  }
+  return facts;
+}
+
+function withFlannelCopyFacts<T extends EverlaneSlugHint>(
+  hint: T,
+  sourceTitle?: string,
+  slug = '',
+): T {
+  const copyFacts = everlaneFlannelShirtCopyFacts(sourceTitle, slug);
+  return copyFacts.length ? { ...hint, copyFacts } : hint;
 }
 
 function productSlug(url: string): string {
@@ -593,6 +627,19 @@ export function resolveEverlaneSlugHints(
           reason: 'Everlane f-btdn ogz → casual top',
         };
       }
+      if (isEverlaneFlannelSlug(slug, sourceTitle)) {
+        return withFlannelCopyFacts(
+          {
+            ...tok('flannel'),
+            product_type: 'Women > Shirts > Casual',
+            variant_profile: 'clothing_alpha',
+            collection_handle: 'womens-shirts',
+            reason: 'Everlane f-btdn flannel women\'s shirt → womens-shirt-qa90',
+          },
+          sourceTitle,
+          slug,
+        );
+      }
       return {
         ...tok('btdn'),
         product_type: 'Women > Shirts > Casual',
@@ -793,19 +840,18 @@ export function resolveEverlaneSlugHints(
         })(),
       };
     }
-    if (
-      /\bflannel\b/.test(slug) ||
-      slug.includes('fla-btn') ||
-      /\bflannel\b/.test((sourceTitle ?? '').toLowerCase())
-    ) {
-      return {
-        ...tok('flannel'),
-        product_type: 'Men > Shirts > Casual',
-        variant_profile: 'clothing_alpha',
-        collection_handle: 'mens-shirts',
-        reason: 'Everlane brushed flannel (m-btdn fla-btn) → mens-shirt-qa90',
-        copyFacts: everlaneFlannelShirtCopyFacts(),
-      };
+    if (isEverlaneFlannelSlug(slug, sourceTitle)) {
+      return withFlannelCopyFacts(
+        {
+          ...tok('flannel'),
+          product_type: 'Men > Shirts > Casual',
+          variant_profile: 'clothing_alpha',
+          collection_handle: 'mens-shirts',
+          reason: 'Everlane brushed flannel (m-btdn fla-*) → mens-shirt-qa90',
+        },
+        sourceTitle,
+        slug,
+      );
     }
     if (
       !(slug.includes('sweater') || slug.includes('swtr')) &&

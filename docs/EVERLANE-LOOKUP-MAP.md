@@ -32,7 +32,7 @@ Maps [everlane.com](https://www.everlane.com/) nav to **sheet / portal** fields.
 |----------|-----------------|-----------|
 | Tees | `womens-tees` | `womens-tee-qa90` · `uk-tees` |
 | Henley (`hnly`, `rag-hen`, title henley) | `womens-tops` | `womens-top-qa90` (not plain tee) |
-| Woven shirts (linen, poplin) | `womens-shirts` | `womens-shirt-qa90` · `uk-shirts` |
+| Woven shirts (linen, poplin, `f-btdn-fla-*` flannel) | `womens-shirts` | `womens-shirt-qa90` · `uk-shirts` + flannel COPY_FAIL facts |
 | Knit tops / henley / caftan | `womens-tops` | `womens-top-qa90` · `uk-shirts` |
 | Sweaters / cardigans | `womens-sweaters` | `womens-sweater-qa90` · `uk-sweaters` |
 | Denim / Pants / Shorts & Skirts | `womens-bottoms` | `womens-jeans-qa90` / `womens-trouser-qa90` / `womens-skirt-qa90` |
