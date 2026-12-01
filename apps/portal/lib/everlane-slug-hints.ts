@@ -446,6 +446,21 @@ export function resolveEverlaneSlugHints(
         reason: 'Everlane caftan top → womens-tops (not knit sweater)',
       };
     }
+    if (
+      /\blinen\b/.test(slug) &&
+      /\bshirt\b/.test(slug) &&
+      !slug.includes('short-sleeve') &&
+      !slug.includes('ss-')
+    ) {
+      return {
+        ...tok('shirt'),
+        product_type: 'Women > Shirts > Linen',
+        variant_profile: 'clothing_alpha',
+        collection_handle: 'womens-shirts',
+        reason: 'Everlane womens linen shirt slug',
+        copyFacts: everlaneLinenShirtCopyFacts(sourceTitle),
+      };
+    }
     if (slug.includes('blazer')) {
       return withOuterwearCopyFacts(
         {
@@ -585,8 +600,12 @@ export function resolveEverlaneSlugHints(
         collection_handle: 'womens-shirts',
       };
     }
-    if (/(?:^|-)(denim-short|a-line-denim-short|tailored-short)/.test(slug) || /\bshort(?:-|$)/.test(slug)) {
-      if (!slug.includes('short-sleeve') && !slug.includes('ss-')) {
+    if (
+      /(?:^|-)(denim-short|a-line-denim-short|tailored-short)/.test(slug) ||
+      /\bshorts(?:-|$)/.test(slug) ||
+      /(?:^|-)short(?:-|$)/.test(slug)
+    ) {
+      if (!slug.includes('short-sleeve') && !slug.includes('ss-') && !/\bshirt\b/.test(slug)) {
         return {
           ...tok('short'),
           product_type: 'Women > Shorts > Casual',
